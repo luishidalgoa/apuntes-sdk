@@ -103,5 +103,5 @@ console.log(`\n${B}Para crear tus temas:${RESET}`);
 console.log(`  1. Sustituye el contenido de ${CYA}src/temas/tema1/${RESET} por el tuyo.`);
 console.log(`  2. Registra cada tema nuevo en ${CYA}src/registry.js${RESET}.`);
 console.log(`  3. ${B}npm run verify${RESET} audita que cumplen el contrato del SDK.`);
-console.log(`\n${DIM}  ¿Lo vas a montar con una IA? Pásale docs/SKILL-crear-tema.md del SDK${RESET}`);
+console.log(`\n${DIM}  ¿Lo vas a montar con una IA? Pásale docs/SKILL-crear-tema.md y docs/SKILL-ilustrar.md del SDK${RESET}`);
 console.log(`${DIM}  junto con tu material (un PDF, tus apuntes): es un contrato autosuficiente.${RESET}\n`);

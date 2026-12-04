@@ -8,7 +8,7 @@ asignatura** — tú solo pones el contenido.
 
 ## Lo único que necesitas
 
-- **Node.js 18 o superior** — [nodejs.org](https://nodejs.org). Es el único requisito.
+- **Node.js 18 o superior** — [nodejs.org](https://nodejs.org). Es lo único para arrancar; las láminas de los temas piden además Python 3 con Pillow y Edge o Chrome.
 - *(Recomendado)* una IA (Claude, ChatGPT, Cursor…) para que te monte los temas
   desde tus PDFs. No hace falta saber programar.
 
@@ -21,7 +21,7 @@ asignatura** — tú solo pones el contenido.
 Sin instalar nada global, un solo comando:
 
 ```bash
-npx --package "github:luishidalgoa/apuntes-sdk#v0.2.1" apuntes-crear-app mi-temario --titulo "Mi asignatura"
+npx --package "github:luishidalgoa/apuntes-sdk#v0.13.0" apuntes-crear-app mi-temario --titulo "Mi asignatura"
 cd mi-temario
 npm install
 npm run dev
@@ -37,6 +37,7 @@ tema válido sin conocer el SDK. Está en:
 
 ```
 node_modules/apuntes-sdk/docs/SKILL-crear-tema.md
+node_modules/apuntes-sdk/docs/SKILL-ilustrar.md
 ```
 
 Ábrelo, pásaselo a tu IA junto con tu PDF y pídele:
@@ -45,11 +46,14 @@ node_modules/apuntes-sdk/docs/SKILL-crear-tema.md
 > Crea un tema en `src/temas/` siguiendo el contrato y regístralo en
 > `src/registry.js`.»
 
+Las figuras son parte del tema: pásale también `SKILL-ilustrar.md`. `npm run verify`
+no las comprueba, así que que salga limpio no significa que el tema esté terminado.
+
 **¿Tu IA soporta MCP?** (Claude Desktop, Claude Code, Cursor…) Conéctala al
 servidor del SDK y no tendrás ni que copiar ficheros:
 
 ```jsonc
-{ "mcpServers": { "apuntes": { "command": "npx", "args": ["-y", "--package", "github:luishidalgoa/apuntes-sdk#v0.2.1", "apuntes-mcp"] } } }
+{ "mcpServers": { "apuntes": { "command": "npx", "args": ["-y", "--package", "github:luishidalgoa/apuntes-sdk#v0.13.0", "apuntes-mcp"] } } }
 ```
 
 Luego, en el chat: *«monta el tema de este PDF»*. La IA crea, verifica y compila
@@ -59,7 +63,7 @@ llamando a las herramientas ella sola.
 
 ```bash
 npm run verify   # audita que tus temas cumplen el contrato (0 errores)
-npm run build    # genera dist/index.html — un único archivo, súbelo donde quieras
+npm run build    # genera dist/ — súbela donde quieras (con láminas, entera)
 ```
 
 `npm run verify` es tu red de seguridad: te dice **qué está mal y por qué

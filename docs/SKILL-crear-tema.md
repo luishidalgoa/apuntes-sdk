@@ -3,7 +3,8 @@
 > **Para quien lee esto: eres una IA construyendo UN tema de estudio.**
 > Tu entrada es material docente (un PDF, apuntes, un temario). Tu salida es un
 > **manifiesto de tema**: una carpeta `src/temas/<id>/` con un `index.js` que
-> exporta por defecto un objeto. No necesitas conocer el resto del SDK.
+> exporta por defecto un objeto, **y las figuras que el tema necesita, con calidad
+> de editorial** (§9.3). No necesitas conocer el resto del SDK.
 >
 > Este documento es **autosuficiente y normativo**: si algo no está aquí, no lo
 > inventes — usa el *escape hatch* (§10) o pregunta.
@@ -641,10 +642,11 @@ memorizable**: no «`free -h` muestra la memoria», sino que la columna que impo
 es *available* y no *free*. Es la diferencia entre una lista que se olvida y algo
 que se entiende una vez.
 
-> **Cuando el tema esté escrito, pásale `SKILL-ilustrar.md`.** §9.1 guía *cómo se
-> escribe* una tarjeta y se aplica mientras redactas, donde todo parece claro
-> porque acabas de entenderlo tú. Aquella pasada pregunta *si lo escrito basta*, y
-> eso solo se ve releyendo. Son momentos distintos: ninguna sustituye a la otra.
+> **Cuando el tema esté escrito, pásale [`SKILL-ilustrar.md`](SKILL-ilustrar.md)
+> (§9.3).** §9.1 guía *cómo se escribe* una tarjeta y se aplica mientras redactas,
+> donde todo parece claro porque acabas de entenderlo tú. Aquella pasada pregunta
+> *si lo escrito basta*, y eso solo se ve releyendo. Son momentos distintos:
+> ninguna sustituye a la otra.
 
 ### 9.2 Reglas visuales
 
@@ -699,6 +701,24 @@ Dos formas de medir mal la reserva, las dos ocurridas:
 Y comprueba que la reserva sigue haciendo algo: si el **mínimo** del contenido ya
 la supera, esa línea no reserva nada. Es el tipo de código que se hereda como si
 funcionara.
+
+### 9.3 Las figuras: lámina de editorial por defecto
+
+**Un tema sin ilustrar no está terminado**, aunque el encargo no hable de dibujos.
+El procedimiento completo, el nivel exigido y las imágenes de referencia están en
+[`SKILL-ilustrar.md`](SKILL-ilustrar.md): **léelo entero antes de dibujar la
+primera figura**. Lo que no se puede perder:
+
+- Se dibuja **la cosa** (objeto, corte, escena, recorrido) con calidad de libro de
+  texto. **Cajas con una palabra unidas por flechas no es una figura.**
+- Primero se audita tarjeta por tarjeta contra las imágenes de la fuente: cada una
+  acaba en **lámina**, **tabla HTML**, **simulación** o **nada** razonado.
+- Cada lámina lleva composición horizontal y vertical, se sirve desde
+  `public/laminas/<tema>/` y se hace con `scripts/laminas/kit.py`.
+- Pasa dos revisiones (maquetación y contenido) y **se mira** antes de entregar.
+
+Lo de §9.2 y el `illus` de las tarjetas siguen valiendo, pero **un icono `illus`
+no cuenta como ilustración del tema**.
 
 ---
 
@@ -846,6 +866,10 @@ npm run verify     # audita el contrato de TODOS los temas  ← lo primero
 npm run dev        # levanta la app
 npm run build      # debe compilar sin errores
 ```
+
+Y **ninguna herramienta comprueba las figuras**: que `verify` salga limpio no dice
+nada sobre si el tema está ilustrado. Antes de darlo por hecho, recorre la
+checklist de [`SKILL-ilustrar.md`](SKILL-ilustrar.md).
 
 `npm run verify` comprueba automáticamente casi todo lo de esta sección y te dice
 **qué está mal y por qué importa**. Sale con código ≠ 0 si hay errores, así que

@@ -7,6 +7,23 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.13.0
+
+- **Las figuras de un tema, con calidad de editorial por defecto.**
+  `docs/SKILL-ilustrar.md` pasa de borrador de auditoría a estándar: nivel exigido
+  con tres imágenes de referencia, orden de trabajo, dos composiciones medidas,
+  dos revisiones e integración. `docs/SKILL-crear-tema.md` (§9.3) deja de dar por
+  terminado un tema sin ilustrar.
+- **Nuevo `scripts/laminas/kit.py`**: marco común, exportación con Edge o Chrome,
+  informe de solapes y tamaños, miniatura de móvil, hoja de contactos y
+  manifiesto `laminas.js`. Necesita Python con Pillow.
+- Probado con dos agentes sin contexto sobre un tema técnico y uno jurídico;
+  de sus fallos salen la regla de precedencia tabla/lámina, la prueba de los
+  rótulos tapados, las muestras revisadas antes de enseñarse y los avisos del
+  kit (texto o dibujo cortado, guías sobre rótulos, `guia`, `comparar`).
+- MCP: nueva herramienta `leer_guia_ilustracion`.
+- Sin cambios en el código que ejecuta la app.
+
 ## v0.12.1
 
 - **Fix: una tarjeta sin `illus` pintaba «undefined».** `renderCard` concatenaba

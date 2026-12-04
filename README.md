@@ -10,13 +10,13 @@ Lo que obtienes **gratis** a partir de tus temas:
 - **Buscador** global a nivel de artículo, **plan de estudio** por prioridad, **marcapáginas** y **subrayado** persistentes.
 - **Glosario** de siglas clicable, **tarjetas** con truco, **minijuegos** (clasificación + flashcards).
 - **Simulaciones y diapositivas** paso a paso (motor `mountStepper`).
-- Compila a un **único `index.html`** que funciona sin conexión (doble clic, o súbelo donde quieras).
+- Compila a un **único `index.html`** que funciona sin conexión (doble clic, o súbelo donde quieras). Si los temas llevan láminas, van aparte en `dist/laminas/`: entonces se sube o se comparte la carpeta `dist/` entera.
 
 ---
 
 ## Requisitos
 
-**Node.js 18 o superior** ([nodejs.org](https://nodejs.org)). Es lo único. No hace falta saber programar si usas una IA para el contenido.
+**Node.js 18 o superior** ([nodejs.org](https://nodejs.org)). Para las láminas de los temas, además Python 3 con Pillow y Edge o Chrome. No hace falta saber programar si usas una IA para el contenido.
 
 ---
 
@@ -25,7 +25,7 @@ Lo que obtienes **gratis** a partir de tus temas:
 Un solo comando, sin instalar nada global:
 
 ```bash
-npx --package "github:luishidalgoa/apuntes-sdk#v0.2.2" apuntes-crear-app mi-temario --titulo "Mi asignatura"
+npx --package "github:luishidalgoa/apuntes-sdk#v0.13.0" apuntes-crear-app mi-temario --titulo "Mi asignatura"
 cd mi-temario
 npm install
 npm run dev
@@ -45,6 +45,7 @@ monte un tema válido sin conocer el SDK. Tras instalar, está en:
 
 ```
 node_modules/apuntes-sdk/docs/SKILL-crear-tema.md
+node_modules/apuntes-sdk/docs/SKILL-ilustrar.md
 ```
 
 Pásaselo a tu IA (Claude, ChatGPT, Cursor…) junto con tu PDF:
@@ -52,18 +53,21 @@ Pásaselo a tu IA (Claude, ChatGPT, Cursor…) junto con tu PDF:
 > «Aquí tienes el contrato de autoría (SKILL-crear-tema.md) y el PDF de mi tema.
 > Crea un tema en `src/temas/` siguiéndolo y regístralo en `src/registry.js`.»
 
+Las figuras son parte del tema: pásale también `SKILL-ilustrar.md`. `npm run verify`
+no las comprueba, así que que salga limpio no significa que el tema esté terminado.
+
 **¿Tu IA soporta MCP?** (Claude Desktop, Claude Code, Cursor…) Conéctala al
 servidor del SDK y ni copias ficheros — la IA crea, verifica y compila sola:
 
 ```jsonc
 { "mcpServers": {
   "apuntes": { "command": "npx",
-    "args": ["-y", "--package", "github:luishidalgoa/apuntes-sdk#v0.2.2", "apuntes-mcp"] }
+    "args": ["-y", "--package", "github:luishidalgoa/apuntes-sdk#v0.13.0", "apuntes-mcp"] }
 } }
 ```
 
 Luego, en el chat: *«monta el tema de este PDF»*. Verbos disponibles:
-`leer_contrato` · `crear_app` · `listar_temas` · `verificar` · `compilar`.
+`leer_contrato` · `leer_guia_ilustracion` · `crear_app` · `listar_temas` · `verificar` · `compilar`.
 `verificar` devuelve los defectos **estructurados** (la IA se corrige sola) y
 `compilar` se niega si el contrato no se cumple.
 
@@ -79,7 +83,7 @@ Luego, en el chat: *«monta el tema de este PDF»*. Verbos disponibles:
 
 ```bash
 npm run verify   # audita que tus temas cumplen el contrato (0 errores)
-npm run build    # genera dist/index.html: un único archivo, portable y offline
+npm run build    # genera dist/: index.html con todo dentro (más dist/laminas/ si las hay)
 ```
 
 `npm run verify` es tu red de seguridad: te dice **qué está mal y por qué
@@ -88,7 +92,7 @@ glosario, preguntas mal formadas, respuestas contaminadas al extraer de un PDF�
 Sale con código ≠ 0 si hay errores, así que vale también para CI.
 
 Para publicar: sube el `dist/index.html` a cualquier hosting estático (Vercel,
-Netlify, GitHub Pages) o compártelo tal cual — es autocontenido.
+Netlify, GitHub Pages) o compártelo tal cual — es autocontenido. **Con láminas, sube la carpeta `dist/` entera**; el `index.html` solo las dejaría rotas.
 
 ---
 
@@ -162,7 +166,7 @@ shell (una vez) y arranca el router hash. Estilos en `apuntes-sdk/styles`.
 falla):
 
 ```jsonc
-"dependencies": { "apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#v0.2.2" }
+"dependencies": { "apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#v0.13.0" }
 ```
 
 **Propagar una versión nueva del SDK** a una app existente:
@@ -181,4 +185,5 @@ fuentes y CSS quedan inlinados y el HTML resultante funciona por `file://`.
 
 - **[EMPEZAR-AQUI.md](EMPEZAR-AQUI.md)** — arranque para un usuario nuevo, sin programar.
 - **[docs/SKILL-crear-tema.md](docs/SKILL-crear-tema.md)** — el contrato de autoría de UN tema (para pasarle a una IA).
+- **[docs/SKILL-ilustrar.md](docs/SKILL-ilustrar.md)** — las figuras de un tema, con calidad de editorial (parte de crear el tema).
 - **[docs/crear-temario.md](docs/crear-temario.md)** — guía completa de montaje de la app.

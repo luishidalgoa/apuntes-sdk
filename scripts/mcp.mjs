@@ -53,6 +53,16 @@ server.registerTool('leer_contrato', {
   return texto(readFileSync(p, 'utf8'));
 });
 
+server.registerTool('leer_guia_ilustracion', {
+  title: 'Leer la guía de ilustración',
+  description: 'Devuelve el estándar de figuras de un tema (nivel de editorial, auditoría, composiciones, revisiones e integración). LÉELA después de escribir el tema y antes de dibujar: un tema sin ilustrar no está terminado.',
+  inputSchema: {}
+}, async () => {
+  const p = join(SDK_ROOT, 'docs', 'SKILL-ilustrar.md');
+  if(!existsSync(p)) return texto('No encuentro la guía de ilustración en el paquete del SDK.');
+  return texto(`Rutas en este equipo — imágenes de referencia (ábrelas antes de dibujar): ${join(SDK_ROOT, 'docs', 'laminas-referencia')} · kit: ${join(SDK_ROOT, 'scripts', 'laminas', 'kit.py')}\n\n` + readFileSync(p, 'utf8'));
+});
+
 /* ── Crear una asignatura ──────────────────────────────────────────────── */
 server.registerTool('crear_app', {
   title: 'Crear una asignatura nueva',
@@ -71,7 +81,7 @@ server.registerTool('crear_app', {
   return json({
     ok: true, ruta: dest,
     instalado: inst ? inst.code === 0 : false,
-    siguiente: 'Llama a `leer_contrato`, sustituye el contenido de src/temas/ y valida con `verificar`.',
+    siguiente: 'Llama a `leer_contrato`, sustituye el contenido de src/temas/, valida con `verificar` y después llama a `leer_guia_ilustracion`: un tema sin ilustrar no está terminado.',
     salida: r.out
   });
 });
@@ -125,7 +135,7 @@ server.registerTool('verificar', {
 /* ── Compilar ──────────────────────────────────────────────────────────── */
 server.registerTool('compilar', {
   title: 'Compilar la app',
-  description: 'Compila la app a un único HTML autocontenido. Verifica antes: si hay errores de contrato, no compila y te los devuelve.',
+  description: 'Compila la app a dist/ (un HTML con todo dentro, más dist/laminas/ si hay láminas). Verifica antes: si hay errores de contrato, no compila y te los devuelve.',
   inputSchema: { ruta: z.string().describe('Ruta de la app') }
 }, async ({ ruta }) => {
   const dest = resolve(ruta);

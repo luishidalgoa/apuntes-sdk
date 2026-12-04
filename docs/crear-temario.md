@@ -22,7 +22,8 @@ del *Sistema Solar*, sin nada de legislación). La forma más rápida de empezar
 > **Autoría con IA** — para crear **un tema** concreto, usa
 > [`SKILL-crear-tema.md`](SKILL-crear-tema.md): es el contrato autosuficiente
 > que le pasas a una IA junto con tu material (PDF, apuntes). Este documento que
-> estás leyendo cubre el **montaje de la app**; el skill cubre **cada tema**.
+> estás leyendo cubre el **montaje de la app**; el skill cubre **cada tema**. Las
+> figuras de cada tema siguen [`SKILL-ilustrar.md`](SKILL-ilustrar.md).
 
 > **Nota si trabajas dentro de este repo**: `examples/starter` depende del SDK
 > con `file:../..`, que npm resuelve como **symlink**. Por eso el starter necesita
@@ -38,7 +39,7 @@ del *Sistema Solar*, sin nada de legislación). La forma más rápida de empezar
 ```
 mi-temario/
   package.json          # dependencia del SDK + scripts (dev / build / release)
-  vite.config.js        # empaqueta a un ÚNICO HTML (fuentes + CSS inline, offline)
+  vite.config.js        # empaqueta a un ÚNICO HTML (fuentes + CSS inline); public/laminas va aparte
   index.html
   src/
     main.js             # el arranque: createApp(appConfig, TEMAS)
@@ -376,7 +377,7 @@ lockfile NO debe quedar en `git+ssh`):
 ```
 
 Scripts típicos: `dev` (vite), `build` (vite build → `dist/index.html`
-autocontenido), y opcionalmente `release` (build + un `scripts/release.mjs` que
+autocontenido; con láminas, se publica `dist/` entera), y opcionalmente `release` (build + un `scripts/release.mjs` que
 inyecta la clave IA en una copia LOCAL).
 
 **Clave de la IA (Groq) — patrón de seguridad:** el cliente IA del SDK lleva un
