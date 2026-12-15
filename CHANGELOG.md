@@ -7,6 +7,13 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.13.2
+- **Nuevo (guía)**: `docs/SKILL-ejemplos-pulsables.md`, la regla de trabajo para los
+  temas técnicos: todo código nombrado en una tarjeta tiene su ejemplo pulsable. Recoge
+  la forma del ejemplo según lo que se enseña, el formato del diccionario, los
+  comportamientos de la ventana que el alumno espera y una lista de comprobación. Está
+  enlazada desde `SKILL-crear-tema.md` §9.4. Sin cambios de código.
+
 ## v0.13.1
 - **Corrección (listas a) b) c)…)**: la detección reconoce la letra **ñ**, entre la
   n y la o. Después de «n» vale «ñ» u «o» (hay normas con ñ y otras sin ella).
