@@ -477,7 +477,7 @@ function revisarDom(t, box, idsGlobales){
   if(esLec){
     const fuera = box.querySelectorAll('.card:not(.card--lectura)').length;
     if(fuera) add(id, 'info', 'lectura-mixta',
-      `${fuera} tarjeta(s) de un tema de lectura se pintan con caja (respaldo, variante propia o tarjeta escrita a mano)`,
+      `${fuera} tarjeta(s) de un tema de lectura se pintan con caja (variante propia o tarjeta escrita a mano)`,
       'Es normal en tarjetas de sintesis sin `artNums`. Si no lo esperabas, mira `texto-unico-sin-secciones`.');
   }
   const nivelMal = [...box.querySelectorAll('.card[data-nivel-invalido]')]

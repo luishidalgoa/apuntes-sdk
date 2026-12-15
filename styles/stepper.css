@@ -21,6 +21,8 @@
 .stp-btn:active:not(:disabled){transform:translateY(1px);}
 .stp-btn:disabled{opacity:.4;cursor:default;}
 .stp-play{min-width:44px;}
+/* por si el reproductor se montó antes de colgarse de la página */
+.tema--sin-autoplay .stp-play{display:none;}
 
 .stp-speed{font:inherit;font-size:12.5px;color:var(--ink);background:var(--paper);
   border:1px solid var(--line);border-radius:9px;padding:6px 9px;}
