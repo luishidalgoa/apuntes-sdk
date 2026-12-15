@@ -115,9 +115,9 @@ export function renderArtRow(ctx, key, opts){
      · 'texto-unico': el contenido se ve UNA vez (los apartados, a la vista, sin
        botón); del resumen solo se deja la pregunta inicial. Para temas cuyo
        `source` es el mismo texto que `sections`.
-     · 'lectura': `texto-unico` más `card--lectura`, `data-nivel`, el prefijo del
-       `sig` en `<span class="sig-pref">` y un botón vacío `lec-destapar`. Se
-       maqueta en `styles/lectura.css` (capítulo de libro, sin cajas).
+     · 'lectura': `texto-unico` más `card--lectura`, `data-nivel` y el prefijo del
+       `sig` en `<span class="sig-pref">`. Se maqueta en `styles/lectura.css`
+       (capítulo de libro, sin cajas); el texto se ve siempre.
    Se elige con `engine.card.variante` (todo el tema) o `card.variante` (una
    tarjeta; es la vía de escape). Lo que deja de verse NO se borra: se queda en el
    DOM con `hidden`, porque los subrayados guardados son posiciones de carácter
@@ -142,24 +142,6 @@ function partePregunta(desc){
     }
   }
   return null;
-}
-
-/* Vista de lectura: frase que se enseña con la respuesta tapada. Se calcula aquí
-   y viaja en un atributo; la pinta el CSS (no puede ser un nodo de texto). */
-function debajoDe(ctx, card){
-  let n = 0;
-  for(const k of card.artNums){
-    const s = ctx.sections[k];
-    if(s) n += (s.apartados && s.apartados.length) || 1;
-  }
-  const partes = [n === 1 ? '1 apartado' : n + ' apartados'];
-  const extra = String(card.extra || '');
-  if(/<table[\s>]/i.test(extra)) partes.push('una tabla');
-  /* `data-widget` es el hueco de una lámina: se rellena después con JS (docs/SKILL-ilustrar.md). */
-  if(/<(picture|img|svg|figure)[\s>]|\sdata-widget=/i.test(extra)) partes.push('una figura');
-  if(card.truco != null) partes.push('la pista de examen');
-  const ultima = partes.pop();
-  return 'Debajo hay ' + (partes.length ? partes.join(', ') + ' y ' : '') + ultima + '.';
 }
 
 export function renderCard(ctx, card, cls, opts){
@@ -201,8 +183,7 @@ export function renderCard(ctx, card, cls, opts){
   const rastros = (clavesRaras ? ' data-card-clave-desconocida="' + clavesRaras + '"' : '')
     + (ausentes.length ? ' data-variante-claves-ausentes="' + ausentes.join(' ') + '"' : '');
   const detail = unico
-    ? (lectura ? '<button type="button" class="lec-destapar" aria-expanded="false" aria-label="Destapar la respuesta" data-debajo="' + debajoDe(ctx, card) + '"></button>' : '')
-      + '<span class="u-compat" hidden><span class="chev">▸</span> ' + discLabel + '</span>'
+    ? '<span class="u-compat" hidden><span class="chev">▸</span> ' + discLabel + '</span>'
       + '<div class="puntos"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k, {
         plano: !(ctx.source && ctx.source[k] && ctx.source[k].paragraphs),
         sinCabecera: card.artNums.length === 1
@@ -396,20 +377,8 @@ export function bindCardInteractions(root, { signal } = {}){
     if(e.target.closest('.mark-btn')) return;   // la estrella de "importante" no despliega/revela
     const d = e.target.closest('.disclosure');
     if(d){ e.stopPropagation(); d.closest('.card').classList.toggle('open'); return; }
-    /* Vista de lectura: la respuesta se abre y se cierra con su botón, no con el
-       título. «Volver a tapar» (`.lec-retapar`, lo añade la vista al pie del punto)
-       hace lo mismo desde abajo; el estado se guarda en `.lec-destapar`. */
-    const dest = e.target.closest('.lec-destapar, .lec-retapar');
-    if(dest){
-      const tarjeta = dest.closest('.card');
-      const abierta = tarjeta.classList.toggle('revealed');
-      const b = tarjeta.querySelector('.lec-destapar');
-      if(b){
-        b.setAttribute('aria-expanded', abierta ? 'true' : 'false');
-        b.setAttribute('aria-label', abierta ? 'Volver a tapar la respuesta' : 'Destapar la respuesta');
-      }
-      return;
-    }
+    /* En la vista de lectura todo el texto se ve siempre: el repaso (tapar y
+       destapar) no se aplica a `.card--lectura`. */
     if(!document.body.classList.contains('repaso')) return;
     const head = e.target.closest('.card-head');
     if(head){

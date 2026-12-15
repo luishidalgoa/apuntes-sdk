@@ -15,6 +15,16 @@ import { config } from '../config.js';
 const KEY = 'tai-bookmarks';        // { [temaId]: { anchor, ts } }
 const OLD_KEY = 'tai-bookmark';     // legado: { temaId, anchor, ts }
 const OLD_ANIM_KEY = 'tai-bookmark-anim';   // legado: ajuste de animación de la cinta
+/* Para quien necesite seguir el marcador (la vista de lectura calcula con él el
+   progreso): la clave y un evento en el documento cuando se coloca o se quita. */
+export const BOOKMARKS_KEY = KEY;
+export const BOOKMARK_EVENTO = 'bookmark:cambio';
+function avisar(temaId){
+  try {
+    const Ev = window.CustomEvent || window.Event;
+    document.dispatchEvent(new Ev(BOOKMARK_EVENTO, { detail: { temaId } }));
+  } catch(e){}
+}
 
 /* Migración silenciosa del formato antiguo (un marcador global) al nuevo
    (uno por tema). Se ejecuta perezosamente en la primera lectura. */
@@ -50,16 +60,22 @@ export function getLatestBookmark(){
   }
   return best;
 }
+/* El ancla guardada de un tema, sin comprobar que el tema esté registrado. */
+export function bookmarkAnchor(temaId){
+  const b = readAll()[temaId];
+  return b && b.anchor ? b.anchor : null;
+}
 export function markAnchor(temaId, anchor){
   if(!anchor) return null;
   const map = readAll();
   map[temaId] = { anchor, ts: Date.now() };
   writeAll(map);
+  avisar(temaId);
   return anchor;
 }
 export function clearBookmark(temaId){
   const map = readAll();
-  if(temaId in map){ delete map[temaId]; writeAll(map); }
+  if(temaId in map){ delete map[temaId]; writeAll(map); avisar(temaId); }
 }
 
 /* ancla '<prefix>113-2' o '<prefix>CE-159-3' → etiqueta legible ('Art. 113.2', '159.3') */

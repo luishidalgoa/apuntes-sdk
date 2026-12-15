@@ -96,15 +96,12 @@ function sectionJumpHtml(tema){
       </div>`;
 }
 
-/* Vista de lectura: la página se parte en el panel de la izquierda (interruptor,
-   estado, progreso e índice) y la columna de lectura, que arranca con la barra
+/* Vista de lectura: la página se parte en el panel de la izquierda (progreso
+   e índice) y la columna de lectura, que arranca con la barra
    de «dónde estás». Nada de esto va dentro de #temaContent. */
 const LEC_ABRE = '<div class="lec-cuerpo">'
-  + '<aside class="lec-panel" id="lecPanel" aria-label="Mandos de repaso e índice">'
+  + '<aside class="lec-panel" id="lecPanel" aria-label="Progreso e índice">'
   + '<div class="lec-barra">'
-  + '<button type="button" class="lec-switch" id="lecSwitch" role="switch" aria-checked="false"><span class="lec-carril" aria-hidden="true"></span><span>Tapar las respuestas</span></button>'
-  + '<p class="lec-estado" id="lecEstado" aria-live="polite"></p>'
-  + '<button type="button" class="lec-reinicio" id="lecReinicio" hidden>Empezar de nuevo</button>'
   + '<div class="lec-prog" id="lecProgreso" aria-label="Tu progreso" aria-live="polite"></div>'
   + '</div>'
   + '<nav class="lec-indice" id="lecIndice" aria-label="Índice del tema"></nav>'
@@ -113,7 +110,7 @@ const LEC_ABRE = '<div class="lec-cuerpo">'
   + '<div class="lec-rastro" id="lecRastro">'
   + '<nav class="lec-migas" aria-label="Dónde estás"><ol id="lecMigas"></ol></nav>'
   + '<button type="button" class="lec-paso" id="lecAnterior">Anterior</button>'
-  + '<span class="lec-rp" id="lecRP" title="Puntos que ya sabes"></span>'
+  + '<span class="lec-rp" id="lecRP"></span>'
   + '<span class="lec-donde" id="lecDonde"></span>'
   + '<button type="button" class="lec-paso" id="lecSiguiente">Siguiente</button>'
   + '</div>';
@@ -154,7 +151,6 @@ export const temaViewFactory = {
           </button>
           <div class="nav-right">
             ${lectura ? `<div class="opts-wrap lec-ind-wrap"><button class="btn icon-btn" id="lecIndiceBtn" type="button" aria-haspopup="true" aria-expanded="false" title="Índice" aria-label="Índice">${ICONS.indice}<span class="nav-lab">Índice</span></button><div class="opts-pop opts-pop-left lec-ind-pop" id="lecIndicePop" hidden></div></div>` : ''}
-            ${lectura ? `<button class="btn icon-btn" id="lecTaparBtn" type="button" title="Tapar las respuestas" aria-label="Tapar las respuestas" aria-pressed="false">${ICONS.eye}<span class="nav-lab">Tapar</span></button>` : ''}
             <button class="btn action" type="button" id="examBtn">${ICONS.exam}<span class="nav-lab">Examen</span></button>
             <button class="btn icon-btn" id="bookmarkBtn" type="button" title="Marcar aquí" aria-label="Marcar aquí">${ICONS.bookmark}<span class="nav-lab">Marcapáginas</span></button>
             <button class="btn icon-btn" id="highlightBtn" type="button" title="Subrayar" aria-label="Subrayar" aria-pressed="false">${ICONS.marker}<span class="nav-lab">Subrayar</span></button>
@@ -320,7 +316,7 @@ export const temaViewFactory = {
           if(!placing) return;
           if(e.target.closest('.disclosure')) return;   // dejar desplegar/plegar para navegar
           if(e.target.closest('.mark-btn')) return;      // la estrella no coloca marcapáginas
-          if(e.target.closest('.lec-destapar, .lec-valora')) return;   // destapar y valorar no colocan
+          if(e.target.closest('.lec-tramo')) return;     // inicio y fin del tramo no colocan
           if(e.target.closest('.bm-tab')) return;        // la propia pestañita no re-coloca
           const anchor = anchorFromClick(e.target);
           if(!anchor) return;

@@ -55,9 +55,6 @@ body.tablet-mode .wrap.tema--lectura{max-width:1240px}
 .wrap.tema--lectura .band .sub{grid-column:1 / -1;grid-row:3;margin:18px 0 0;max-width:var(--lec-medida);
   font:400 17.5px/1.6 var(--f-title);color:var(--ink-soft)}
 .wrap.tema--lectura .band > .mark-btn{top:24px;right:0}
-/* recuento del bloque: solo mientras se tapa */
-body.repaso .wrap.tema--lectura .band[data-lec-cuenta]::after{content:attr(data-lec-cuenta);grid-column:1 / -1;grid-row:4;
-  margin:14px 0 0;font-size:15.5px;font-weight:700;color:var(--ink)}
 
 /* ---------- 4 · Estructura: panel + columna de lectura ---------- */
 .lec-cuerpo{display:block}
@@ -92,19 +89,7 @@ body.repaso .wrap.tema--lectura .band[data-lec-cuenta]::after{content:attr(data-
 .lec-indice::-webkit-scrollbar-thumb,.lec-ind-pop::-webkit-scrollbar-thumb{background:var(--rule);border-radius:3px}
 .lec-indice::-webkit-scrollbar-track,.lec-ind-pop::-webkit-scrollbar-track{background:transparent}
 .lec-barra{display:grid;gap:4px;justify-items:start;padding:2px 0 4px}
-.lec-switch{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 0;border:0;background:none;cursor:pointer;
-  text-align:left;font:inherit;font-size:16px;font-weight:700;line-height:1.25;color:var(--ink)}
-.lec-carril{flex:none;position:relative;width:44px;height:24px;border:2px solid var(--ink);border-radius:3px;background:var(--paper)}
-.lec-carril::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:1px;background:var(--ink);transition:transform .15s}
-.lec-switch[aria-checked="true"] .lec-carril{background:var(--tema-accent);border-color:var(--tema-accent)}
-.lec-switch[aria-checked="true"] .lec-carril::after{transform:translateX(20px);background:var(--paper)}
-@media (prefers-reduced-motion:reduce){.lec-carril::after{transition:none}}
-.lec-estado{margin:0;min-height:1.4em;font-size:15px;line-height:1.4;color:var(--ink-soft)}
-.lec-reinicio{min-height:40px;padding:6px 0;border:0;background:none;cursor:pointer;font:inherit;font-size:15px;font-weight:700;
-  color:var(--tema-accent);text-decoration:underline;text-underline-offset:4px;text-align:left}
-.lec-reinicio[hidden]{display:none}
-.lec-reinicio:hover{color:var(--ink)}
-.lec-destapar:focus-visible,.lec-switch:focus-visible,.lec-v:focus-visible,.lec-retapar:focus-visible,.lec-reinicio:focus-visible,
+.lec-t:focus-visible,.lec-prog-acc:focus-visible,
 .lec-ind a:focus-visible,.bm-chip:focus-visible,.bm-tab:focus-visible{outline:2px solid var(--tema-accent);outline-offset:3px}
 
 /* ---------- 6 · Índice (panel fijo y desplegable) ---------- */
@@ -140,14 +125,13 @@ body.repaso .wrap.tema--lectura .band[data-lec-cuenta]::after{content:attr(data-
   background:color-mix(in srgb,var(--tema-accent) 9%,transparent);color:var(--ink)}
 .lec-ind .sus-puntos a[aria-current] .n{color:var(--bloque)}
 .lec-ind .sus-puntos a[aria-current] .t{font-weight:700}
-/* cuadrado de estado: vacío = tapado, lleno = destapado, con punto dentro = a repasar */
+/* cuadrado por punto del tramo: vacío = por estudiar, lleno = ya pasado (hasta el marcador) */
 .lec-ind .m{display:none;width:12px;height:12px;border:1.5px solid var(--ink-soft);border-radius:1px;background:transparent;
   box-sizing:border-box;align-self:center}
-body.repaso .lec-ind .m{display:block}
-body:not(.repaso) .lec-ind .sus-puntos a{grid-template-columns:minmax(0,1fr)}
-.lec-ind a[data-est="destapado"] .m{background:var(--ok);border-color:var(--ok)}
-.lec-ind a[data-est="repasar"] .m{border-color:var(--warn);padding:2px;background:var(--warn) content-box}
-body.repaso .lec-ind a[data-est="repasar"] .t::after{content:" · a repasar";font-weight:700;color:var(--warn)}
+.lec-ind .sus-puntos a{grid-template-columns:minmax(0,1fr)}
+.lec-ind[data-prog] .sus-puntos a{grid-template-columns:12px minmax(0,1fr)}
+.lec-ind[data-prog] a[data-est="hecho"] .m,.lec-ind[data-prog] a[data-est="falta"] .m{display:block}
+.lec-ind a[data-est="hecho"] .m{background:var(--ok);border-color:var(--ok)}
 /* desplegable «Índice» de la barra de arriba (estrecho y medio) */
 .lec-ind-pop{width:min(360px,calc(100vw - 24px));max-height:min(72vh,600px);overflow-y:auto;padding:4px 16px 14px;
   scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
@@ -168,11 +152,9 @@ body.repaso .lec-ind a[data-est="repasar"] .t::after{content:" · a repasar";fon
 .card.card--lectura .card-head,.card.card--lectura .body{display:contents}
 .card.card--lectura > .row1,.card.card--lectura .row1{order:1}
 .card.card--lectura .desc{order:2}
-.card.card--lectura > .lec-destapar{order:3}
 .card.card--lectura > .puntos{order:4}
 .card.card--lectura .truco{order:5}
 .card.card--lectura > .puntos ~ :where(:not(.bm-tab,.bm-stem)){order:6;min-width:0}
-.card.card--lectura > .lec-valora{order:7}
 .card.card--lectura > .note-panel{order:8}
 /* destello al llegar por un enlace: solo el título, no la página entera */
 .card.card--lectura.flash .row1{animation:flashHighlight 1.6s ease}
@@ -268,43 +250,13 @@ body.repaso .lec-ind a[data-est="repasar"] .t::after{content:" · a repasar";fon
 .card.card--lectura picture{display:block;border:1px solid var(--line);background:#fff}
 .card.card--lectura picture img{display:block;width:100%;height:auto;border:0;border-radius:0}
 
-/* ---------- 12 · Tapar las respuestas (reutiliza body.repaso y .revealed) ---------- */
-.lec-destapar,.lec-valora{display:none}
-/* en lectura no se difumina nada: o se ve o no está */
+/* ---------- 12 · Todo el texto se ve siempre ----------
+   En lectura no hay repaso: aunque el resto de la app tape (body.repaso), aquí no se
+   difumina ni se oculta nada. */
 body.repaso .card.card--lectura .desc,body.repaso .card.card--lectura .truco,body.repaso .card.card--lectura .puntos{
   filter:none;opacity:1;user-select:auto}
 body.repaso .card.card--lectura .card-head{cursor:auto}
-body.repaso .card.card--lectura .card-head::after,
-body.repaso .card.card--lectura.revealed .card-head::after{content:none}
-@media screen{
-  body.repaso .card.card--lectura:not(.revealed) > .puntos,
-  body.repaso .card.card--lectura:not(.revealed) .truco,
-  body.repaso .card.card--lectura:not(.revealed) > .puntos ~ :where(:not(.note-panel,.bm-tab,.bm-stem)){display:none}
-  /* hoja de cuaderno con tantas rayas como cosas hay debajo */
-  body.repaso .card.card--lectura:not(.revealed) > .lec-destapar{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
-    width:100%;max-width:var(--lec-medida);min-height:84px;margin:18px 0 0;padding:0;border:0;border-radius:0;cursor:pointer;text-align:left;
-    font:inherit;font-size:16px;line-height:28px;color:var(--ink-soft);
-    background:repeating-linear-gradient(to bottom,transparent 0 27px,var(--rule) 27px 28px)}
-  body.repaso .card.card--lectura:not(.revealed) > .lec-destapar::before{content:attr(data-debajo)}
-  body.repaso .card.card--lectura:not(.revealed) > .lec-destapar::after{content:"Destapar la respuesta";font-weight:700;color:var(--accent);
-    text-decoration:underline;text-underline-offset:4px}
-  body.repaso .card.card--lectura:not(.revealed) > .lec-destapar:hover{background-color:color-mix(in srgb,var(--ink) 4%,transparent)}
-  body.repaso .card.card--lectura.revealed > .lec-destapar{display:none}
-  /* al pie del punto destapado: cómo te ha ido y volver a tapar, en una fila con filete */
-  body.repaso .card.card--lectura.revealed > .lec-valora{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;
-    max-width:var(--lec-medida);margin-top:28px;padding-top:14px;border-top:1px solid var(--line)}
-}
-.lec-valora::before{content:"¿Cómo te ha ido?";margin-right:4px;font-size:15.5px;color:var(--ink-soft)}
-.lec-v{min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper);cursor:pointer;
-  font:inherit;font-size:15.5px;font-weight:700;line-height:1.2;color:var(--ink)}
-.lec-v:hover{background:color-mix(in srgb,var(--ink) 6%,var(--paper))}
-.lec-v[data-nota="s"]::before{content:"La sabía"}
-.lec-v[data-nota="r"]::before{content:"A repasar"}
-.lec-v[aria-pressed="true"]{background:var(--tema-accent);border-color:var(--tema-accent);color:var(--paper)}
-.lec-retapar{min-height:44px;margin-left:auto;padding:6px 0;border:0;background:none;cursor:pointer;font:inherit;font-size:15.5px;font-weight:700;
-  color:var(--tema-accent);text-decoration:underline;text-underline-offset:4px}
-.lec-retapar::before{content:"Volver a tapar"}
-.lec-retapar:hover{color:var(--ink)}
+body.repaso .card.card--lectura .card-head::after{content:none}
 
 /* ---------- 13 · Marcapáginas: pestaña fina pegada al borde de la columna ---------- */
 .card.card--lectura .bm-tab{top:-1px;right:0;width:19px;height:25px;filter:none;opacity:.95;transition:transform .15s ease,opacity .15s ease}
@@ -323,10 +275,8 @@ body.repaso .card.card--lectura.revealed .card-head::after{content:none}
 @media (max-width:760px){
   .tema--lectura{--lec-top:0px;--lec-scroll:64px}
   body.nav-top .tema--lectura{--lec-top:calc(68px + env(safe-area-inset-top,0px));--lec-scroll:132px}
-  .tema--lectura .controls{grid-template-columns:repeat(6,1fr)}
+  .tema--lectura .controls{grid-template-columns:repeat(5,1fr)}
   .tema--lectura .controls .icon-btn .nav-lab{display:block}
-  /* en móvil «Tapar» está en la barra de abajo */
-  .lec-switch{display:none}
   .lec-rastro{min-height:52px;gap:8px}
   .lec-migas li:not(.lec-aqui){display:none}
   .lec-migas li.lec-aqui::before{content:none}
@@ -356,8 +306,8 @@ body.repaso .card.card--lectura.revealed .card-head::after{content:none}
 @media (min-width:860px){
   .card.card--lectura{grid-template-columns:88px minmax(0,1fr);margin-top:64px;padding-top:30px;font-size:17px;line-height:1.62}
   .tema--lectura .tree > .node:first-child > .card.card--lectura{margin-top:44px}
-  .card.card--lectura .desc,.card.card--lectura .truco,.card.card--lectura > .lec-destapar,.card.card--lectura > .puntos,
-  .card.card--lectura > .puntos ~ :where(:not(.bm-tab,.bm-stem)),.card.card--lectura > .lec-valora,.card.card--lectura > .note-panel{grid-column:2}
+  .card.card--lectura .desc,.card.card--lectura .truco,.card.card--lectura > .puntos,
+  .card.card--lectura > .puntos ~ :where(:not(.bm-tab,.bm-stem)),.card.card--lectura > .note-panel{grid-column:2}
   .card.card--lectura .row1{grid-column:1 / -1}
   .card.card--lectura .sig{flex:0 0 88px;margin:0;font-size:18px}
   .card.card--lectura .name{font-size:27px}
@@ -399,7 +349,7 @@ body.tablet-mode .card.card--lectura table{font-size:17px}
 
 /* ---------- 18 · Imprimir: nada de mandos ---------- */
 @media print{
-  .lec-panel,.lec-rastro,.lec-valora,.lec-destapar,.bm-chip{display:none !important}
+  .lec-panel,.lec-rastro,.lec-tramo,.lec-i-acc,.bm-chip{display:none !important}
 }
 
 /* ---------- 19 · Paleta C (vino y turquesa) y tipografía ----------
@@ -448,11 +398,6 @@ body:has(.tema--lectura){--paper:#F9F4EE;--paper-2:#F0E7DF}
 .lec-ind .lec-i-banda[data-bloque]{--tema-accent:var(--bloque)}
 .lec-rastro[data-bloque]{border-bottom-color:color-mix(in srgb,var(--bloque) 45%,var(--rule));box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--bloque) 18%,transparent)}
 .lec-rastro[data-bloque] .lec-aqui .n{color:var(--bloque)}
-/* valoración: éxito y aviso */
-.lec-v[data-nota="s"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
-.lec-v[data-nota="r"][aria-pressed="true"]{background:var(--warn-tint);border-color:var(--warn);color:var(--warn)}
-.lec-v[data-nota="s"]:hover{border-color:var(--ok)}
-.lec-v[data-nota="r"]:hover{border-color:var(--warn)}
 /* pista de examen: recuadro teñido con la tinta del bloque */
 .card.card--lectura .truco{font-family:var(--f-read);background:color-mix(in srgb,var(--accent) 9%,var(--paper))}
 .card.card--lectura .truco::before{font-family:var(--f-label)}
@@ -466,7 +411,7 @@ body:has(.tema--lectura){--paper:#F9F4EE;--paper-2:#F0E7DF}
   .tema--lectura{--lec-medida:820px}
   .card.card--lectura{font-size:18px;line-height:1.62}
   .card.card--lectura .name{max-width:min(100%,26em)}
-  .card.card--lectura > .puntos ~ :where(:not(.bm-tab,.bm-stem,.lec-valora,.note-panel)){max-width:var(--lec-figuras)}
+  .card.card--lectura > .puntos ~ :where(:not(.bm-tab,.bm-stem,.note-panel)){max-width:var(--lec-figuras)}
   .card.card--lectura .puntos .art{grid-template-columns:2.2em minmax(0,1fr)}
 }
 @media (min-width:1100px){
@@ -519,29 +464,81 @@ body:has(.tema--lectura){--paper:#F9F4EE;--paper-2:#F0E7DF}
   .wrap.tema--lectura .card.card--lectura[data-mark-level="3"]{padding:34px 18px 32px;margin-left:-18px;margin-right:-18px}
 }
 
-/* ---------- 22 · Progreso: panel, índice y barra de rastro ---------- */
+/* ---------- 22 · Tramo de estudio y progreso ----------
+   El usuario marca dónde empieza y dónde termina de estudiar el tema (banderitas en
+   cada punto y en el índice) y el marcapáginas es el «voy por aquí». Nada de esto
+   lleva texto dentro de #temaContent: los botones van vacíos y el icono es una
+   máscara. El texto real (cifra, tramo, «Vas por…») vive en el panel. */
 .lec-prog{width:100%;box-sizing:border-box;margin:14px 0 4px;padding:14px 16px 15px;border:1px solid var(--rule);border-radius:3px;
   background:color-mix(in srgb,var(--ok) 5%,#fff);font-family:var(--f-label)}
 .lec-prog:empty{display:none}
 .lec-prog p{margin:0}
 .lec-prog-t{font-size:12.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-soft)}
-.lec-prog-cifra{margin-top:4px !important;font:400 17px/1.2 var(--f-label);color:var(--ink-soft)}
-.lec-prog-cifra b{font:700 38px/1 var(--f-title);font-variant-numeric:lining-nums;color:var(--ink);margin-right:.18em}
+.lec-prog-tramo{margin-top:6px !important;font-size:15px;font-weight:700;line-height:1.3;color:var(--a2)}
+.lec-prog-cifra{margin-top:6px !important;font:400 16px/1.2 var(--f-label);color:var(--ink-soft)}
+.lec-prog-cifra b{font:700 38px/1 var(--f-title);font-variant-numeric:lining-nums;color:var(--ink);margin-right:.16em}
 .lec-prog-barra{height:6px;margin:10px 0 0;border-radius:3px;background:color-mix(in srgb,var(--ink) 14%,var(--paper));overflow:hidden}
 .lec-prog-barra i{display:block;height:100%;width:calc(var(--p,0) * 100%);border-radius:3px;background:var(--ok);min-width:0;transition:width .25s ease}
-.lec-prog-det{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:10px !important;font-size:14.5px;line-height:1.35;color:var(--ink-soft)}
-.lec-prog-det span:first-child{font-weight:700;color:var(--ink)}
-.lec-prog-det span + span{color:var(--warn);font-weight:600}
+.lec-prog-vas{margin-top:10px !important;font-size:15px;line-height:1.35;color:var(--ink-soft)}
+.lec-prog-vas b{color:var(--ink)}
+.lec-prog-guia{margin-top:10px !important;font-size:14.5px;line-height:1.4;color:var(--ink-soft)}
+.lec-prog-aviso{margin-top:8px !important;font-size:14px;line-height:1.35;color:var(--warn)}
+.lec-prog-acc{display:block;min-height:40px;margin-top:2px;padding:6px 0;border:0;background:none;cursor:pointer;font:inherit;font-size:14.5px;font-weight:700;
+  color:var(--tema-accent);text-decoration:underline;text-underline-offset:4px;text-align:left}
+.lec-prog-acc:hover{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.lec-prog-barra i{transition:none}}
 .lec-prog-pop{margin:10px 0 4px}
-/* índice: x de y sabidos por bloque, con una mini barra */
+
+/* botones de inicio y final: iconos por máscara, vacíos */
+.lec-t{--ico:none;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:3px;cursor:pointer;background:none;position:relative}
+.lec-t::before{content:"";position:absolute;inset:4px;background:var(--ink-soft);
+  -webkit-mask:var(--ico) center/contain no-repeat;mask:var(--ico) center/contain no-repeat}
+.lec-t-ini{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2h2.2v20H5zM8.5 3.5 20 8.7 8.5 14z'/%3E%3C/svg%3E")}
+.lec-t-fin{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2h2.2v20H5z'/%3E%3Cpath d='M8.5 3.5h11.5v10.5H8.5zM11.4 6.4v2.5h2.9V6.4zm5.8 0v2.5h0zM14.3 8.9v2.6h2.9V8.9zM11.4 11.5v0z' fill-rule='evenodd'/%3E%3C/svg%3E")}
+.lec-t:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.lec-t[aria-pressed="true"]::before{background:var(--a2)}
+.lec-t-fin[aria-pressed="true"]::before{background:var(--a1)}
+/* en el título de cada punto: discretos hasta que se pasa por encima o están puestos */
+.lec-tramo{order:10;align-self:flex-start;display:inline-flex;gap:0;margin:2px 0 0 4px}
+.card.card--lectura .row1 > .lec-tramo .lec-t{opacity:.32}
+.card.card--lectura:hover .row1 > .lec-tramo .lec-t,.card.card--lectura .row1 > .lec-tramo .lec-t:focus-visible,
+.card.card--lectura .row1 > .lec-tramo .lec-t[aria-pressed="true"]{opacity:1}
+@media (hover:none){.card.card--lectura .row1 > .lec-tramo .lec-t{opacity:.55}.card.card--lectura .row1 > .lec-tramo .lec-t[aria-pressed="true"]{opacity:1}}
+@media (max-width:859px){.lec-tramo{order:4;align-self:center;margin:-4px 0 0 2px}}
+
+/* índice: puntos dentro del tramo normales y fuera atenuados */
+.lec-ind li.lec-i-ep{position:relative}
+.lec-ind li[data-tramo="fuera"]{opacity:.5}
+.lec-ind li[data-tramo="fuera"][aria-current],.lec-ind li[data-tramo="fuera"].actual,.lec-ind li[data-tramo="fuera"]:hover,.lec-ind li[data-tramo="fuera"]:focus-within{opacity:.85}
+/* marca del punto donde está el marcador */
+.lec-ind li[data-aqui] .t::after{content:"";display:inline-block;width:10px;height:14px;margin-left:7px;vertical-align:-2px;background:var(--a1);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 34'%3E%3Cpath d='M2 0H24V30L13 23.5 2 30z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 34'%3E%3Cpath d='M2 0H24V30L13 23.5 2 30z'/%3E%3C/svg%3E") center/contain no-repeat}
+/* inicio y final: banderitas a la derecha de la fila; las que no están puestas solo aparecen al pasar */
+.lec-i-acc{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:center;padding-left:16px;
+  background:linear-gradient(to right,transparent,var(--fondo-i,var(--paper)) 14px)}
+.lec-i-acc .lec-t{width:24px;height:24px;opacity:0}
+.lec-i-acc .lec-t::before{inset:3px}
+.lec-i-ep:hover .lec-i-acc .lec-t,.lec-i-ep:focus-within .lec-i-acc .lec-t{opacity:1}
+.lec-i-acc .lec-t[aria-pressed="true"]{opacity:1}
+.lec-i-acc{background:none}
+.lec-i-ep:hover .lec-i-acc,.lec-i-ep:focus-within .lec-i-acc{background:linear-gradient(to right,transparent,var(--fondo-i,var(--paper)) 14px)}
+li[data-ini] > a,li[data-fin] > a{padding-right:30px !important}
+li[data-ini][data-fin] > a{padding-right:56px !important}
+.lec-ind li[data-ini] > a{box-shadow:inset 3px 0 0 var(--a2)}
+.lec-ind li[data-fin] > a{box-shadow:inset 3px 0 0 var(--a1)}
+.lec-ind li[data-ini][data-fin] > a{box-shadow:inset 3px 0 0 var(--a2),inset 6px 0 0 var(--a1)}
+@media (hover:none){.lec-i-acc .lec-t{opacity:.55}.lec-i-acc .lec-t[aria-pressed="true"]{opacity:1}.lec-ind li.lec-i-ep > a{padding-right:56px !important}}
 .lec-ind .lec-i-banda .cuenta{display:flex;justify-content:space-between;gap:8px}
 .lec-ind .lec-i-banda .cuenta .bx{flex:none;font-weight:700;color:var(--ok);font-variant-numeric:tabular-nums}
-.lec-ind .lec-i-banda .bp{height:3px;margin:5px 0 0 38px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,var(--paper));overflow:hidden}
+.lec-ind .lec-i-banda .bp{display:none;height:3px;margin:5px 0 0 38px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,var(--paper));overflow:hidden}
+.lec-ind .lec-i-banda[data-pb] .bp{display:block}
 .lec-ind .lec-i-banda .bp i{display:block;height:100%;width:calc(var(--p,0) * 100%);background:var(--ok)}
-/* barra de rastro: raya fina de progreso en el borde de abajo y «12/79» en compacto */
+.lec-ind .lec-i-banda[data-tramo="fuera"]{opacity:.5}
+/* barra de rastro: raya fina de progreso en el borde de abajo y «12/30» en compacto */
 .lec-rastro{position:sticky}
 .lec-rastro::after{content:"";position:absolute;left:0;bottom:-1px;height:3px;width:calc(var(--p,0) * 100%);background:var(--ok);pointer-events:none}
 .lec-rp{display:none;flex:none;font-size:13.5px;font-weight:700;color:var(--ok);font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (max-width:1099px){.lec-rp{display:inline}}
 @media (min-width:1100px){body.panel-open .lec-rp,body.fulltext-open .lec-rp{display:inline}}
+.lec-ind-pop{--fondo-i:#fff}

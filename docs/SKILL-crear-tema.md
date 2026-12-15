@@ -251,11 +251,10 @@ suave dentro de la columna de texto (con una bombilla dibujada por CSS) y las
 tablas y láminas como figuras (las tablas, sobre una superficie propia con la
 cabecera del color del tema).
 
-Desde 1100 px hay además un **panel fijo a la izquierda** con el interruptor
-«Tapar las respuestas», cuántos puntos quedan por destapar, el progreso del tema
-y el **índice** (partes, bloques y puntos; el punto actual va resaltado con una
-barra de color y cada punto lleva un cuadrado: vacío = tapado, lleno = destapado,
-con punto dentro = a repasar). Por encima de la columna hay una **barra fija de
+Desde 1100 px hay además un **panel fijo a la izquierda** con el progreso del tema
+(«Tu progreso») y el **índice** (partes, bloques y puntos; el punto actual va
+resaltado con una barra de color; con tramo o marcador, cada punto lleva un cuadrado:
+vacío = por estudiar, lleno = ya pasado, y lo que queda fuera del tramo va atenuado). Por encima de la columna hay una **barra fija de
 «dónde estás»** («Pruebas › Bloque 1 › Sección 4.2 › 4.2.2 Título», con los tramos
 enlazados) con Anterior, «n de M» y Siguiente; las teclas **J** (siguiente) y
 **K** (anterior) hacen lo mismo. En pantallas más estrechas el índice es un
@@ -281,25 +280,25 @@ const engine = { ...TAI_ENGINE_BASE, sections, source, labelFor, keySplit,
   del `sig` (menos puntos = nivel 1; un punto más, nivel 2; dos o más, nivel 3).
   Una tarjeta puede fijarlo con `card.nivel: 1 | 2 | 3`; otro valor no se aplica
   y es un **error** de `verify` (`lectura-nivel-invalido`).
-- **«Tapar las respuestas»**: un interruptor en el panel (y un botón «Tapar» en
-  la barra de abajo) que deja a la vista título y pregunta; lo demás se oculta de
-  verdad (no se difumina) y se abre con «Destapar la respuesta». Reutiliza el
-  repaso que ya existía (`body.repaso` y `.revealed`). Con «Tapar» puesto, llegar
-  a una tarjeta desde el buscador, el índice o el examen NO la destapa; ir a un
-  apartado concreto sí.
-- **«¿Cómo te ha ido?»**: al pie de cada punto destapado, «La sabía» y «A repasar»
-  (se guardan en `localStorage`, clave `apuntes-repaso`, por tema y punto, con la
-  fecha) y «Volver a tapar». El panel cuenta lo que llevas y lo de hoy, y
-  «Empezar de nuevo» vuelve a tapar todo sin borrar las notas.
+- **Todo el texto se ve siempre**: la vista de lectura no tapa ni destapa nada (el
+  repaso del resto de temas no se toca). No hay interruptor, ni «Destapar», ni «La
+  sabía / A repasar».
+- **Tramo de estudio y progreso**: cada punto lleva, junto a sus iconos de prioridad y
+  nota, dos botones vacíos («Empiezo a estudiar aquí» y «Termino de estudiar aquí»); las
+  filas del índice, los mismos (al pasar el ratón, o discretos en pantallas táctiles).
+  El tramo se guarda por tema en `localStorage` (`apuntes-tramo`) y el inicio no puede
+  quedar después del final. El **marcapáginas** (`bookmark.js`) es el «voy por aquí»: el
+  progreso es el punto k de n del tramo (o del tema) donde está el marcador, y se
+  repinta al colocarlo, moverlo o quitarlo. Sin tramo cuenta sobre todo el tema; sin
+  marcador es 0 y el panel invita a colocarlo. Todo el texto del progreso (panel,
+  cabecera del desplegable, «12/30» de la barra de rastro, «x/y del tramo» de cada
+  bloque) vive fuera de `#temaContent`.
 - El prefijo de letras del `sig` («PR» de «PR4.3») se oculta. Para volver a
   enseñarlo en un tema donde la numeración se repite (AW1, HT1…), una línea de CSS
   en la app: `.view-<tema> .card--lectura .sig-pref{display:inline}`.
-- **No metas texto en `.lec-destapar`**: el botón sale vacío a propósito (su
-  rótulo y la frase «Debajo hay…» los pinta el CSS desde `data-debajo`). Un texto
-  ahí descoloca los subrayados guardados (`verify`: `lectura-boton-con-texto`).
-  Por la misma razón, los botones que la vista añade dentro de la tarjeta
-  (`.lec-v`, `.lec-retapar`) van vacíos con `aria-label`; todo lo que lleva texto
-  real (panel, rastro, índice) vive fuera de `#temaContent`.
+- **Los botones que la vista añade dentro de la tarjeta (`.lec-t`) van vacíos** con
+  `aria-label` y `title`: un texto ahí descolocaría los subrayados guardados. Todo lo
+  que lleva texto real (panel, rastro, índice) vive fuera de `#temaContent`.
 - Las anclas y `data-mark-id` no cambian, y el `textContent` de la tarjeta es el
   mismo que en `texto-unico`: adoptar la variante en un tema publicado es seguro
   para los subrayados.
