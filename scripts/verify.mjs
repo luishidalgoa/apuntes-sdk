@@ -442,7 +442,7 @@ function revisarDom(t, box, idsGlobales){
   const varInvalida = [...box.querySelectorAll('.card[data-variante-invalida]')];
   if(varInvalida.length) add(id, 'error', 'variante-invalida',
     `${varInvalida.length} tarjeta(s) piden una variante que no existe${muestra([...new Set(varInvalida.map(c => c.getAttribute('data-variante-invalida')))])}`,
-    'Los valores validos son \'resumen-detalle\' (por defecto) y \'texto-unico\'. Con otro valor la\n' +
+    'Los valores validos son \'resumen-detalle\' (por defecto), \'texto-unico\' y \'lectura\'. Con otro valor la\n' +
     '     tarjeta se pinta como resumen-detalle y nadie se entera.');
   const sinSecciones = [...box.querySelectorAll('.card[data-variante-respaldo="sin-secciones"]')]
     .map(c => txt(c.querySelector('.card-head .name')) || c.getAttribute('data-mark-id') || '?');
@@ -468,6 +468,27 @@ function revisarDom(t, box, idsGlobales){
     `${descOculto} tarjeta(s) de texto unico ya no ensenan su resumen (queda en los datos, oculto)`,
     'Si alguna frase del resumen no esta en el articulo, pasala al articulo o deja esa tarjeta\n' +
     '     con `variante: \'resumen-detalle\'`.');
+  const esLec = !!(t.engine && t.engine.card && t.engine.card.variante === 'lectura');
+  const nLec = box.querySelectorAll('.card--lectura').length;
+  if(nLec && !esLec) add(id, 'warn', 'lectura-suelta',
+    `${nLec} tarjeta(s) piden \`variante: 'lectura'\` pero el tema no la declara en \`engine.card\``,
+    'Se maquetan como lectura dentro de una pagina de tarjetas: no tendran interruptor ni indice.\n' +
+    '     Declara `card: { variante: \'lectura\' }` en el engine o quita la variante de esas tarjetas.');
+  if(esLec){
+    const fuera = box.querySelectorAll('.card:not(.card--lectura)').length;
+    if(fuera) add(id, 'info', 'lectura-mixta',
+      `${fuera} tarjeta(s) de un tema de lectura se pintan con caja (respaldo, variante propia o tarjeta escrita a mano)`,
+      'Es normal en tarjetas de sintesis sin `artNums`. Si no lo esperabas, mira `texto-unico-sin-secciones`.');
+    const conTexto = [...box.querySelectorAll('.lec-destapar')].filter(b => txt(b)).length;
+    if(conTexto) add(id, 'error', 'lectura-boton-con-texto',
+      `${conTexto} boton(es) de destapar llevan texto dentro`,
+      'Ese texto descoloca los subrayados guardados. El rotulo va por CSS.');
+  }
+  const nivelMal = [...box.querySelectorAll('.card[data-nivel-invalido]')]
+    .map(c => txt(c.querySelector('.card-head .name')) || c.getAttribute('data-mark-id') || '?');
+  if(nivelMal.length) add(id, 'error', 'lectura-nivel-invalido',
+    `${nivelMal.length} tarjeta(s) de lectura llevan un \`nivel\` que no es 1, 2 ni 3${muestra(nivelMal)}`,
+    'Ese valor no se aplica: la tarjeta usa el nivel calculado por su `sig`. Corrige `card.nivel` o quitalo.');
   /* `undefined` EXACTO como texto del resumen o del truco: es un campo ausente
      pintado. No se busca la subcadena: «undefined» es contenido legitimo de JS. */
   const undef = [...box.querySelectorAll('.card')].filter(c => {

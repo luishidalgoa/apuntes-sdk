@@ -289,12 +289,14 @@ const CARDS = [
 ];
 ```
 
-**Dos formas de tarjeta.** Por defecto `resumen-detalle`: resumen visible y botón
+**Tres formas de tarjeta.** Por defecto `resumen-detalle`: resumen visible y botón
 que despliega el artículo (pensada para normas con texto literal). Si `source` es el
 mismo texto que `sections` (tema redactado por ti, sin norma literal), declara
 `card: { variante: 'texto-unico' }` en el `engine`: los apartados se ven a la vista,
 sin botón, y del `desc` solo queda la pregunta inicial. Una tarjeta concreta puede
-volver al modelo base con `variante: 'resumen-detalle'`. Detalles y avisos de
+volver al modelo base con `variante: 'resumen-detalle'`. La tercera,
+`card: { variante: 'lectura' }`, pinta ese mismo contenido como un capítulo de libro
+(sin cajas, con interruptor «Tapar las respuestas»). Detalles y avisos de
 `verify` en `docs/SKILL-crear-tema.md` §3.3.
 
 Helpers de render disponibles: `renderCardTreesInto` (tarjetas curadas, el patrón

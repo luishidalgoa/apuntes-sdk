@@ -320,5 +320,225 @@ seccion('P12 · hallazgos de revisión');
   ok(!/card--unico \[hidden\]:not\(:has/.test(css), 'P12 el CSS de texto único no debe tener la excepción :has(mark.hl)');
 }
 
+/* ====================== Vista de lectura (fases 1-3) ====================== */
+const LEC = { card: { variante: 'lectura' } };
+const click = (el) => el.dispatchEvent(new window.Event('click', { bubbles: true }));
+const SNAP_U = JSON.parse(readFileSync(RUTA_SNAP_U, 'utf8'));
+const CON_ARTNUMS = Object.entries(TARJETAS).filter(([, c]) => c.artNums && c.artNums.some(k => SECCIONES[k]));
+
+seccion('P13 · texto-unico idéntico a la instantánea de la v0.14.0');
+for(const m of ['A', 'B']){
+  for(const [nombre, c] of Object.entries(TARJETAS)){
+    const r = pintar(motor(m, UNICO), c);
+    const s = SNAP_U[m + ':' + nombre];
+    ok(!!s && r.html === s.html, `P13 ${m}:${nombre} HTML distinto de la v0.14.0`);
+    ok(!!s && r.text === s.text, `P13 ${m}:${nombre} texto distinto de la v0.14.0`);
+  }
+}
+
+seccion('P14 · lectura: mismo textContent que texto-unico y que el modelo base');
+for(const m of ['A', 'B']){
+  for(const [nombre, c] of Object.entries(TARJETAS)){
+    const lec = pintar(motor(m, LEC), c);
+    const clave = `${m}:${nombre}`;
+    ok(lec.text === SNAP[clave].text, `P14 ${clave} textContent de lectura distinto del base`);
+    ok(lec.text === SNAP_U[clave].text, `P14 ${clave} textContent de lectura distinto del de texto-unico`);
+  }
+}
+
+seccion('P15 · lectura: mismos id y data-mark-id');
+for(const m of ['A', 'B']){
+  for(const [nombre, c] of Object.entries(TARJETAS)){
+    const uni = pintar(motor(m, UNICO), c), lec = pintar(motor(m, LEC), c);
+    const clave = `${m}:${nombre}`;
+    ok(ids(lec.card) === ids(uni.card), `P15 ${clave} conjunto de id distinto`);
+    ok(lec.card.getAttribute('data-mark-id') === uni.card.getAttribute('data-mark-id'), `P15 ${clave} data-mark-id distinto`);
+  }
+}
+
+seccion('P16 · lectura: clases y atributos');
+for(const m of ['A', 'B']){
+  for(const [nombre] of CON_ARTNUMS){
+    const r = pintar(motor(m, LEC), TARJETAS[nombre]);
+    const clave = `${m}:${nombre}`;
+    ok(r.card.classList.contains('card--unico') && r.card.classList.contains('card--lectura'), `P16 ${clave} sin card--unico/card--lectura`);
+    ok(r.card.getAttribute('data-variante') === 'lectura', `P16 ${clave} data-variante`);
+    ok(['1', '2', '3'].includes(r.card.getAttribute('data-nivel')), `P16 ${clave} data-nivel`);
+  }
+}
+
+seccion('P17 · botón .lec-destapar');
+for(const m of ['A', 'B']){
+  for(const [nombre] of CON_ARTNUMS){
+    const r = pintar(motor(m, LEC), TARJETAS[nombre]);
+    const b = r.card.querySelector('.lec-destapar'), clave = `${m}:${nombre}`;
+    ok(!!b && b.textContent === '' && !b.hasAttribute('id'), `P17 ${clave} botón ausente, con texto o con id`);
+    if(!b) continue;
+    ok(b.previousElementSibling && b.previousElementSibling.classList.contains('card-head'), `P17 ${clave} el hermano anterior no es .card-head`);
+    ok(b.nextElementSibling && b.nextElementSibling.classList.contains('u-compat'), `P17 ${clave} el hermano siguiente no es .u-compat`);
+    const d = b.getAttribute('data-debajo') || '';
+    ok(d.startsWith('Debajo hay ') && d.endsWith('.'), `P17 ${clave} data-debajo mal formado: ${d}`);
+  }
+}
+
+seccion('P18 · frase «Debajo hay…»');
+{
+  const E = motor('B', LEC);
+  const deb = (c) => pintar(E, c).card.querySelector('.lec-destapar').getAttribute('data-debajo');
+  ok(deb({ sig: '1', name: 'n', artNums: ['M'] }).startsWith('Debajo hay 1 apartado'), 'P18 un apartado');
+  ok(deb({ sig: '1', name: 'n', artNums: ['M'], extra: '<table><tr><td>x</td></tr></table>' }).includes('una tabla'), 'P18 tabla');
+  ok(deb({ sig: '1', name: 'n', artNums: ['M'], extra: '<div class="lam-hueco" data-widget="x"></div>' }).includes('una figura'), 'P18 figura por data-widget');
+  ok(deb({ sig: '1', name: 'n', artNums: ['M'], truco: 't' }).endsWith('y la pista de examen.'), 'P18 pista de examen');
+  ok(deb({ sig: '1', name: 'n', artNums: ['K'] }) === 'Debajo hay 2 apartados.', 'P18 dos apartados: ' + deb({ sig: '1', name: 'n', artNums: ['K'] }));
+}
+
+seccion('P19 · sig partido y glosario');
+{
+  /* linkedom no trae NodeFilter: el recorrido del glosario necesita sus constantes. */
+  if(!globalThis.NodeFilter) globalThis.NodeFilter = { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 };
+  /* Su TreeWalker tampoco respeta el filtro (envolvería hasta el texto de un
+     botón): se sustituye por uno mínimo, solo para nodos de texto. */
+  const walkerReal = document.createTreeWalker;
+  document.createTreeWalker = (raiz, _que, filtro) => {
+    const nodos = [];
+    (function rec(n){
+      for(const h of n.childNodes){
+        if(h.nodeType === 3){ if(!filtro || filtro.acceptNode(h) === 1) nodos.push(h); }
+        else rec(h);
+      }
+    })(raiz);
+    let i = 0;
+    return { nextNode: () => nodos[i++] || null };
+  };
+  const { wrapGlossary } = await import('../../src/core/glossary.js');
+  const E = motor('B', LEC);
+  const a = pintar(E, { sig: 'PR4.3', name: 'n', desc: 'd', truco: 't', artNums: ['K'] });
+  ok(a.card.querySelector('.sig-pref') && a.card.querySelector('.sig-pref').textContent === 'PR', 'P19 falta .sig-pref «PR»');
+  ok(a.card.querySelector('.sig').textContent === 'PR4.3', 'P19 el texto del .sig cambia');
+  const b = pintar(E, { sig: '4.3', name: 'n', desc: 'd', truco: 't', artNums: ['K'] });
+  ok(!b.card.querySelector('.sig-pref'), 'P19 «4.3» no debe llevar .sig-pref');
+  wrapGlossary(a.caja, { glossary: { PR: 'Prueba' } });
+  ok(a.caja.querySelector('.sig-pref .acro') === null, 'P19 el glosario convierte el prefijo del sig en acrónimo');
+  document.createTreeWalker = walkerReal;
+}
+
+seccion('P20 · nivel por grupo');
+{
+  const niveles = (sigs, extra) => {
+    document.body.innerHTML = '<div id="g"></div>';
+    const cards = sigs.map((s, i) => ({ sig: s, name: 'n', desc: 'd', truco: 't', artNums: ['K'], ...((extra && extra[i]) || {}) }));
+    renderCardTreesInto(document, motor('B', LEC), [{ containerId: 'g', cls: 'c', cards }]);
+    const r = [...document.querySelectorAll('#g .card')].map(c => c.getAttribute('data-nivel') + (c.hasAttribute('data-nivel-invalido') ? '!' : ''));
+    document.body.innerHTML = '';
+    return r.join(',');
+  };
+  ok(niveles(['MT3.2.0', 'MT3.2.0.1', 'MT3.2.0.1.1', 'MT3.2.0.1.1.1']) === '1,2,3,3', 'P20 caso 1: ' + niveles(['MT3.2.0', 'MT3.2.0.1', 'MT3.2.0.1.1', 'MT3.2.0.1.1.1']));
+  ok(niveles(['MT3.2.0', 'MT3.2.1', 'MT3.2.1.1', 'MT3.2.1.1.1']) === '1,1,2,3', 'P20 caso 2');
+  ok(niveles(['CS1', 'CS1.1']) === '1,2', 'P20 caso 3');
+  ok(niveles(['A1', 'A1.1'], [{ nivel: 2 }, {}]) === '2,2', 'P20 nivel fijado: ' + niveles(['A1', 'A1.1'], [{ nivel: 2 }, {}]));
+  ok(niveles(['A1', 'A1.1'], [{ nivel: 0 }, {}]) === '1!,2', 'P20 nivel inválido: ' + niveles(['A1', 'A1.1'], [{ nivel: 0 }, {}]));
+}
+
+seccion('P21 · respaldo en lectura');
+{
+  const r = pintar(motor('B', LEC), TARJETAS.sinArtNums);
+  ok(!r.card.classList.contains('card--lectura') && r.card.getAttribute('data-variante-respaldo') === 'sin-artnums', 'P21 el respaldo no cae bien');
+}
+
+seccion('P22 · «Lectura» no es una variante');
+{
+  const r = pintar(motor('B', { card: { variante: 'Lectura' } }), TARJETAS.sinIllusSinPregunta);
+  ok(r.card.getAttribute('data-variante-invalida') === 'Lectura', 'P22 falta data-variante-invalida');
+  const sin = r.html.replace(' data-variante-invalida="Lectura"', '');
+  ok(sin === pintar(motor('B'), TARJETAS.sinIllusSinPregunta).html, 'P22 el HTML no es el del modelo base');
+}
+
+seccion('P23 · clics de tapar y destapar');
+{
+  const { bindCardInteractions } = await import('../../src/core/render-tema.js');
+  document.body.classList.add('repaso');
+  const l = pintar(motor('B', LEC), TARJETAS.conIllusYPregunta);
+  bindCardInteractions(l.caja);
+  const b = l.card.querySelector('.lec-destapar');
+  click(b);
+  ok(l.card.classList.contains('revealed') && b.getAttribute('aria-expanded') === 'true', 'P23 el primer clic no destapa');
+  click(b);
+  ok(!l.card.classList.contains('revealed') && b.getAttribute('aria-expanded') === 'false', 'P23 el segundo clic no tapa');
+  click(l.card.querySelector('.card-head'));
+  ok(!l.card.classList.contains('revealed'), 'P23 el título no debe destapar en lectura');
+  const u = pintar(motor('B', UNICO), TARJETAS.conIllusYPregunta);
+  bindCardInteractions(u.caja);
+  click(u.card.querySelector('.card-head'));
+  ok(u.card.classList.contains('revealed'), 'P23 el título de texto-unico sigue destapando');
+  document.body.classList.remove('repaso');
+}
+
+seccion('P24 · pulsar el texto de texto-unico solo destapa');
+{
+  const { bindCardInteractions } = await import('../../src/core/render-tema.js');
+  const u = pintar(motor('B', UNICO), TARJETAS.conIllusYPregunta);
+  bindCardInteractions(u.caja);
+  click(u.card.querySelector('.puntos'));
+  ok(!u.card.classList.contains('revealed'), 'P24 sin repaso no debe hacer nada');
+  document.body.classList.add('repaso');
+  click(u.card.querySelector('.puntos'));
+  ok(u.card.classList.contains('revealed'), 'P24 con repaso debe destapar');
+  click(u.card.querySelector('.puntos'));
+  ok(u.card.classList.contains('revealed'), 'P24 el segundo clic no debe volver a tapar');
+  document.body.classList.remove('repaso');
+}
+
+seccion('P23b · saltos a un ancla en lectura');
+{
+  const { revealAnchor } = await import('../../src/core/panels.js');
+  window.HTMLElement.prototype.scrollIntoView = function(){};
+  let n = 0;
+  const cuenta = () => n++;
+  document.addEventListener('lec:cambio', cuenta);
+  document.body.innerHTML = '';
+  const l = pintar(motor('B', LEC), { sig: '1', name: 'n', desc: 'd', truco: 't', artNums: ['K'] });
+  document.body.appendChild(l.caja);
+  document.body.classList.add('repaso');
+  revealAnchor('art-K');
+  ok(!l.card.classList.contains('revealed'), 'P23b art-K no debe destapar');
+  revealAnchor('K');
+  ok(!l.card.classList.contains('revealed'), 'P23b K (data-mark-id) no debe destapar');
+  revealAnchor('art-K-2');
+  ok(l.card.classList.contains('revealed') && l.card.querySelector('.lec-destapar').getAttribute('aria-expanded') === 'true', 'P23b art-K-2 debe destapar');
+  ok(n === 1, 'P23b lec:cambio debe lanzarse una vez, salió ' + n);
+  document.removeEventListener('lec:cambio', cuenta);
+  document.body.innerHTML = '';
+  document.body.classList.remove('repaso');
+}
+
+seccion('P25 · buscador: número y texto separados');
+{
+  const { setRegistry } = await import('../../src/registry.js');
+  const { buildIndex, invalidateIndex } = await import('../../src/core/content-index.js');
+  for(const [nombre, E] of [['unico', motor('B', UNICO)], ['lectura', motor('B', LEC)]]){
+    setRegistry([{ id: 'tp25' + nombre, titulo: 'T', k: 'Tema 1', renderContent: (el) => {
+      el.innerHTML = '<div id="g25"></div>';
+      renderCardTreesInto(el, E, [{ containerId: 'g25', cls: 'c-test', cards: [{ sig: '1', name: 'Tarjeta veinticinco', desc: '<span class="crit-q">¿Q?</span> r', truco: 't', artNums: ['K'] }] }]);
+    } }]);
+    invalidateIndex();
+    const e = buildIndex().find(z => z.title.includes('Tarjeta veinticinco'));
+    ok(!!e, `P25 ${nombre}: la tarjeta no está en el índice`);
+    if(e){
+      ok(!/\d[A-ZÁÉÍÓÚ¿]/.test(e.text), `P25 ${nombre}: número pegado al texto: ${e.text}`);
+      ok(!/[.;:»)]\d/.test(e.text), `P25 ${nombre}: apartados pegados: ${e.text}`);
+    }
+    invalidateIndex();
+  }
+}
+
+seccion('P26 · hoja de estilos de lectura');
+{
+  const css = readFileSync(join(AQUI, '../../styles/lectura.css'), 'utf8');
+  const idx = readFileSync(join(AQUI, '../../styles/index.css'), 'utf8');
+  const iS = idx.indexOf("@import './shared.css'"), iL = idx.indexOf("@import './lectura.css'"), iN = idx.indexOf("@import './navbar.css'");
+  ok(iS >= 0 && iL > iS && iN > iL, 'P26 index.css debe importar lectura.css tras shared.css y antes de navbar.css');
+  ok(!/border-radius:\s*999px/.test(css) && !/border-radius:\s*50%/.test(css), 'P26 lectura.css lleva píldoras');
+}
+
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);
 process.exit(fallos ? 1 : 0);
