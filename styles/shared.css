@@ -67,6 +67,7 @@ button.btn svg,a.btn svg{width:16px;height:16px;}
 .opts-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-family:inherit;font-size:14px;font-weight:600;
     color:var(--ink);background:none;border:none;border-radius:9px;padding:9px 10px;cursor:pointer;transition:.12s ease;}
 .opts-item:hover{background:var(--paper-2);}
+.opts-item[hidden]{display:none;}
 .opts-item svg{width:17px;height:17px;color:var(--ink-faint);flex:none;}
 .opts-item.on{color:color-mix(in srgb,var(--tema-accent) 82%,#000);background:color-mix(in srgb,var(--tema-accent) 12%,#fff);}
 .opts-item.on svg{color:currentColor;}
@@ -359,6 +360,21 @@ body.bookmark-placing #temaContent .art-block:hover{
     text-decoration-color:transparent;transition:text-decoration-color .15s;}
 .art-hd-num:hover{text-decoration-color:var(--accent);}
 .art-hd-title{font-weight:700;font-size:13.5px;color:var(--ink);letter-spacing:-.01em;}
+/* Variante «texto único» (renderCard): lo oculto sigue en el DOM con `hidden`
+   para no descolocar los subrayados guardados; si el usuario tenía un subrayado
+   dentro, se ve. */
+.crit-q{display:block;font-weight:700;color:var(--accent);margin-bottom:.3rem;}
+.card--unico [hidden]:not(:has(mark.hl)){display:none !important}
+.card--unico .u-compat{display:none !important}
+.illus[hidden]{display:none !important}
+.card--unico .puntos{margin-top:12px}
+.card--unico .atxt{font-size:14.5px}
+.card--unico .desc .crit-q{margin-bottom:0}
+.card--unico span.anum,.card--unico span.art-hd-num{cursor:default;text-decoration:none}
+.card--unico .art-group.flash{animation:flashHighlight 1.6s ease;border-radius:8px}
+body.repaso .card.card--unico .desc{filter:none;opacity:1;user-select:auto}
+body.repaso .card.card--unico .puntos{filter:blur(6px);opacity:.5;transition:.2s;user-select:none}
+body.repaso .card.card--unico.revealed .puntos{filter:none;opacity:1;user-select:auto}
 body.repaso .card .desc, body.repaso .card .truco{filter:blur(6px);opacity:.5;transition:.2s;user-select:none;}
 body.repaso .card.revealed .desc, body.repaso .card.revealed .truco{filter:none;opacity:1;}
 body.repaso .card-head{cursor:pointer;}
@@ -547,6 +563,7 @@ body.tablet-mode .illus svg{height:130px;}
 body.tablet-mode .disclosure{font-size:14.5px;padding:9px 15px;}
 body.tablet-mode .anum{font-size:13.5px;min-width:52px;}
 body.tablet-mode .atxt{font-size:15.5px;}
+body.tablet-mode .card--unico .atxt{font-size:17px;}
 body.tablet-mode .cheat h3{font-size:20px;}
 body.tablet-mode .cell .n{font-size:22px;}
 body.tablet-mode .cell .t{font-size:13px;}
@@ -573,6 +590,7 @@ body.tablet-mode .sort-bucket{font-size:14.5px;padding:13px 12px;}
   body.tablet-mode .desc{font-size:19px;}
   body.tablet-mode .truco{font-size:17px;}
   body.tablet-mode .atxt{font-size:17.5px;}
+  body.tablet-mode .card--unico .atxt{font-size:19px;}
   body.tablet-mode .name{font-size:21px;}
   body.tablet-mode .sig{font-size:18px;}
   body.tablet-mode .band h2{font-size:32px;}

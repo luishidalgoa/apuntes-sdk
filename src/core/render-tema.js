@@ -75,24 +75,52 @@ export function renderSectionsInto(root, ctx, sections){
   }
 }
 
-/* ---- Tema 2 (y temas futuros): tarjetas curadas data-driven ---- */
-export function renderArtRow(ctx, key){
+/* ---- Tema 2 (y temas futuros): tarjetas curadas data-driven ----
+   `opts` (opcional, solo lo pasa la variante `texto-unico`):
+     · plano: el número no es un botón (no hay texto literal al que llevar);
+       se pinta un <span> con las mismas clases y el mismo texto.
+     · sinCabecera: la cabecera nº+título se emite con `hidden` (la tarjeta ya
+       dice de qué va y solo hay una clave). Sigue en el DOM por los subrayados. */
+export function renderArtRow(ctx, key, opts){
   const art = ctx.sections[key];
   if(!art) return '';
+  const o = opts || {};
   const label = ctx.labelFor(key);
   if(art.apartados){
     /* Cabecera por artículo (nº + título) para que dentro de un rango cada
        artículo se distinga; los apartados cuelgan debajo mostrando solo su nº. */
-    const head = '<div class="art-hd">'
-      + '<button class="art-hd-num" data-ref="' + key + '" type="button" title="Ver texto literal">' + label + '</button>'
+    const hdNum = o.plano
+      ? '<span class="art-hd-num">' + label + '</span>'
+      : '<button class="art-hd-num" data-ref="' + key + '" type="button" title="Ver texto literal">' + label + '</button>';
+    const head = '<div class="art-hd"' + (o.sinCabecera ? ' hidden' : '') + '>'
+      + hdNum
       + '<span class="art-hd-title">' + art.title + '</span></div>';
-    const rows = art.apartados.map(ap =>
-      '<div class="art" id="' + anchorId(key, ap.n) + '"><button class="anum" data-ref="' + key + '.' + ap.n + '" type="button" title="Ver texto literal">' + ap.n + '</button>' + cuerpoApartado(linkify(ap.text, ap.refs), 'atxt') + '</div>'
-    ).join('');
+    const rows = art.apartados.map(ap => {
+      const num = o.plano
+        ? '<span class="anum">' + ap.n + '</span>'
+        : '<button class="anum" data-ref="' + key + '.' + ap.n + '" type="button" title="Ver texto literal">' + ap.n + '</button>';
+      return '<div class="art" id="' + anchorId(key, ap.n) + '">' + num + cuerpoApartado(linkify(ap.text, ap.refs), 'atxt') + '</div>';
+    }).join('');
     return '<div class="art-group" id="' + anchorId(key) + '">' + head + rows + '</div>';
   }
-  return '<div class="art" id="' + anchorId(key) + '"><button class="anum" data-ref="' + key + '" type="button" title="Ver texto literal">' + label + '</button>' + cuerpoApartado(linkify(art.text, art.refs), 'atxt', '<b>' + art.title + '.</b> ') + '</div>';
+  const num = o.plano
+    ? '<span class="anum">' + label + '</span>'
+    : '<button class="anum" data-ref="' + key + '" type="button" title="Ver texto literal">' + label + '</button>';
+  return '<div class="art" id="' + anchorId(key) + '">' + num + cuerpoApartado(linkify(art.text, art.refs), 'atxt', '<b>' + art.title + '.</b> ') + '</div>';
 }
+
+/* Formas de la tarjeta. Vocabulario CERRADO.
+     · 'resumen-detalle' (por defecto): resumen visible + botón que despliega el
+       «artículo» (pensada para Legislación: resumen → artículo → texto literal).
+     · 'texto-unico': el contenido se ve UNA vez (los apartados, a la vista, sin
+       botón); del resumen solo se deja la pregunta inicial. Para temas cuyo
+       `source` es el mismo texto que `sections`.
+   Se elige con `engine.card.variante` (todo el tema) o `card.variante` (una
+   tarjeta; es la vía de escape). Lo que deja de verse NO se borra: se queda en el
+   DOM con `hidden`, porque los subrayados guardados son posiciones de carácter
+   y dependen de que el texto de la tarjeta no cambie. */
+const VARIANTES = ['resumen-detalle', 'texto-unico'];
+const RE_PREGUNTA = /^(\s*<span class="crit-q">[\s\S]*?<\/span>)([\s\S]*)$/;
 
 export function renderCard(ctx, card, cls){
   const hasDetail = card.artNums && card.artNums.length;
@@ -100,9 +128,33 @@ export function renderCard(ctx, card, cls){
   const discLabel = config().detailLabel
     ? config().detailLabel(n)
     : (n === 1 ? 'Ver el detalle' : 'Ver los ' + n + ' detalles');
-  const detail = hasDetail
-    ? '<button class="disclosure"><span class="chev">▸</span> ' + discLabel + '</button><div class="det"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k)).join('') + '</div></div>'
-    : '';
+  /* Variante pedida. Un valor que no esté en el vocabulario no se aplica y deja
+     rastro inerte (como `prioridad`) para que `verify` lo cace. */
+  const pedida = card.variante ?? (ctx.card && ctx.card.variante);
+  let variante = 'resumen-detalle', varianteInvalida = '';
+  if(pedida != null){
+    if(VARIANTES.includes(pedida)) variante = pedida;
+    else varianteInvalida = ' data-variante-invalida="' + String(pedida).toLowerCase().replace(/[^a-z0-9_-]/g, '') + '"';
+  }
+  /* Tarjeta de respaldo: si el tema pide texto único pero la tarjeta no tiene
+     con qué (sin artNums, o ninguna clave existe), su `desc` es su único texto y
+     se pinta con el modelo base. */
+  let respaldo = '';
+  if(variante === 'texto-unico'){
+    if(!hasDetail) respaldo = 'sin-artnums';
+    else if(!card.artNums.some(k => ctx.sections[k])) respaldo = 'sin-secciones';
+    if(respaldo) variante = 'resumen-detalle';
+  }
+  const unico = variante === 'texto-unico';
+  const detail = unico
+    ? '<span class="u-compat" hidden><span class="chev">▸</span> ' + discLabel + '</span>'
+      + '<div class="puntos"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k, {
+        plano: !(ctx.source && ctx.source[k] && ctx.source[k].paragraphs),
+        sinCabecera: card.artNums.length === 1
+      })).join('') + '</div></div>'
+    : (hasDetail
+      ? '<button class="disclosure"><span class="chev">▸</span> ' + discLabel + '</button><div class="det"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k)).join('') + '</div></div>'
+      : '');
   /* Identidad de la tarjeta (marcas, prioridad, subrayados). Sale del número de
      artículo o del numeral, no del título, así que renombrar no la rompe. Aun
      así `markId` manda: si un día cambia el numeral de una tarjeta publicada,
@@ -122,7 +174,32 @@ export function renderCard(ctx, card, cls){
      CSS y JS; solo existe para que `verify` pueda cazarlo. */
   const prio = prioOk.includes(prioVal) ? ' data-prio="' + prioVal + '"'
     : (prioVal ? ' data-prio-invalido="' + prioVal.replace(/[^a-z0-9_-]/g, '') + '"' : '');
-  return '<div class="node reveal"><div class="card ' + cls + '" data-mark-id="' + markId + '"' + prio + '>'
+  /* `desc` y `truco` solo se pintan si existen (antes salía «undefined»). */
+  let descHtml = '';
+  if(card.desc != null){
+    const q = unico ? RE_PREGUNTA.exec(String(card.desc)) : null;
+    if(!unico) descHtml = '<p class="desc">' + card.desc + '</p>';
+    else if(q) descHtml = '<p class="desc">' + q[1] + (q[2] ? '<span class="desc-resto" hidden>' + q[2] + '</span>' : '') + '</p>';
+    else descHtml = '<p class="desc" hidden>' + card.desc + '</p>';
+  }
+  const trucoHtml = card.truco != null
+    ? '<p class="truco"><span class="bulb">' + (card.trucoIcon || '💡') + '</span><span>' + card.truco + '</span></p>'
+    : '';
+  /* `illus` es OPCIONAL (así lo dice el contrato, SKILL-crear-tema §3.3), y
+     hasta la v0.12.0 este renglón lo concatenaba sin mirar: una tarjeta sin
+     dibujo pintaba la palabra «undefined» en el hueco del dibujo. Sin dibujo no
+     hay columna: el texto ocupa el ancho entero. En la variante de texto único
+     (y con `engine.card.illus === false`) el dibujo se emite SIEMPRE, con
+     `hidden`: algunos llevan texto dentro del SVG y quitarlo descolocaría los
+     subrayados guardados. */
+  const illusOculto = unico || respaldo || (ctx.card && ctx.card.illus === false);
+  const illusHtml = card.illus
+    ? '<div class="illus"' + (illusOculto ? ' hidden' : '') + ' aria-hidden="true">' + card.illus + '</div>'
+    : '';
+  const marca = unico
+    ? ' card--unico" data-mark-id="' + markId + '" data-variante="texto-unico"' + prio
+    : '" data-mark-id="' + markId + '"' + prio + varianteInvalida + (respaldo ? ' data-variante-respaldo="' + respaldo + '"' : '');
+  return '<div class="node reveal"><div class="card ' + cls + marca + '>'
     + '<div class="card-head"><div class="body">'
     + '<div class="row1"><span class="sig">' + card.sig + '</span><span class="name">' + card.name + '</span>'
     /* Relaciones (engine.relations): ← si esta tarjeta es AMPLIADA por otras,
@@ -134,16 +211,10 @@ export function renderCard(ctx, card, cls){
       ? ' <button class="rel-badge rel-out" type="button" data-ref="rel:out:' + markId + '" title="Amplía a otros artículos">→ ' + ampliadasDe(ctx, markId).length + '</button>'
       : '')
     + '</div>'
-    + '<p class="desc">' + card.desc + '</p>'
-    + '<p class="truco"><span class="bulb">' + (card.trucoIcon || '💡') + '</span><span>' + card.truco + '</span></p>'
+    + descHtml
+    + trucoHtml
     + '</div>'
-    /* `illus` es OPCIONAL (así lo dice el contrato, SKILL-crear-tema §3.3), y
-       hasta la v0.12.0 este renglón lo concatenaba sin mirar: una tarjeta sin
-       dibujo pintaba la palabra «undefined» en el hueco del dibujo. Los temas
-       anteriores no lo destapaban porque todas sus tarjetas traían icono; los
-       dos primeros que dejaron tarjetas sin él salieron así a producción. Sin
-       dibujo no hay columna: el texto ocupa el ancho entero. */
-    + (card.illus ? '<div class="illus" aria-hidden="true">' + card.illus + '</div>' : '')
+    + illusHtml
     + '</div>'
     + detail
     + (card.extra || '')
