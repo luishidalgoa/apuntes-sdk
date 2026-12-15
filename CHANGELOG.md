@@ -7,7 +7,7 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar (vista de lectura)
+## v0.15.0 — vista de lectura
 
 - Progreso evidente: bloque «Tu progreso» en el panel (cifra grande «12 de 79», barra fina, «Hoy» y «A repasar», y «Aún no has marcado ningún punto» a cero), la misma cabecera en el desplegable «Índice», «12/79» y una raya fina en la barra de rastro (visibles en móvil sin abrir nada) y «x/y sabidos» con mini barra por bloque en el índice. Todo fuera de `#temaContent`; se actualiza al marcar «La sabía» / «A repasar» desde cualquier sitio, incluso desde otra pestaña, y persiste en `apuntes-repaso`.
 - **Nuevo (tarjeta y página)**: variante **`lectura`** (`card: { variante: 'lectura' }`
