@@ -46,6 +46,9 @@ export function resolveRef(c, key){
 }
 
 export function resolveVerbatim(c, key){
+  /* Clave entera primero: en los temas sin texto literal aparte (source ===
+     sections) una clave con punto («X.1») es una sección, no «artículo.apartado». */
+  if(c.source[key]) return { art: c.source[key], artNum: String(key), para: null };
   const [artNum, apN] = splitKey(key, c.keySplit);
   const art = c.source[artNum];
   if(!art) return null;
@@ -55,7 +58,12 @@ export function resolveVerbatim(c, key){
     const digitMatch = apN.match(/^[0-9]+/);
     paraKey = digitMatch ? digitMatch[0] : apN;
   }
-  const para = art.paragraphs.find(p => String(p.n) === paraKey) || null;
+  let para = (art.paragraphs || []).find(p => String(p.n) === paraKey) || null;
+  /* Sin `paragraphs` (temas técnicos): el apartado redactado hace de texto. */
+  if(!para && !art.paragraphs && art.apartados){
+    const ap = art.apartados.find(a => String(a.n) === paraKey);
+    if(ap) para = { n: ap.n, text: ap.text };
+  }
   return { art, artNum, para };
 }
 
@@ -194,7 +202,7 @@ export function buildFullTextContent(c, key){
   return {
     title: label + ' · ' + art.title,
     body: '<span class="ft-tag">Texto literal completo</span>'
-      + art.paragraphs.map(ftParagraph).join('')
+      + (art.paragraphs || art.apartados || [{ text: art.text }]).map(ftParagraph).join('')
   };
 }
 
@@ -346,7 +354,7 @@ export function mountPanels(shell){
   /* Delegación global de clicks (una sola vez; los selectores de T1 y T2 no
      colisionan porque solo hay una vista montada a la vez). */
   document.addEventListener('click', (e) => {
-    const numEl = e.target.closest('.anum, .art-num, .art-hd-num, .ap-n');
+    const numEl = e.target.closest('.anum[data-ref], .art-num[data-ref], .art-hd-num[data-ref], .ap-n[data-ref]');
     if(numEl){
       e.stopPropagation();
       openFullText(numEl.getAttribute('data-ref'));

@@ -125,5 +125,137 @@ for(const m of ['A', 'B']){
   }
 }
 
+const UNICO = { card: { variante: 'texto-unico' } };
+const ids = (el) => [...el.querySelectorAll('[id]')].map(x => x.id).sort().join('|');
+
+seccion('P2-P4 · texto, anclas e identidad iguales a las del modelo base');
+for(const m of ['A', 'B']){
+  for(const [nombre, c] of Object.entries(TARJETAS)){
+    const base = pintar(motor(m), c);
+    const uni = pintar(motor(m, UNICO), c);
+    const clave = `${m}:${nombre}`;
+    ok(uni.text === SNAP[clave].text, `P2 ${clave} textContent distinto del de la v0.13.2`);
+    ok(ids(uni.card) === ids(base.card), `P3 ${clave} conjunto de id distinto`);
+    ok(uni.card.getAttribute('data-mark-id') === base.card.getAttribute('data-mark-id'), `P4 ${clave} data-mark-id distinto`);
+  }
+}
+
+seccion('P5 · en texto-unico no hay botón, ni .det, ni dibujo visible');
+for(const m of ['A', 'B']){
+  for(const nombre of ['conIllusYPregunta', 'sinIllusSinPregunta', 'dosClaves', 'clavePunto', 'conExtra', 'soloPregunta', 'conMarkId']){
+    const c = TARJETAS[nombre];
+    const r = pintar(motor(m, UNICO), c);
+    const clave = `${m}:${nombre}`;
+    ok(r.card.classList.contains('card--unico') && r.card.getAttribute('data-variante') === 'texto-unico', `P5 ${clave} sin card--unico`);
+    ok(!r.card.querySelector('.disclosure'), `P5 ${clave} tiene .disclosure`);
+    ok(!r.card.querySelector('.det'), `P5 ${clave} tiene .det`);
+    ok(!!r.card.querySelector('.puntos > .det-inner'), `P5 ${clave} sin .puntos > .det-inner`);
+    ok([...r.card.querySelectorAll('.illus')].every(x => x.hasAttribute('hidden')), `P5 ${clave} .illus visible`);
+    ok(!!r.card.querySelector('.u-compat[hidden]'), `P5 ${clave} sin .u-compat oculto`);
+    const nums = [...r.card.querySelectorAll('.anum, .art-hd-num')];
+    if(m === 'B'){
+      ok(nums.length > 0 && nums.every(x => x.tagName === 'SPAN' && !x.hasAttribute('data-ref')), `P5 ${clave} .anum no es SPAN sin data-ref`);
+    } else {
+      ok(nums.length > 0 && nums.every(x => x.tagName === 'BUTTON' && x.hasAttribute('data-ref')), `P5 ${clave} con paragraphs debe conservar los botones`);
+    }
+    const hds = [...r.card.querySelectorAll('.art-hd')];
+    const una = c.artNums.length === 1;
+    ok(hds.every(h => h.hasAttribute('hidden') === una), `P5 ${clave} .art-hd hidden=${una} esperado`);
+  }
+}
+{
+  /* desc: pregunta visible y resto oculto; sin pregunta, el desc entero oculto */
+  const r = pintar(motor('B', UNICO), TARJETAS.conIllusYPregunta);
+  ok(r.card.querySelector('.desc > .crit-q') && r.card.querySelector('.desc .desc-resto[hidden]'), 'P5 desc con pregunta no se parte');
+  ok(!r.card.querySelector('.desc').hasAttribute('hidden'), 'P5 .desc con pregunta debe verse');
+  const s = pintar(motor('B', UNICO), TARJETAS.sinIllusSinPregunta);
+  ok(s.card.querySelector('.desc').hasAttribute('hidden'), 'P5 .desc sin pregunta debe ir oculto');
+  const q = pintar(motor('B', UNICO), TARJETAS.soloPregunta);
+  ok(!q.card.querySelector('.desc-resto'), 'P5 no debe emitir .desc-resto vacío');
+}
+
+seccion('P6 · tarjeta de respaldo');
+for(const m of ['A', 'B']){
+  const r = pintar(motor(m, UNICO), TARJETAS.sinArtNums);
+  ok(r.card.getAttribute('data-variante-respaldo') === 'sin-artnums', 'P6 falta data-variante-respaldo=sin-artnums');
+  ok(!r.card.classList.contains('card--unico') && !r.card.hasAttribute('data-variante'), 'P6 el respaldo no debe llevar card--unico');
+  const d = r.card.querySelector('.desc');
+  ok(d && !d.hasAttribute('hidden') && d.textContent.includes('frase única epsilon'), 'P6 el desc entero debe verse');
+  ok(!r.card.querySelector('.illus:not([hidden])'), 'P6 el illus del respaldo debe ir oculto');
+  const z = pintar(motor(m, UNICO), TARJETAS.claveInexistente);
+  ok(z.card.getAttribute('data-variante-respaldo') === 'sin-secciones', 'P6 falta data-variante-respaldo=sin-secciones');
+}
+
+seccion('P7 · sin desc o sin truco no se pinta «undefined»');
+{
+  for(const eng of [motor('B'), motor('B', UNICO)]){
+    const r = pintar(eng, { sig: '1', name: 'N', artNums: ['L'], truco: 'T' });
+    ok(!r.card.querySelector('.desc') && !r.html.includes('undefined'), 'P7 sin desc: no debe haber .desc ni undefined');
+    const t = pintar(eng, { sig: '1', name: 'N', artNums: ['L'], desc: 'D' });
+    ok(!t.card.querySelector('.truco') && !t.html.includes('undefined'), 'P7 sin truco: no debe haber .truco ni undefined');
+  }
+}
+
+seccion('P8 · variante desconocida');
+{
+  const r = pintar(motor('B', { card: { variante: 'Raro<>!' } }), TARJETAS.sinIllusSinPregunta);
+  ok(r.card.getAttribute('data-variante-invalida') === 'raro', 'P8 falta data-variante-invalida saneado');
+  ok(r.card.querySelector('.disclosure') && !r.card.classList.contains('card--unico'), 'P8 debe pintar el modelo base');
+  const e = pintar(motor('B', UNICO), { ...TARJETAS.sinIllusSinPregunta, variante: 'resumen-detalle' });
+  ok(e.card.querySelector('.disclosure') && !e.card.hasAttribute('data-variante'), 'P8 card.variante debe poder volver al modelo base');
+  const f = pintar(motor('B', { card: { illus: false } }), TARJETAS.conIllusYPregunta);
+  ok(f.card.querySelector('.illus[hidden]') && f.card.querySelector('.disclosure'), 'P8 card.illus === false oculta el dibujo en el modelo base');
+}
+
+seccion('P9 · buscador');
+{
+  const { setRegistry } = await import('../../src/registry.js');
+  const { buildIndex, invalidateIndex } = await import('../../src/core/content-index.js');
+  const eng = motor('B', UNICO);
+  setRegistry([{ id: 't', titulo: 'T', k: 'Tema 1', renderContent: (el) => {
+    el.innerHTML = '<div id="g"></div>';
+    renderCardTreesInto(el, eng, [{ containerId: 'g', cls: 'c-test', cards: [TARJETAS.conIllusYPregunta, TARJETAS.sinIllusSinPregunta] }]);
+  } }]);
+  invalidateIndex();
+  const idx = buildIndex();
+  const e1 = idx.find(e => e.title.includes('Con dibujo y pregunta'));
+  const e2 = idx.find(e => e.title.includes('Sin dibujo ni pregunta'));
+  ok(!!e1 && !!e2, 'P9 el índice no tiene las dos tarjetas');
+  if(e1){
+    ok(e1.text.includes('Primer apartado de K'), 'P9 el texto indexado debe contener el primer apartado');
+    ok(!e1.text.includes('frase única gamma'), 'P9 el texto indexado no debe contener el resto oculto del desc');
+  }
+  if(e2){
+    ok(e2.text.includes('frase única beta'), 'P9 el texto de L debe indexarse');
+    ok(!e2.text.includes('frase única delta'), 'P9 el desc oculto (sin pregunta) no debe indexarse');
+  }
+  invalidateIndex();
+}
+
+seccion('P10 · «Ver texto literal» sin paragraphs');
+{
+  const { buildFullTextContent } = await import('../../src/core/panels.js');
+  const eng = motor('B');
+  for(const k of ['K', 'K.1', 'X.1', 'L', 'M.1']){
+    let r, error = null;
+    try { r = buildFullTextContent(eng, k); } catch(e){ error = e; }
+    ok(!error && r && r.body && !/No tengo el texto literal/.test(r.body), `P10 ${k}: lanza o devuelve «No disponible» (${error && error.message})`);
+  }
+  ok(buildFullTextContent(eng, 'K.1').body.includes('Primer apartado de K'), 'P10 K.1 debe devolver el texto del apartado');
+  ok(buildFullTextContent(eng, 'X.1').body.includes('Apartado de la clave con punto'), 'P10 X.1 debe devolver su texto');
+  ok(buildFullTextContent(eng, 'K').body.includes('Segundo apartado'), 'P10 K debe devolver todos los apartados');
+  /* con paragraphs sigue igual */
+  ok(buildFullTextContent(motor('A'), 'K.1').body.includes('Literal 1 de K'), 'P10 con paragraphs no debe cambiar');
+}
+
+seccion('P11 · el clic en un número sin data-ref no abre panel');
+{
+  const SEL = '.anum[data-ref], .art-num[data-ref], .art-hd-num[data-ref], .ap-n[data-ref]';
+  const caja = document.createElement('div');
+  caja.innerHTML = '<span class="anum" id="s">1</span><button class="anum" data-ref="K.1" id="b">1</button>';
+  ok(!caja.querySelector('#s').closest(SEL), 'P11 el span.anum no debe casar');
+  ok(!!caja.querySelector('#b').closest(SEL), 'P11 el botón .anum con data-ref debe casar');
+}
+
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);
 process.exit(fallos ? 1 : 0);

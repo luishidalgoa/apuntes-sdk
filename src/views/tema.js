@@ -182,6 +182,8 @@ export const temaViewFactory = {
         registerHighlightButton(highlightBtn);
         highlightBtn.addEventListener('click', () => toggleHighlight(), { signal });
         bindToggleAll(root.querySelector('#toggleAll'), root, { signal });
+        /* Sin ningún botón «Ver…» (temas de texto único) no hay nada que desplegar. */
+        if(!root.querySelector('#temaContent .card .disclosure')) root.querySelector('#toggleAll').hidden = true;
         bindRepaso(root.querySelector('#toggleRepaso'), root, { signal });
         bindRefModeSegment(root.querySelector('.seg'), { signal });
         bindTabletButton(root.querySelector('#toggleTablet'), { signal });
