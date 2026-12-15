@@ -24,14 +24,14 @@ const plural = (n, uno, varios) => n === 1 ? '1 ' + uno : n + ' ' + varios;
 const raf = (f) => (window.requestAnimationFrame ? window.requestAnimationFrame(f) : setTimeout(f, 16));
 
 /* Número del epígrafe sin las letras del prefijo («PR4.2.2» → «4.2.2»), salvo que la
-   app lo enseñe (`.sig-pref{display:inline}`) o que el número sin prefijo se repita
-   en el tema («HT1.2» y «CS1.2»): entonces va entero. */
-function numeroDe(tarjeta, repetidos){
+   app lo enseñe (`.sig-pref{display:inline}`) o que en el tema haya números que sin
+   prefijo se confunden (`conPrefijo`): entonces va entero. */
+function numeroDe(tarjeta, conPrefijo){
   const sig = texto(tarjeta.querySelector('.sig'));
   const pref = tarjeta.querySelector('.sig-pref');
   if(!pref) return sig;
+  if(conPrefijo) return sig;
   const sin = sig.slice(texto(pref).length);
-  if(repetidos && repetidos.has(sin)) return sig;
   const cs = window.getComputedStyle ? window.getComputedStyle(pref) : null;
   return cs && cs.display && cs.display !== 'none' ? sig : sin;
 }
@@ -80,16 +80,39 @@ export function mountLectura(root, tema, { signal } = {}){
     }
   }
   const total = tarjetas.length;
-  /* Números que, sin su prefijo, se repiten en el tema: se enseñan con prefijo. */
-  const repetidos = new Set();
+  /* Basta con que un número, sin su prefijo, sea de dos puntos distintos («HT1.2» y
+     «CS1.2») para que TODOS vayan con prefijo: mezclados, «De AW1.1 a 13.2» no dice
+     de qué parte es el 13.2. */
+  let conPrefijo = false;
   {
-    const vistos = new Set();
+    const vistos = new Map();
     for(const c of tarjetas){
-      const n = numeroDe(c);
-      if(vistos.has(n)) repetidos.add(n); else vistos.add(n);
+      const sig = texto(c.querySelector('.sig')), pref = c.querySelector('.sig-pref');
+      const sin = pref ? sig.slice(texto(pref).length) : sig;
+      if(vistos.has(sin) && vistos.get(sin) !== sig){ conPrefijo = true; break; }
+      vistos.set(sin, sig);
     }
   }
-  const numero = (c) => numeroDe(c, repetidos);
+  const numero = (c) => numeroDe(c, conPrefijo);
+  /* Identificadores cortos dentro de una tabla: no se parten (lo aplica el CSS). Solo
+     un atributo, y también en las tablas que un widget pinte después. */
+  const marcarCodigos = () => {
+    content.querySelectorAll('.card--lectura table code:not([data-lec-corto])').forEach((el) => {
+      const t = el.textContent.trim();
+      if(t && t.length <= 12 && !/\s/.test(t) && !el.closest('caption')) el.setAttribute('data-lec-corto', '');
+    });
+  };
+  marcarCodigos();
+  if(typeof MutationObserver !== 'undefined'){
+    let enCola = false;
+    const vigiaCodigos = new MutationObserver(() => {
+      if(enCola) return;
+      enCola = true;
+      raf(() => { enCola = false; marcarCodigos(); });
+    });
+    vigiaCodigos.observe(content, { childList: true, subtree: true });
+    if(signal) signal.addEventListener('abort', () => vigiaCodigos.disconnect());
+  }
   /* Acento por bloque: tres colores en rotación para orientarse (lo pinta el CSS).
      Solo atributos: ni texto ni id cambian. */
   bandas.forEach((b, i) => {

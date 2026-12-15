@@ -22,11 +22,12 @@ tarjetas, las anclas ni `data-mark-id`.
   el índice.
 - Tablas: el estilo de lectura se limita a las tablas de contenido (hijas de la tarjeta,
   con `<caption>`, o dentro de `.tablewrap`, `.tscroll` o un envoltorio `*wrap*`); las
-  minitablas de widgets conservan el suyo. `.tscroll` vuelve a desplazarse. El título de
-  una tabla ancha se queda a la vista, hay sombra en el borde por el que queda tabla y
-  el código de una celda no se parte.
-- Números con prefijo: si la app enseña `.sig-pref`, o si el número sin prefijo se
-  repite en el tema, índice, rastro y tramo lo llevan («HT1.2»).
+  minitablas de widgets conservan el suyo, y también la de resultados de un ejecutor
+  (widget con `textarea`). `.tscroll` vuelve a desplazarse. El título de una tabla ancha
+  se queda a la vista, hay sombra en el borde por el que queda tabla y los identificadores
+  cortos de una celda (`code` sin espacios, hasta 12 caracteres) no se parten.
+- Números con prefijo: índice, rastro y tramo lo llevan si la app enseña `.sig-pref`; y
+  en cuanto un número sin prefijo se repite en el tema, lo llevan todos («HT1.2»).
 - A la columna ancha solo van las láminas (imagen, `figure` con dibujo o svg propio); un
   svg dentro de un widget o de un botón ya no saca el extra de la columna.
 - Táctil: prioridad, nota, inicio y final miden 36 px. En móvil, cabeceras y rótulo de

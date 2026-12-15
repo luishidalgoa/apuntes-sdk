@@ -222,14 +222,15 @@ body.tablet-mode .wrap.tema--lectura{max-width:1240px}
 .card.card--lectura > .puntos ~ * + :where(:not(.bm-tab,.bm-stem)){margin-top:22px}
 .card.card--lectura > .note-panel{margin-top:24px;max-width:var(--lec-medida)}
 /* solo las tablas de CONTENIDO (hijas de la tarjeta, con título, o dentro de los
-   envoltorios de tabla): las minitablas de los widgets se quedan con su estilo. El
-   filtro va en `:where()` para no cambiar la especificidad frente a la app.
+   envoltorios de tabla): las minitablas de los widgets se quedan con su estilo, también
+   la de resultados de un ejecutor (widget con `textarea`) aunque su envoltorio se llame
+   «wrap». El filtro va en `:where()` para no cambiar la especificidad frente a la app.
    tablas: una superficie propia (más clara que el papel) con la cabecera del color
    del tema, la primera columna marcada y las filas cebradas. La tabla es un bloque
    que se ajusta a su contenido y se desplaza por dentro si no cabe: nunca desborda
    la página. */
-.card.card--lectura :has(> table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table)):where(:not(.tscroll)){overflow:visible}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table){display:block;width:fit-content;max-width:100%;overflow-x:auto;margin:0;
+.card.card--lectura :has(> table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table)):where(:not(.tscroll,[data-widget]:has(textarea) *)){overflow:visible}
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))){display:block;width:fit-content;max-width:100%;overflow-x:auto;margin:0;
   border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:8px;
   background:color-mix(in srgb,#fff 82%,var(--paper));
   box-shadow:0 1px 2px rgba(42,38,32,.06),0 12px 24px -16px rgba(42,38,32,.32);
@@ -238,17 +239,17 @@ body.tablet-mode .wrap.tema--lectura{max-width:1240px}
   font:italic 600 18px/1.35 var(--f-title);color:var(--ink)}
 .card.card--lectura caption::before{content:"Tabla";display:block;margin:0 0 3px;font:normal 700 12.5px/1.3 var(--f-label);
   letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink)}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) th,.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) td{padding:12px 18px;text-align:left;vertical-align:top;
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) th,.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) td{padding:12px 18px;text-align:left;vertical-align:top;
   line-height:1.5;border:0;border-bottom:1px solid color-mix(in srgb,var(--accent) 14%,var(--line))}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) thead th{vertical-align:bottom;padding:11px 18px;border-bottom:0;
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) thead th{vertical-align:bottom;padding:11px 18px;border-bottom:0;
   background:color-mix(in srgb,var(--accent) 14%,var(--paper));color:var(--accent-ink);box-shadow:inset 0 -2px 0 var(--a2);
   font:700 13px/1.3 var(--f-label);letter-spacing:.07em;text-transform:uppercase}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) thead th b{color:inherit}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) tbody tr:nth-child(even){background:color-mix(in srgb,var(--accent) 5%,transparent)}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) tbody tr:last-child > *{border-bottom:0}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) tbody td:first-child,.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) tbody th:first-child{min-width:9rem;
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) thead th b{color:inherit}
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) tbody tr:nth-child(even){background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) tbody tr:last-child > *{border-bottom:0}
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) tbody td:first-child,.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) tbody th:first-child{min-width:9rem;
   background:color-mix(in srgb,var(--accent) 9%,transparent);font-weight:700;color:var(--ink)}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) td b{font-weight:700}
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) td b{font-weight:700}
 /* láminas: sin esquinas redondas, a todo el ancho que les dé la columna */
 .card.card--lectura picture{display:block;border:1px solid var(--line);background:#fff}
 .card.card--lectura picture img{display:block;width:100%;height:auto;border:0;border-radius:0}
@@ -287,9 +288,9 @@ body.repaso .card.card--lectura .card-head::after{content:none}
   .lec-paso{min-height:44px;padding:0 11px}
   .lec-ind-pop{max-height:none}
   .card.card--lectura .puntos .art{grid-template-columns:1.8em minmax(0,1fr)}
-  .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table){font-size:15px}
-  .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) th,.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) td{padding:10px 14px}
-  .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) tbody td:first-child,.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) tbody th:first-child{min-width:7.5rem}
+  .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))){font-size:15px}
+  .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) th,.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) td{padding:10px 14px}
+  .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) tbody td:first-child,.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) tbody th:first-child{min-width:7.5rem}
 }
 @media (max-width:560px){
   .lec-donde{display:none}
@@ -351,7 +352,7 @@ body.tablet-mode .card.card--lectura{font-size:19px}
 body.tablet-mode .card.card--lectura .desc .crit-q{font-size:21px}
 body.tablet-mode .card.card--lectura .truco{font-size:17.5px}
 body.tablet-mode .card.card--lectura .name{font-size:29px}
-body.tablet-mode .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table){font-size:17px}
+body.tablet-mode .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))){font-size:17px}
 
 /* ---------- 18 · Imprimir: nada de mandos ---------- */
 @media print{
@@ -385,7 +386,7 @@ body:has(.tema--lectura){--paper:#F9F4EE;--paper-2:#F0E7DF}
 .card.card--lectura .puntos .atxt b,.card.card--lectura .puntos b{font-weight:700}
 .card.card--lectura .desc .crit-q{font-family:var(--f-title);font-weight:500}
 .card.card--lectura .desc .crit-q{color:var(--a2)}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table){font-family:var(--f-read)}
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))){font-family:var(--f-read)}
 .lec-panel,.lec-rastro,.lec-indice,.lec-ind-pop{font-family:var(--f-label)}
 .lec-ind .lec-i-banda .nom,.lec-ind .sus-puntos a{font-family:var(--f-label)}
 .lec-ind .lec-i-banda .num{font-weight:var(--t-weight)}
@@ -407,7 +408,7 @@ body:has(.tema--lectura){--paper:#F9F4EE;--paper-2:#F0E7DF}
 /* pista de examen: recuadro teñido con la tinta del bloque */
 .card.card--lectura .truco{font-family:var(--f-read);background:color-mix(in srgb,var(--accent) 9%,var(--paper))}
 .card.card--lectura .truco::before{font-family:var(--f-label)}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) thead th{font-family:var(--f-label)}
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) thead th{font-family:var(--f-label)}
 
 /* ---------- 20 · Aprovechar el ancho de la ventana ----------
    Desde 860 px el texto pasa a 18 px y a una columna de unos 820 px; las tablas,
@@ -557,8 +558,13 @@ li[data-ini][data-fin] > a{padding-right:56px !important}
   .wrap.tema--lectura .band > .mark-btn{right:16px}
 }
 /* franja entre el menú flotante y la barra pegada: se tapa para que no se vea pasar texto */
-.lec-rastro[data-pegada]::before{content:"";position:absolute;left:-20px;right:-20px;bottom:100%;height:var(--lec-top);
+.lec-rastro[data-pegada]::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--lec-top);
   background:var(--paper);pointer-events:none}
+/* con el panel fijo la barra no sangra y hay margen a los lados: cubre también lo que
+   sobresale de la columna (el fondo de un punto con prioridad) */
+@media (min-width:1100px){
+  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-rastro[data-pegada]::before{left:-20px;right:-20px}
+}
 
 /* apartados cuyo «número» es un rótulo de texto: nada de columna */
 .card.card--lectura .puntos .art[data-lec-rotulo]{display:block}
@@ -583,9 +589,12 @@ li[data-ini][data-fin] > a{padding-right:56px !important}
 
 /* tablas: las columnas de una rejilla o de un flex no crecen por culpa de su tabla */
 .card.card--lectura :where(div:has(> [class*="wrap"] > table)){min-width:0}
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) code{white-space:nowrap}
+/* solo los identificadores cortos van sin partir (los marca lectura.js): una sentencia
+   entera en un `<code>` sin partir ensancha la tabla hasta obligar a desplazarla */
+.card.card--lectura code[data-lec-corto]{white-space:nowrap}
+.card.card--lectura caption code{white-space:normal;overflow-wrap:anywhere}
 /* sombras en el borde por el que aún queda tabla (se tapan solas al llegar al final) */
-.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table){
+.card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))){
   --lec-tabla:color-mix(in srgb,#fff 82%,var(--paper));
   background:
     linear-gradient(to right,var(--lec-tabla) 40%,transparent) left center / 36px 100% no-repeat local,
@@ -598,8 +607,13 @@ li[data-ini][data-fin] > a{padding-right:56px !important}
 @media (max-width:859px){
   .card.card--lectura caption{max-width:min(100%,calc(100vw - 72px))}
   .card.card--lectura caption::before{font-size:15px}
-  .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table) thead th{font-size:15px;letter-spacing:.04em}
+  .card.card--lectura table:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))) thead th{font-size:15px;letter-spacing:.04em}
   .card.card--lectura .puntos code{font-size:max(.9em,15px)}
+  /* también la cabecera de las minitablas de widget, que conservan el resto del estilo
+     de la app: ahí sin espaciado entre letras ni relleno ancho, y si aun así no caben
+     se desplazan en su envoltorio */
+  .card.card--lectura.card--lectura :where(table) thead th{font-size:15px}
+  .card.card--lectura.card--lectura :where(table:not(:where(.card > table,table:has(> caption),.tablewrap table,.tscroll > table,[class*="wrap"] > table:where(:not([data-widget]:has(textarea) table))))) thead th{letter-spacing:0;text-transform:none;padding-left:4px;padding-right:4px;overflow-wrap:break-word}
 }
 
 /* pantalla táctil: 36 px de área pulsable, sin que la línea del número crezca ni se parta */
