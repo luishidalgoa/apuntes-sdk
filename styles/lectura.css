@@ -1,69 +1,173 @@
 /* ============ Vista de lectura (tarjeta `lectura`, v0.15.0) ============
-   El tema se lee como un capítulo de libro: sin cajas, con títulos por nivel,
-   la pista de examen al margen y las figuras a todo el ancho.
+   El tema se lee como un capítulo de libro: sin cajas, con el número del
+   epígrafe colgado a la izquierda, la pista de examen dentro de la columna y,
+   desde 1100 px, un panel fijo a la izquierda con el interruptor, el progreso y
+   el índice.
    · `.card--lectura` (la pone renderCard) lleva todo lo de la TARJETA.
    · `.tema--lectura` (la pone la vista en el `.wrap`) lleva lo de la PÁGINA:
-     ancho, árbol, bandas, cabeceras de apartado, barra del interruptor, índice.
-   El DOM es el de `texto-unico`: aquí solo se maqueta. Los rótulos («Pista de
-   examen», «Tabla», «Destapar la respuesta»…) van por `content` a propósito: un
-   nodo de texto nuevo descolocaría los subrayados guardados.
+     ancho, bandas, cabeceras de apartado, panel, barra de «dónde estás».
+   El DOM de la tarjeta es el de `texto-unico`: aquí solo se maqueta. Los
+   rótulos («Pista de examen», «Tabla», «Destapar la respuesta»…) van por
+   `content` a propósito: un nodo de texto nuevo descolocaría los subrayados
+   guardados.
    Especificidad: las reglas llevan `.card.card--lectura` o `.wrap.tema--lectura`
    para ganar a las hojas de la app, que se cargan después (bandas con degradado,
    tablas, código en línea, repaso del tema 1). */
 
 /* ---------- 1 · Página ---------- */
-.wrap.tema--lectura{max-width:1040px}
-body.tablet-mode .wrap.tema--lectura{max-width:1040px}
-.tema--lectura #temaContent{max-width:660px;margin:0 auto}
+.tema--lectura{--lec-top:72px;--lec-scroll:140px}
+.wrap.tema--lectura{max-width:1240px}
+body.tablet-mode .wrap.tema--lectura{max-width:1240px}
 .tema--lectura .tree{margin:0;padding:0}
 .tema--lectura .tree::before,.tema--lectura .node::before{content:none}
 .tema--lectura .node{margin:0}
 /* un libro no se desvanece al pasar la página */
 .tema--lectura #temaContent .reveal{animation:none;opacity:1;transform:none}
 .tema--lectura #temaContent .sr{opacity:1;transform:none;transition:none}
+/* el índice de abajo sustituye a la lista de saltos «En esta página» */
+.wrap.tema--lectura .section-jump{display:none}
 
 /* ---------- 2 · Cabecera de apartado (parte del tema) ---------- */
-.wrap.tema--lectura .apartado-head{margin:96px 0 0;padding:0 0 4px;border:0;scroll-margin-top:84px}
+.wrap.tema--lectura .apartado-head{margin:96px 0 0;padding:0 0 4px;border:0;scroll-margin-top:var(--lec-scroll)}
 .wrap.tema--lectura .apartado-head:first-child{margin-top:24px}
 .wrap.tema--lectura .apartado-head .apn{display:block;padding:0;border-radius:0;background:none;
   color:var(--tema-accent);font-size:13.5px;font-weight:700;letter-spacing:.07em;line-height:1.3}
 .wrap.tema--lectura .apartado-head h2{margin:10px 0 0;font:400 clamp(34px,8vw,48px)/1.04 "Fraunces",Georgia,serif;
   letter-spacing:-.012em;text-wrap:balance}
-.wrap.tema--lectura .apartado-head .apsub{margin:14px 0 0;max-width:580px;
-  font:400 17.5px/1.55 "Fraunces",Georgia,serif;color:var(--ink-soft)}
+.wrap.tema--lectura .apartado-head .apsub{margin:14px 0 0;max-width:36em;
+  font:400 18px/1.55 "Fraunces",Georgia,serif;color:var(--ink-soft)}
 .wrap.tema--lectura .apartado-head > .mark-btn{top:0;right:0}
 /* con prioridad puesta: sin la barra lateral de shared.css (pisaría el texto, que aquí no lleva sangría) */
 .wrap.tema--lectura .apartado-head[data-mark-level]{box-shadow:none;padding-left:0}
 
 /* ---------- 3 · Banda: abre cada bloque ---------- */
 .wrap.tema--lectura .band{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-items:start;
-  margin:72px 0 0;padding:22px 0 0;border:0;border-top:2px solid var(--ink);border-radius:0;
-  background:none;box-shadow:none;scroll-margin-top:84px}
+  margin:72px 0 0;padding:24px 0 0;border:0;border-top:2px solid var(--ink);border-radius:0;
+  background:none;box-shadow:none;scroll-margin-top:var(--lec-scroll)}
 .wrap.tema--lectura .apartado-head + .band{margin-top:44px}
 .wrap.tema--lectura .band > div:not(.rom){display:contents}
 .wrap.tema--lectura .band .rom{grid-column:1;grid-row:1 / 3;min-width:0;text-align:left;
-  font:400 68px/.82 "Fraunces",Georgia,serif;font-variant-numeric:lining-nums}
-.wrap.tema--lectura .band .k{grid-column:2;grid-row:1;margin:2px 44px 8px 0;font-size:14px;font-weight:600;line-height:1.4;
-  letter-spacing:0;text-transform:none;color:var(--ink-soft)}
-.wrap.tema--lectura .band h2{grid-column:2;grid-row:2;margin:0;font:600 clamp(25px,6.4vw,34px)/1.14 "Fraunces",Georgia,serif;
-  letter-spacing:-.006em;text-wrap:balance}
-.wrap.tema--lectura .band .sub{grid-column:1 / -1;grid-row:3;margin:18px 0 0;max-width:580px;
-  font:400 17.5px/1.55 "Fraunces",Georgia,serif;color:var(--ink-soft)}
-.wrap.tema--lectura .band > .mark-btn{top:20px;right:0}
+  font:500 64px/.82 "Fraunces",Georgia,serif;font-variant-numeric:lining-nums;color:var(--tema-accent)}
+.wrap.tema--lectura .band .k{grid-column:2;grid-row:1;margin:2px 44px 10px 0;font-size:14px;font-weight:700;line-height:1.4;
+  letter-spacing:.05em;text-transform:none;color:var(--ink-soft)}
+.wrap.tema--lectura .band h2{grid-column:2;grid-row:2;margin:0;max-width:17em;font:600 clamp(25px,6.4vw,34px)/1.12 "Fraunces",Georgia,serif;
+  letter-spacing:-.008em;text-wrap:balance}
+.wrap.tema--lectura .band .sub{grid-column:1 / -1;grid-row:3;margin:18px 0 0;max-width:36em;
+  font:400 17.5px/1.6 "Fraunces",Georgia,serif;color:var(--ink-soft)}
+.wrap.tema--lectura .band > .mark-btn{top:24px;right:0}
+/* recuento del bloque: solo mientras se tapa */
+body.repaso .wrap.tema--lectura .band[data-lec-cuenta]::after{content:attr(data-lec-cuenta);grid-column:1 / -1;grid-row:4;
+  margin:14px 0 0;font-size:15.5px;font-weight:700;color:var(--ink)}
 
-/* ---------- 4 · Tarjeta: sin caja ---------- */
+/* ---------- 4 · Estructura: panel + columna de lectura ---------- */
+.lec-cuerpo{display:block}
+.lec-columna{min-width:0}
+.lec-indice{display:none}
+
+/* barra de «dónde estás»: pegada arriba de la columna */
+.lec-rastro{position:sticky;top:var(--lec-top);z-index:20;display:flex;align-items:center;gap:10px;min-height:48px;
+  margin:0 -22px;padding:0 22px;border-bottom:1px solid var(--rule);
+  background:color-mix(in srgb,var(--paper) 94%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  font-size:14.5px;line-height:1.3}
+.lec-migas{flex:1 1 auto;min-width:0;margin-right:auto;color:var(--ink-soft)}
+.lec-migas ol{display:flex;gap:0 .55rem;margin:0;padding:0;list-style:none;white-space:nowrap}
+.lec-migas li{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lec-migas li:not(:last-child){flex-shrink:5}
+.lec-migas li + li::before{content:"›";margin-right:.55rem;color:var(--ink-faint)}
+.lec-migas li.lec-aqui{flex-shrink:1;color:var(--ink);font-weight:650}
+.lec-migas li.lec-aqui .n{color:var(--tema-accent)}
+.lec-migas a{color:inherit;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}
+.lec-migas a:hover{color:var(--ink);text-decoration-color:currentColor}
+.lec-donde{flex:none;color:var(--ink-soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lec-paso{flex:none;min-height:36px;padding:0 13px;border:1px solid var(--rule);border-radius:3px;background:transparent;
+  font:inherit;font-size:14.5px;font-weight:650;color:var(--ink);cursor:pointer;white-space:nowrap}
+.lec-paso:hover:not(:disabled){background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.lec-paso:disabled{border-style:dashed;border-color:var(--line);color:var(--ink-faint);cursor:default}
+.lec-paso:focus-visible,.lec-migas a:focus-visible{outline:2px solid var(--tema-accent);outline-offset:3px}
+
+/* ---------- 5 · Panel: interruptor, estado, progreso ---------- */
+.lec-panel{margin:0 0 6px}
+.lec-indice,.lec-ind-pop{scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.lec-indice::-webkit-scrollbar,.lec-ind-pop::-webkit-scrollbar{width:6px}
+.lec-indice::-webkit-scrollbar-thumb,.lec-ind-pop::-webkit-scrollbar-thumb{background:var(--rule);border-radius:3px}
+.lec-indice::-webkit-scrollbar-track,.lec-ind-pop::-webkit-scrollbar-track{background:transparent}
+.lec-barra{display:grid;gap:4px;justify-items:start;padding:2px 0 4px}
+.lec-switch{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 0;border:0;background:none;cursor:pointer;
+  text-align:left;font:inherit;font-size:16px;font-weight:700;line-height:1.25;color:var(--ink)}
+.lec-carril{flex:none;position:relative;width:44px;height:24px;border:2px solid var(--ink);border-radius:3px;background:var(--paper)}
+.lec-carril::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:1px;background:var(--ink);transition:transform .15s}
+.lec-switch[aria-checked="true"] .lec-carril{background:var(--tema-accent);border-color:var(--tema-accent)}
+.lec-switch[aria-checked="true"] .lec-carril::after{transform:translateX(20px);background:var(--paper)}
+@media (prefers-reduced-motion:reduce){.lec-carril::after{transition:none}}
+.lec-estado{margin:0;min-height:1.4em;font-size:15px;line-height:1.4;color:var(--ink-soft)}
+.lec-progreso{margin:2px 0 0;font-size:14px;line-height:1.4;color:var(--ink-soft)}
+.lec-reinicio{min-height:40px;padding:6px 0;border:0;background:none;cursor:pointer;font:inherit;font-size:15px;font-weight:700;
+  color:var(--tema-accent);text-decoration:underline;text-underline-offset:4px;text-align:left}
+.lec-reinicio[hidden]{display:none}
+.lec-reinicio:hover{color:var(--ink)}
+.lec-destapar:focus-visible,.lec-switch:focus-visible,.lec-v:focus-visible,.lec-retapar:focus-visible,.lec-reinicio:focus-visible,
+.lec-ind a:focus-visible,.bm-chip:focus-visible,.bm-tab:focus-visible{outline:2px solid var(--tema-accent);outline-offset:3px}
+
+/* ---------- 6 · Índice (panel fijo y desplegable) ---------- */
+.lec-ind-t{margin:12px 0 0;padding-bottom:9px;border-bottom:1px solid var(--rule);
+  font-size:13.5px;font-weight:700;letter-spacing:.08em;line-height:1.3;text-transform:uppercase;color:var(--ink-soft)}
+.lec-ind{list-style:none;margin:0;padding:0}
+.lec-ind a{text-decoration:none;color:inherit}
+/* parte: un rótulo pequeño que agrupa los bloques */
+.lec-ind .lec-i-parte a{display:block;margin:0;padding:22px 0 8px;font-size:12.5px;font-weight:700;letter-spacing:.08em;
+  line-height:1.3;text-transform:uppercase;color:var(--tema-accent)}
+.lec-ind .lec-i-parte:first-child a{padding-top:14px}
+.lec-ind .lec-i-parte a:hover .t{text-decoration:underline;text-underline-offset:3px}
+/* bloque: número grande en serif, título y recuento discreto */
+.lec-ind .lec-i-banda{padding:11px 0 12px;border-bottom:1px solid var(--line)}
+.lec-ind .lec-i-banda a.parte{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:8px;align-items:baseline;
+  font-size:15.5px;line-height:1.32;color:var(--ink)}
+.lec-ind .lec-i-banda .num{font:500 25px/1 "Fraunces",Georgia,serif;font-variant-numeric:lining-nums;color:var(--ink-faint)}
+.lec-ind .lec-i-banda .nom{font-weight:500}
+.lec-ind .lec-i-banda a.parte:hover .nom{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.lec-ind .lec-i-banda .cuenta{margin:4px 0 0 38px;font-size:13.5px;line-height:1.35;color:var(--ink-soft)}
+.lec-ind .lec-i-banda.actual .num{color:var(--tema-accent)}
+.lec-ind .lec-i-banda.actual .nom{font-weight:700}
+.lec-ind .lec-i-banda.actual{border-bottom-color:var(--tema-accent)}
+/* puntos: solo se despliegan los del bloque en el que estás */
+.lec-ind .sus-puntos{display:none;list-style:none;margin:8px 0 0;padding:0}
+.lec-ind .lec-i-banda.actual .sus-puntos{display:block}
+.lec-ind .sus-puntos a{display:grid;grid-template-columns:12px minmax(0,1fr);column-gap:10px;align-items:baseline;
+  padding:6px 4px 6px 12px;border-radius:0 3px 3px 0;box-shadow:inset 3px 0 0 transparent;
+  font-size:14.5px;line-height:1.35;color:var(--ink-soft)}
+.lec-ind .sus-puntos a:hover{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink)}
+.lec-ind .sus-puntos .n{margin-right:.4em;font-weight:700;font-variant-numeric:lining-nums;color:var(--ink)}
+.lec-ind .sus-puntos a[aria-current]{box-shadow:inset 3px 0 0 var(--tema-accent);
+  background:color-mix(in srgb,var(--tema-accent) 9%,transparent);color:var(--ink)}
+.lec-ind .sus-puntos a[aria-current] .n{color:var(--tema-accent)}
+.lec-ind .sus-puntos a[aria-current] .t{font-weight:700}
+/* cuadrado de estado: vacío = tapado, lleno = destapado, con punto dentro = a repasar */
+.lec-ind .m{display:none;width:12px;height:12px;border:1.5px solid var(--ink-soft);border-radius:1px;background:transparent;
+  box-sizing:border-box;align-self:center}
+body.repaso .lec-ind .m{display:block}
+body:not(.repaso) .lec-ind .sus-puntos a{grid-template-columns:minmax(0,1fr)}
+.lec-ind a[data-est="destapado"] .m{background:var(--tema-accent);border-color:var(--tema-accent)}
+.lec-ind a[data-est="repasar"] .m{border-color:var(--tema-accent);padding:2px;background:var(--tema-accent) content-box}
+body.repaso .lec-ind a[data-est="repasar"] .t::after{content:" · a repasar";font-weight:700;color:var(--tema-accent)}
+/* desplegable «Índice» de la barra de arriba (estrecho y medio) */
+.lec-ind-pop{width:min(360px,calc(100vw - 24px));max-height:min(72vh,600px);overflow-y:auto;padding:4px 16px 14px;
+  scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.lec-ind-pop .lec-ind-t{margin-top:10px}
+.lec-ind-pop .lec-ind .sus-puntos a{padding-top:9px;padding-bottom:9px;font-size:15.5px}
+.lec-ind-pop .lec-ind .lec-i-banda{padding:13px 0 14px}
+
+/* ---------- 7 · Tarjeta: sin caja ---------- */
 .card.card--lectura{display:grid;grid-template-columns:minmax(0,1fr);
-  margin:52px 0 0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;transition:none;
-  font-size:16px;line-height:1.62;color:var(--ink);scroll-margin-top:84px}
+  margin:44px 0 0;padding:22px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;transition:none;
+  font-size:16px;line-height:1.62;color:var(--ink);scroll-margin-top:var(--lec-scroll)}
 .card.card--lectura:hover{transform:none;box-shadow:none}
-.card.card--lectura[data-nivel="1"]{margin-top:68px}
-.tema--lectura .tree > .node:first-child > .card.card--lectura{margin-top:44px}
+.tema--lectura .tree > .node:first-child > .card.card--lectura{margin-top:36px}
 /* la prioridad se lee en las barras del botón, no en una caja teñida */
-.card.card--lectura[data-mark-level]{background:none;box-shadow:none;border:0}
+.card.card--lectura[data-mark-level]{background:none;box-shadow:none;border:0;border-top:1px solid var(--line)}
 /* la cabecera y su cuerpo se disuelven: título, pregunta y pista pasan a ser
    piezas de la rejilla de la tarjeta, sin cambiar el orden del DOM */
 .card.card--lectura .card-head,.card.card--lectura .body{display:contents}
-.card.card--lectura .row1{order:1}
+.card.card--lectura > .row1,.card.card--lectura .row1{order:1}
 .card.card--lectura .desc{order:2}
 .card.card--lectura > .lec-destapar{order:3}
 .card.card--lectura > .puntos{order:4}
@@ -71,43 +175,39 @@ body.tablet-mode .wrap.tema--lectura{max-width:1040px}
 .card.card--lectura > .puntos ~ :where(:not(.bm-tab,.bm-stem)){order:6;min-width:0}
 .card.card--lectura > .lec-valora{order:7}
 .card.card--lectura > .note-panel{order:8}
-
 /* destello al llegar por un enlace: solo el título, no la página entera */
 .card.card--lectura.flash .row1{animation:flashHighlight 1.6s ease}
 
-/* ---------- 5 · Título ---------- */
+/* ---------- 8 · Título y pregunta ---------- */
 .card.card--lectura .row1{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5em;position:relative}
-.card.card--lectura[data-nivel="1"] .row1{border-top:1px solid var(--rule);padding-top:18px}
-.card.card--lectura .sig{font:600 21px/1.24 "Fraunces",Georgia,serif;font-variant-numeric:lining-nums tabular-nums;
-  color:var(--accent);white-space:nowrap}
+.card.card--lectura .sig{flex:0 0 100%;margin:0 0 4px;font:500 16.5px/1.3 "Fraunces",Georgia,serif;
+  font-variant-numeric:lining-nums tabular-nums;color:var(--ink-soft);white-space:nowrap}
 .card.card--lectura .sig-pref{display:none}
-.card.card--lectura .name{flex:1 1 0;min-width:0;font:600 21px/1.24 "Fraunces",Georgia,serif;letter-spacing:-.006em;
-  color:var(--ink)}
-.card.card--lectura[data-nivel="1"] .sig{flex-basis:100%;margin:0 0 4px;font-weight:400;font-size:25px;line-height:1.16}
-.card.card--lectura[data-nivel="1"] .name{font-size:27px;line-height:1.16}
-.card.card--lectura[data-nivel="3"] .sig,.card.card--lectura[data-nivel="3"] .name{font-size:19px;line-height:1.3}
-/* prioridad y nota: al final de la línea del título, discretas */
-.card.card--lectura .row1 > .mark-btn{order:8;align-self:flex-start;margin:.35em 0 0 8px}
-.card.card--lectura .row1 > .note-btn{order:9;align-self:flex-start;margin:.45em 0 0 6px}
+.card.card--lectura .name{flex:0 1 auto;min-width:0;max-width:min(100%,22em);margin:0;font:600 24px/1.18 "Fraunces",Georgia,serif;
+  letter-spacing:-.005em;text-wrap:balance;color:var(--ink)}
+.card.card--lectura .desc{margin:7px 0 0;max-width:28em;font-size:inherit;color:inherit}
+.card.card--lectura .desc .crit-q{display:block;margin:0;font:italic 500 19.5px/1.35 "Fraunces",Georgia,serif;color:var(--accent)}
+/* prioridad y nota: junto al título, discretas */
+.card.card--lectura .row1 > .mark-btn{order:8;align-self:flex-start;margin:4px 0 0 10px;padding:3px;border-radius:3px}
+.card.card--lectura .row1 > .note-btn{order:9;align-self:flex-start;margin:5px 0 0 4px;padding:3px;border-radius:3px}
 .card.card--lectura .row1 > .rel-badge{order:7}
+.card.card--lectura .row1 > .mark-btn[data-level="0"]{opacity:.32}
+.card.card--lectura:hover .row1 > .mark-btn[data-level="0"],.card.card--lectura .row1 > .mark-btn[data-level="0"]:focus-visible{opacity:.9}
+.card.card--lectura .row1 > .note-btn:not(.on){opacity:.32}
+.card.card--lectura:hover .row1 > .note-btn:not(.on),.card.card--lectura .row1 > .note-btn:focus-visible{opacity:.9}
+.card.card--lectura .row1 > .mark-btn:hover,.card.card--lectura .row1 > .note-btn:hover{transform:none;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.card.card--lectura .row1 > .mark-btn:focus-visible,.card.card--lectura .row1 > .note-btn:focus-visible{outline:2px solid var(--tema-accent);outline-offset:2px}
 
-/* ---------- 6 · Pregunta ---------- */
-.card.card--lectura .desc{margin:10px 0 0;font-size:inherit;color:inherit;max-width:none}
-.card.card--lectura .desc .crit-q{display:block;margin:0;font:italic 400 19px/1.4 "Fraunces",Georgia,serif;
-  color:var(--accent);text-wrap:balance}
-.card.card--lectura:not([data-nivel="1"]) .desc{margin-top:8px}
-.card.card--lectura:not([data-nivel="1"]) .desc .crit-q{font-size:18px}
-
-/* ---------- 7 · Apartados ---------- */
-.card.card--lectura > .puntos{margin-top:18px}
+/* ---------- 9 · Apartados ---------- */
+.card.card--lectura > .puntos{max-width:36em;margin-top:20px}
 .card.card--lectura .det-inner{border:0;border-radius:0;background:none;overflow:visible}
 .card.card--lectura .art-group{border:0}
-.card.card--lectura .puntos .art{display:grid;grid-template-columns:1.5em minmax(0,1fr);gap:0;align-items:baseline;
-  margin:0 0 .8em;padding:0;border:0;background:none}
+.card.card--lectura .puntos .art{display:grid;grid-template-columns:2em minmax(0,1fr);gap:0;align-items:baseline;
+  margin:0 0 .85em;padding:0;border:0;background:none}
 .card.card--lectura .puntos .art:last-child{margin-bottom:0}
 .card.card--lectura .puntos .anum{display:block;min-width:0;margin:0;text-align:left;
-  font:400 16px/1.62 "Fraunces",Georgia,serif;font-variant-numeric:lining-nums;color:var(--ink-soft)}
-.card.card--lectura .puntos span.anum::after{content:"."}
+  font:600 1.06em/1.5 "Fraunces",Georgia,serif;font-variant-numeric:lining-nums;color:var(--accent)}
+.card.card--lectura .puntos span.anum::after{content:none}
 .card.card--lectura .puntos .atxt{min-width:0;font-size:inherit;line-height:inherit;color:var(--ink);overflow-wrap:break-word}
 .card.card--lectura .puntos .atxt b{color:inherit}
 /* un solo apartado: sobra el número */
@@ -120,39 +220,57 @@ body.tablet-mode .wrap.tema--lectura{max-width:1040px}
 .card.card--lectura .art-group:first-child > .art-hd:not([hidden]){margin-top:0}
 .card.card--lectura .ap-abc{grid-template-columns:minmax(0,1fr)}
 /* el código en línea largo se parte en vez de cortarse */
-.card.card--lectura .puntos code,.card.card--lectura .truco code,.card.card--lectura .desc code{font-size:.88em;overflow-wrap:anywhere}
+.card.card--lectura .puntos code,.card.card--lectura .truco code,.card.card--lectura .desc code{font-size:.9em;overflow-wrap:anywhere}
 
-/* ---------- 8 · Pista de examen (sangrada; al margen en ancho) ---------- */
-.card.card--lectura .truco{display:block;margin:24px 0 0 1.5em;padding:3px 0 4px 16px;max-width:none;
-  border:0;border-left:3px solid var(--accent);font-size:16px;line-height:1.5;color:var(--ink)}
-.card.card--lectura .truco::before{content:"Pista de examen";display:block;margin:0 0 5px;
-  font-size:13.5px;font-weight:700;line-height:1.3;letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}
+/* ---------- 10 · Pista de examen: recuadro suave con su bombilla ---------- */
+.card.card--lectura .truco{position:relative;display:block;max-width:36em;margin:28px 0 0;padding:15px 20px 17px;
+  border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);border-radius:6px;
+  background:color-mix(in srgb,var(--accent) 10%,var(--paper));
+  font-size:16.5px;line-height:1.58;color:var(--ink)}
+.card.card--lectura .truco::before{content:"Pista de examen";display:block;margin:0 0 6px;padding-left:27px;
+  font-size:13.5px;font-weight:700;line-height:20px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+/* la bombilla se dibuja por CSS (máscara): no es un nodo de texto */
+.card.card--lectura .truco::after{content:"";position:absolute;left:20px;top:15px;width:20px;height:20px;background:var(--accent);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 18.5h5M10.5 21.5h3'/%3E%3Cpath d='M12 2.5a6.5 6.5 0 0 0-3.9 11.7c.6.5 1 1.2 1 2h5.8c0-.8.4-1.5 1-2A6.5 6.5 0 0 0 12 2.5z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 18.5h5M10.5 21.5h3'/%3E%3Cpath d='M12 2.5a6.5 6.5 0 0 0-3.9 11.7c.6.5 1 1.2 1 2h5.8c0-.8.4-1.5 1-2A6.5 6.5 0 0 0 12 2.5z'/%3E%3C/svg%3E") center/contain no-repeat}
 .card.card--lectura .truco .bulb{display:none}
 .card.card--lectura .truco b{color:inherit}
 
-/* ---------- 9 · Figuras: lo que va detrás de los apartados ---------- */
+/* ---------- 11 · Figuras: lo que va detrás de los apartados ---------- */
 .card.card--lectura > .puntos ~ :where(:not(.bm-tab,.bm-stem)){margin-top:32px;margin-bottom:0}
-.card.card--lectura > .puntos ~ * + :where(:not(.bm-tab,.bm-stem)){margin-top:20px}
-.card.card--lectura > .note-panel{margin-top:24px}
-/* tablas */
-.card.card--lectura table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.45;color:var(--ink)}
-.card.card--lectura caption{caption-side:top;text-align:left;padding:0 0 8px;
-  font:italic 400 18px/1.35 "Fraunces",Georgia,serif;color:var(--ink)}
-.card.card--lectura caption::before{content:"Tabla";margin-right:.7em;font:normal 700 13.5px/1.3 "Hanken Grotesk",system-ui,sans-serif;
-  letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}
-.card.card--lectura table th,.card.card--lectura table td{padding:10px 14px 10px 0;text-align:left;vertical-align:top;
-  line-height:1.45;border-bottom:1px solid var(--line)}
-.card.card--lectura table thead th{vertical-align:bottom;padding-bottom:8px;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);
-  font:700 13.5px/1.3 "Hanken Grotesk",system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft)}
-.card.card--lectura table tbody tr:last-child > *{border-bottom:1px solid var(--ink)}
-.card.card--lectura table th:last-child,.card.card--lectura table td:last-child{padding-right:0}
-.card.card--lectura table tbody td:first-child{min-width:7.2em}
-/* láminas: sin esquinas redondas; la vertical, centrada y contenida */
-.card.card--lectura picture{display:block;max-width:440px;margin:0 auto;border:1px solid var(--line);background:#fff}
+.card.card--lectura > .puntos ~ * + :where(:not(.bm-tab,.bm-stem)){margin-top:22px}
+.card.card--lectura > .note-panel{margin-top:24px;max-width:36em}
+/* tablas: una superficie propia (más clara que el papel) con la cabecera del color
+   del tema, la primera columna marcada y las filas cebradas. La tabla es un bloque
+   que se ajusta a su contenido y se desplaza por dentro si no cabe: nunca desborda
+   la página. */
+.card.card--lectura :has(> table){overflow:visible}
+.card.card--lectura table{display:block;width:fit-content;max-width:100%;overflow-x:auto;margin:0;
+  border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));border-radius:8px;
+  background:color-mix(in srgb,#fff 82%,var(--paper));
+  box-shadow:0 1px 2px rgba(42,38,32,.06),0 12px 24px -16px rgba(42,38,32,.32);
+  font-size:15.5px;line-height:1.5;color:var(--ink);-webkit-overflow-scrolling:touch}
+.card.card--lectura caption{caption-side:top;text-align:left;padding:14px 18px 11px;
+  font:italic 600 18px/1.35 "Fraunces",Georgia,serif;color:var(--ink)}
+.card.card--lectura caption::before{content:"Tabla";display:block;margin:0 0 3px;font:normal 700 12.5px/1.3 "Hanken Grotesk",system-ui,sans-serif;
+  letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+.card.card--lectura table th,.card.card--lectura table td{padding:12px 18px;text-align:left;vertical-align:top;
+  line-height:1.5;border:0;border-bottom:1px solid color-mix(in srgb,var(--accent) 14%,var(--line))}
+.card.card--lectura table thead th{vertical-align:bottom;padding:11px 18px;border-bottom:0;
+  background:var(--accent);color:#fff;
+  font:700 13px/1.3 "Hanken Grotesk",system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+.card.card--lectura table thead th b{color:inherit}
+.card.card--lectura table tbody tr:nth-child(even){background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.card.card--lectura table tbody tr:last-child > *{border-bottom:0}
+.card.card--lectura table tbody td:first-child,.card.card--lectura table tbody th:first-child{min-width:9rem;
+  background:color-mix(in srgb,var(--accent) 9%,transparent);font-weight:700;color:var(--ink)}
+.card.card--lectura table td b{font-weight:700}
+/* láminas: sin esquinas redondas, a todo el ancho que les dé la columna */
+.card.card--lectura picture{display:block;border:1px solid var(--line);background:#fff}
 .card.card--lectura picture img{display:block;width:100%;height:auto;border:0;border-radius:0}
 
-/* ---------- 10 · Tapar las respuestas (reutiliza body.repaso y .revealed) ---------- */
-.lec-destapar{display:none}
+/* ---------- 12 · Tapar las respuestas (reutiliza body.repaso y .revealed) ---------- */
+.lec-destapar,.lec-valora{display:none}
 /* en lectura no se difumina nada: o se ve o no está */
 body.repaso .card.card--lectura .desc,body.repaso .card.card--lectura .truco,body.repaso .card.card--lectura .puntos{
   filter:none;opacity:1;user-select:auto}
@@ -163,100 +281,112 @@ body.repaso .card.card--lectura.revealed .card-head::after{content:none}
   body.repaso .card.card--lectura:not(.revealed) > .puntos,
   body.repaso .card.card--lectura:not(.revealed) .truco,
   body.repaso .card.card--lectura:not(.revealed) > .puntos ~ :where(:not(.note-panel,.bm-tab,.bm-stem)){display:none}
-  body.repaso .card.card--lectura > .lec-destapar{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
+  /* hoja de cuaderno con tantas rayas como cosas hay debajo */
+  body.repaso .card.card--lectura:not(.revealed) > .lec-destapar{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
     width:100%;max-width:36em;min-height:84px;margin:18px 0 0;padding:0;border:0;border-radius:0;cursor:pointer;text-align:left;
     font:inherit;font-size:16px;line-height:28px;color:var(--ink-soft);
     background:repeating-linear-gradient(to bottom,transparent 0 27px,var(--rule) 27px 28px)}
-  body.repaso .card.card--lectura > .lec-destapar::before{content:attr(data-debajo)}
-  body.repaso .card.card--lectura > .lec-destapar::after{content:"Destapar la respuesta";font-weight:700;color:var(--accent);
+  body.repaso .card.card--lectura:not(.revealed) > .lec-destapar::before{content:attr(data-debajo)}
+  body.repaso .card.card--lectura:not(.revealed) > .lec-destapar::after{content:"Destapar la respuesta";font-weight:700;color:var(--accent);
     text-decoration:underline;text-underline-offset:4px}
-  body.repaso .card.card--lectura.revealed > .lec-destapar{width:auto;min-height:44px;justify-content:center;margin-top:8px;background:none}
-  body.repaso .card.card--lectura.revealed > .lec-destapar::before{content:none}
-  body.repaso .card.card--lectura.revealed > .lec-destapar::after{content:"Volver a tapar";font-weight:600;color:var(--ink-soft);text-decoration-thickness:1px}
-  body.repaso .card.card--lectura{margin-top:40px}
-  body.repaso .card.card--lectura[data-nivel="1"]{margin-top:56px}
+  body.repaso .card.card--lectura:not(.revealed) > .lec-destapar:hover{background-color:color-mix(in srgb,var(--ink) 4%,transparent)}
+  body.repaso .card.card--lectura.revealed > .lec-destapar{display:none}
+  /* al pie del punto destapado: cómo te ha ido y volver a tapar, en una fila con filete */
+  body.repaso .card.card--lectura.revealed > .lec-valora{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;
+    max-width:36em;margin-top:28px;padding-top:14px;border-top:1px solid var(--line)}
 }
-.lec-destapar:focus-visible,.lec-switch:focus-visible,.lec-v:focus-visible,.lec-reinicio:focus-visible,.lec-ind a:focus-visible{
-  outline:2px solid var(--tema-accent);outline-offset:3px}
+.lec-valora::before{content:"¿Cómo te ha ido?";margin-right:4px;font-size:15.5px;color:var(--ink-soft)}
+.lec-v{min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper);cursor:pointer;
+  font:inherit;font-size:15.5px;font-weight:700;line-height:1.2;color:var(--ink)}
+.lec-v:hover{background:color-mix(in srgb,var(--ink) 6%,var(--paper))}
+.lec-v[data-nota="s"]::before{content:"La sabía"}
+.lec-v[data-nota="r"]::before{content:"A repasar"}
+.lec-v[aria-pressed="true"]{background:var(--tema-accent);border-color:var(--tema-accent);color:var(--paper)}
+.lec-retapar{min-height:44px;margin-left:auto;padding:6px 0;border:0;background:none;cursor:pointer;font:inherit;font-size:15.5px;font-weight:700;
+  color:var(--tema-accent);text-decoration:underline;text-underline-offset:4px}
+.lec-retapar::before{content:"Volver a tapar"}
+.lec-retapar:hover{color:var(--ink)}
 
-/* barra del interruptor (fuera de #temaContent: aquí sí hay texto real) */
-.lec-barra{max-width:660px;margin:8px auto 0;display:grid;gap:6px;justify-items:start}
-.lec-switch{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 0;border:0;background:none;cursor:pointer;
-  text-align:left;font:inherit;font-size:16px;font-weight:700;line-height:1.25;color:var(--ink)}
-.lec-carril{flex:none;position:relative;width:44px;height:24px;border:2px solid var(--ink);border-radius:3px;background:var(--paper)}
-.lec-carril::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:1px;background:var(--ink);transition:transform .15s}
-.lec-switch[aria-checked="true"] .lec-carril{background:var(--tema-accent);border-color:var(--tema-accent)}
-.lec-switch[aria-checked="true"] .lec-carril::after{transform:translateX(20px);background:var(--paper)}
-@media (prefers-reduced-motion:reduce){.lec-carril::after{transition:none}}
-.lec-estado{margin:0;max-width:34em;min-height:1.45em;font-size:15px;line-height:1.45;color:var(--ink-soft)}
-.lec-reinicio{padding:10px 0;min-height:44px;border:0;background:none;cursor:pointer;font:inherit;font-size:15px;color:var(--ink-soft);
-  text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
-.lec-reinicio[hidden]{display:none}
+/* ---------- 13 · Marcapáginas: pestaña fina pegada al borde de la columna ---------- */
+.card.card--lectura .bm-tab{top:-1px;right:0;width:19px;height:25px;filter:none;opacity:.95;transition:transform .15s ease,opacity .15s ease}
+.card.card--lectura .bm-tab:hover{filter:none;opacity:1;transform:translateY(2px)}
+.card.card--lectura .bm-stem{top:24px;right:8px;width:2px;border-radius:0 0 2px 2px;
+  background:linear-gradient(180deg,var(--tema-accent),color-mix(in srgb,var(--tema-accent) 40%,transparent))}
+.card.card--lectura .bm-stem::after{bottom:-4px;width:8px;height:8px;box-shadow:0 0 0 2px color-mix(in srgb,var(--tema-accent) 20%,var(--paper))}
+.tema--lectura .bm-chip{right:20px;gap:9px;padding:10px 15px 10px 13px;border:1px solid var(--rule);border-radius:3px;
+  background:var(--paper);color:var(--ink);font-family:"Hanken Grotesk",system-ui,sans-serif;font-size:14px;font-weight:650;line-height:1.2;
+  box-shadow:0 1px 2px rgba(42,38,32,.08),0 10px 26px -10px rgba(42,38,32,.4);transition:border-color .15s ease,background .15s ease}
+.tema--lectura .bm-chip:hover{background:color-mix(in srgb,var(--ink) 4%,var(--paper));border-color:var(--ink-soft)}
+.tema--lectura .bm-chip-ico{color:var(--tema-accent)}
+.tema--lectura .bm-chip-dir{color:var(--tema-accent);opacity:1}
 
-/* «En esta página» sin píldoras: una lista de enlaces */
-.wrap.tema--lectura .section-jump{display:block;max-width:660px;margin:0 auto 8px;padding:0;columns:2 240px;column-gap:28px}
-.wrap.tema--lectura .section-jump .sj-label{display:block;column-span:all;margin:0 0 6px}
-.wrap.tema--lectura .section-jump .chip{display:block;break-inside:avoid;padding:7px 0;border:0;border-radius:0;background:none;
-  font-size:15px;font-weight:600;line-height:1.35;color:var(--ink-soft);text-decoration:underline;text-decoration-color:var(--rule);
-  text-underline-offset:3px;text-decoration-thickness:1px}
-.wrap.tema--lectura .section-jump .chip:hover{transform:none;color:var(--ink);text-decoration-color:currentColor}
-/* dock del móvil: un hueco más para «Tapar» */
+/* ---------- 14 · Móvil ---------- */
 @media (max-width:760px){
-  .tema--lectura .controls{grid-template-columns:repeat(5,1fr)}
+  .tema--lectura{--lec-top:0px;--lec-scroll:64px}
+  body.nav-top .tema--lectura{--lec-top:calc(68px + env(safe-area-inset-top,0px));--lec-scroll:132px}
+  .tema--lectura .controls{grid-template-columns:repeat(6,1fr)}
   .tema--lectura .controls .icon-btn .nav-lab{display:block}
+  /* en móvil «Tapar» está en la barra de abajo */
+  .lec-switch{display:none}
+  .lec-rastro{min-height:52px;gap:8px}
+  .lec-migas li:not(.lec-aqui){display:none}
+  .lec-migas li.lec-aqui::before{content:none}
+  .lec-migas li.lec-aqui{font-size:14.5px}
+  .lec-paso{min-height:44px;padding:0 11px}
+  .lec-ind-pop{max-height:none}
+  .card.card--lectura .puntos .art{grid-template-columns:1.8em minmax(0,1fr)}
+  .card.card--lectura table{font-size:15px}
+  .card.card--lectura table th,.card.card--lectura table td{padding:10px 14px}
+  .card.card--lectura table tbody td:first-child,.card.card--lectura table tbody th:first-child{min-width:7.5rem}
+}
+@media (max-width:560px){
+  .lec-donde{display:none}
 }
 
-/* ---------- 11 · Tableta y ordenador ---------- */
+/* ---------- 15 · Tableta y ordenador ---------- */
 @media (min-width:860px){
-  .card.card--lectura{font-size:17px;line-height:1.64;margin-top:56px}
-  .card.card--lectura[data-nivel="1"]{margin-top:88px}
-  .card.card--lectura .sig,.card.card--lectura .name{font-size:22px}
-  .card.card--lectura[data-nivel="1"] .sig{font-size:28px}
-  .card.card--lectura[data-nivel="1"] .name{font-size:31px}
-  .card.card--lectura[data-nivel="3"] .sig,.card.card--lectura[data-nivel="3"] .name{font-size:20px}
-  .card.card--lectura .puntos .anum{font-size:17px;line-height:1.64}
-  .card.card--lectura table{font-size:16px}
-  .wrap.tema--lectura .band{margin-top:112px;padding-top:26px;column-gap:26px}
-  .wrap.tema--lectura .band .rom{font-size:96px}
-  .wrap.tema--lectura .band .sub{font-size:19px}
+  .card.card--lectura{grid-template-columns:88px minmax(0,1fr);margin-top:64px;padding-top:30px;font-size:17px;line-height:1.62}
+  .tema--lectura .tree > .node:first-child > .card.card--lectura{margin-top:44px}
+  .card.card--lectura .desc,.card.card--lectura .truco,.card.card--lectura > .lec-destapar,.card.card--lectura > .puntos,
+  .card.card--lectura > .puntos ~ :where(:not(.bm-tab,.bm-stem)),.card.card--lectura > .lec-valora,.card.card--lectura > .note-panel{grid-column:2}
+  .card.card--lectura .row1{grid-column:1 / -1}
+  .card.card--lectura .sig{flex:0 0 88px;margin:0;font-size:18px}
+  .card.card--lectura .name{font-size:27px}
+  .card.card--lectura[data-nivel="1"] .name{font-size:28px}
+  .card.card--lectura[data-nivel="3"] .name{font-size:26px}
+  .card.card--lectura .desc .crit-q{font-size:19.5px}
+  .card.card--lectura[data-nivel="1"] .desc .crit-q{font-size:20px}
+  .card.card--lectura > .puntos{margin-top:22px}
+  /* las láminas salen de la columna de texto y cuelgan desde el margen del número */
+  .card.card--lectura > .puntos ~ :has(picture,img,svg){grid-column:1 / -1}
+    .wrap.tema--lectura .band{margin-top:96px;padding-top:28px;grid-template-columns:88px minmax(0,1fr);column-gap:0}
+  .wrap.tema--lectura .band .rom{font-size:84px}
+  .wrap.tema--lectura .band .sub{grid-column:2;font-size:18px}
+  .wrap.tema--lectura .band .k{margin-right:56px}
+  .lec-paso{min-height:36px}
 }
 
-/* ---------- 12 · Ordenador: pista al margen y figuras a todo el ancho ---------- */
-@media (min-width:1180px){
-  .tema--lectura header.top,.tema--lectura .lec-barra,.wrap.tema--lectura .section-jump{padding-left:76px;max-width:none;margin-left:0;margin-right:0}
-  .tema--lectura .lec-barra{max-width:656px}
-  .tema--lectura #temaContent{max-width:none;margin:0;padding-left:76px}
-  .card.card--lectura{grid-template-columns:minmax(0,580px) 272px;column-gap:48px;grid-template-rows:auto auto auto 1fr;align-items:start}
-  /* pieza vacía que ocupa la columna 1 de las filas 1 a 4: lo que se coloca solo
-     (figuras, nota, «¿Cómo te ha ido?») empieza siempre en la fila 5, falte o no
-     la pregunta, el botón o la pista */
-  .card.card--lectura::before{content:"";grid-column:1;grid-row:1 / 5}
-  .card.card--lectura .row1{grid-column:1;grid-row:1}
-  .card.card--lectura .desc{grid-column:1;grid-row:2}
-  .card.card--lectura > .lec-destapar{grid-column:1;grid-row:3;justify-self:start}
-  .card.card--lectura > .puntos{grid-column:1;grid-row:4}
-  .card.card--lectura .truco{grid-column:2;grid-row:1 / 5;margin:0;padding:14px 0 0;border-left:0;border-top:2px solid var(--accent)}
-  .card.card--lectura:not([data-nivel="1"]) .truco{margin-top:5px}
-  .card.card--lectura > .puntos ~ :where(:not(.bm-tab,.bm-stem)){grid-column:1 / -1}
-  .card.card--lectura > .note-panel,.card.card--lectura > .lec-valora{grid-column:1}
-  /* número del epígrafe principal, colgado en el margen izquierdo */
-  .card.card--lectura[data-nivel="1"] .sig{position:absolute;right:100%;top:18px;margin:0 14px 0 0;font-size:31px;line-height:1.16}
-  /* los números de apartado cuelgan: el texto queda alineado con el título */
-  .card.card--lectura .art-group > .art{margin-left:-1.5em}
-  .card.card--lectura .art-hd + .art:last-child{margin-left:0}
-  .card.card--lectura picture{max-width:none;margin:0}
-  .card.card--lectura table tbody td:first-child{width:27%}
+/* ---------- 16 · Ordenador: panel fijo a la izquierda ---------- */
+@media (min-width:1100px){
+  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-cuerpo{display:grid;grid-template-columns:236px minmax(0,1fr);
+    column-gap:48px;align-items:start}
+  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-panel{position:sticky;top:var(--lec-top);
+    display:flex;flex-direction:column;max-height:calc(100vh - var(--lec-top) - 14px);margin:0;padding:0 0 18px}
+  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-barra{flex:none}
+  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-indice{display:block;flex:1 1 auto;min-height:0;
+    overflow-y:auto;overscroll-behavior:contain;padding:0 10px 12px 0}
+  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-ind-wrap{display:none}
+  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-rastro{margin:0;padding:0}
 }
 
-/* ---------- 13 · Modo tablet (letra mayor) ---------- */
-body.tablet-mode .card.card--lectura{font-size:19px;padding:0}
-body.tablet-mode .card.card--lectura .puntos .atxt{font-size:inherit}
-body.tablet-mode .card.card--lectura .puntos .anum{font-size:19px;min-width:0}
-body.tablet-mode .card.card--lectura .desc{font-size:inherit;max-width:none}
+/* ---------- 17 · Modo tablet (letra mayor) ---------- */
+body.tablet-mode .card.card--lectura{font-size:19px}
 body.tablet-mode .card.card--lectura .desc .crit-q{font-size:21px}
-body.tablet-mode .card.card--lectura .truco{font-size:17.5px;max-width:none}
-body.tablet-mode .card.card--lectura .sig,body.tablet-mode .card.card--lectura .name{font-size:24px}
-body.tablet-mode .card.card--lectura[data-nivel="1"] .sig,body.tablet-mode .card.card--lectura[data-nivel="1"] .name{font-size:34px}
-body.tablet-mode .card.card--lectura[data-nivel="3"] .sig,body.tablet-mode .card.card--lectura[data-nivel="3"] .name{font-size:21.5px}
+body.tablet-mode .card.card--lectura .truco{font-size:17.5px}
+body.tablet-mode .card.card--lectura .name{font-size:29px}
 body.tablet-mode .card.card--lectura table{font-size:17px}
-body.tablet-mode .wrap.tema--lectura .band{padding:26px 0 0}
+
+/* ---------- 18 · Imprimir: nada de mandos ---------- */
+@media print{
+  .lec-panel,.lec-rastro,.lec-valora,.lec-destapar,.bm-chip{display:none !important}
+}

@@ -396,12 +396,18 @@ export function bindCardInteractions(root, { signal } = {}){
     if(e.target.closest('.mark-btn')) return;   // la estrella de "importante" no despliega/revela
     const d = e.target.closest('.disclosure');
     if(d){ e.stopPropagation(); d.closest('.card').classList.toggle('open'); return; }
-    /* Vista de lectura: la respuesta se abre y se cierra con su botón, no con el título. */
-    const dest = e.target.closest('.lec-destapar');
+    /* Vista de lectura: la respuesta se abre y se cierra con su botón, no con el
+       título. «Volver a tapar» (`.lec-retapar`, lo añade la vista al pie del punto)
+       hace lo mismo desde abajo; el estado se guarda en `.lec-destapar`. */
+    const dest = e.target.closest('.lec-destapar, .lec-retapar');
     if(dest){
-      const abierta = dest.closest('.card').classList.toggle('revealed');
-      dest.setAttribute('aria-expanded', abierta ? 'true' : 'false');
-      dest.setAttribute('aria-label', abierta ? 'Volver a tapar la respuesta' : 'Destapar la respuesta');
+      const tarjeta = dest.closest('.card');
+      const abierta = tarjeta.classList.toggle('revealed');
+      const b = tarjeta.querySelector('.lec-destapar');
+      if(b){
+        b.setAttribute('aria-expanded', abierta ? 'true' : 'false');
+        b.setAttribute('aria-label', abierta ? 'Volver a tapar la respuesta' : 'Destapar la respuesta');
+      }
       return;
     }
     if(!document.body.classList.contains('repaso')) return;
