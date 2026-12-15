@@ -199,7 +199,7 @@ export function createBookmarkUI(root, temaId, { onTabClick } = {}){
       if(e && e.isIntersecting){ chip.hidden = true; }
       else { chipLabel(e && e.boundingClientRect); chip.hidden = false; }
     }, { rootMargin: '-8% 0px -8% 0px' });
-    io.observe(el);
+    io.observe(cardEl && cardEl.classList.contains('card--lectura') ? cardEl : el);
   }
   function hide(){
     anchorId = null;

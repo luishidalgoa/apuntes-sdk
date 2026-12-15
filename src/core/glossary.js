@@ -13,7 +13,7 @@ import { config } from '../config.js';
 import { registerLayer } from './modal-stack.js';
 
 /* No envolver dentro de estos (interactivos, títulos, refs, código…). */
-const SKIP = 'a,h1,h2,h3,h4,button,.ref-tag,.susp-tag,.mark-btn,.chip,.acro,svg,code,kbd,.anum,.art-num,.ap-n,.art-hd-num,.k,.kicker,.badge,.sp-pill';
+const SKIP = 'a,h1,h2,h3,h4,button,.ref-tag,.susp-tag,.mark-btn,.chip,.acro,svg,code,kbd,.anum,.art-num,.ap-n,.art-hd-num,.k,.kicker,.badge,.sp-pill,.sig-pref';
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const strip = (s) => s.replace(/[^\p{L}\p{N}]/gu, '').toUpperCase();
 

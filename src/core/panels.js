@@ -276,11 +276,23 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
   const card = el.closest('.card');
   const det = card ? card.querySelector('.det, .arts-list') : null;
   const wasClosed = card && !card.classList.contains('open');
+  /* Vista de lectura. El primer bloque con id de la tarjeta ES la tarjeta para
+     quien llega de fuera (buscador, «Ir al tema», marcapáginas de la cabecera):
+     se sube el título y no se destapa. Otro destino (un apartado) sí destapa. */
+  const lec = card && card.classList.contains('card--lectura') ? card : null;
+  const aTarjeta = !!lec && (el === lec || el === lec.querySelector('.puntos [id]'));
+  if(lec && !aTarjeta && document.body.classList.contains('repaso') && !lec.classList.contains('revealed')){
+    lec.classList.add('revealed');
+    const b = lec.querySelector('.lec-destapar');
+    if(b){ b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-label', 'Volver a tapar la respuesta'); }
+    document.dispatchEvent(new window.Event('lec:cambio'));   // la vista repinta «Quedan N»
+  }
+  const destino = aTarjeta ? lec : el;
   if(saveReturn) lastScrollY = window.scrollY;
   const doScroll = () => {
-    el.scrollIntoView({ behavior: 'instant', block: 'center' });
+    destino.scrollIntoView({ behavior: 'instant', block: destino === lec ? 'start' : 'center' });
     if(!flash) return;
-    const flashEl = el.closest('.art-block') || el;
+    const flashEl = destino.closest('.art-block') || destino;
     flashEl.classList.add('flash');
     setTimeout(() => flashEl.classList.remove('flash'), 1700);
   };

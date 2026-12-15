@@ -7,6 +7,40 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.15.0 — vista de lectura
+
+- Progreso evidente: bloque «Tu progreso» en el panel (cifra grande «12 de 79», barra fina, «Hoy» y «A repasar», y «Aún no has marcado ningún punto» a cero), la misma cabecera en el desplegable «Índice», «12/79» y una raya fina en la barra de rastro (visibles en móvil sin abrir nada) y «x/y sabidos» con mini barra por bloque en el índice. Todo fuera de `#temaContent`; se actualiza al marcar «La sabía» / «A repasar» desde cualquier sitio, incluso desde otra pestaña, y persiste en `apuntes-repaso`.
+- **Nuevo (tarjeta y página)**: variante **`lectura`** (`card: { variante: 'lectura' }`
+  en el engine): el mismo contenido que `texto-unico` pintado como un capítulo de
+  libro. Número del epígrafe colgado a la izquierda, título por nivel (`data-nivel`),
+  pregunta en cursiva, apartados con su número en el color del tema, la pista de
+  examen en un recuadro suave dentro de la columna, y las tablas sobre una superficie
+  propia con la cabecera del color del tema. No cambia el camino por defecto ni
+  `texto-unico` (siguen idénticos a la v0.14.0); anclas, `data-mark-id` y el
+  `textContent` de la tarjeta tampoco cambian, así que los subrayados guardados se
+  conservan.
+- **«Tapar las respuestas»** (reutiliza `body.repaso` y `.revealed`): interruptor en el
+  panel y botón «Tapar» en la barra de abajo; «Destapar la respuesta» y «Volver a
+  tapar» en cada punto; ir a un punto desde el buscador, el índice o el examen no lo
+  destapa. **«¿Cómo te ha ido?»** («La sabía» / «A repasar») se guarda por tema en
+  `localStorage` (`apuntes-repaso`), con progreso total y de hoy y «Empezar de nuevo».
+- **Panel fijo con índice** (desde 1100 px) y **barra de «dónde estás»** con Anterior /
+  «n de M» / Siguiente y las teclas J y K. Por debajo de 1100 px el índice es un
+  desplegable de la barra. El marcapáginas se asienta en el margen de la columna.
+- **Paleta C y anchura**: la vista de lectura usa su propia paleta (papel cálido, vino
+  `#5A2146` y turquesa `#0B6E77`, éxito `#2F7A2B`, aviso `#B8301E`) y tipografía
+  Spectral (títulos), Lora (texto) y Manrope (etiquetas), todo bajo `.tema--lectura`
+  (otras vistas y temas no cambian). Cada bloque lleva un acento en rotación (vino,
+  turquesa, ocre: atributo `data-bloque`) que pintan su banda, su número grande, su
+  tabla y su pista, y el bloque actual del índice. Desde 1100 px el panel se pega al
+  borde izquierdo de la ventana y la lectura usa el resto del ancho: texto de unos
+  820 px a 18 px y tablas, láminas y código hasta 1160 px. Las fuentes van **incluidas**
+  (woff2 latin en `styles/fonts/`, declaradas en `fonts.css`, licencia SIL OFL en
+  `styles/fonts/LICENSES/`; unos 214 KB que el build inlina como `data:`): funciona sin
+  red, como Fraunces y Hanken.
+- Pruebas P13-P31 en `scripts/pruebas/tarjeta-variantes.test.mjs`; avisos de `verify`:
+  `lectura-suelta`, `lectura-mixta`, `lectura-boton-con-texto`, `lectura-nivel-invalido`.
+
 ## v0.14.0
 - **Nuevo (tarjeta)**: variante de tarjeta **`texto-unico`**, para los temas donde el
   resumen y el «artículo» son el mismo texto (temas técnicos sin norma literal). Se

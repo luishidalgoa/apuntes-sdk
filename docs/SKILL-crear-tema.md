@@ -196,7 +196,7 @@ tarjeta no es priorizable, ni buscable, ni sale en el plan):
 > obligatorio**. No uses `.label` (el buscador la ignoraba) ni metas el número
 > dentro de `.name`.
 
-#### Las dos formas de la tarjeta (`variante`)
+#### Las tres formas de la tarjeta (`variante`)
 
 La tarjeta de arriba es el modelo **`resumen-detalle`** (el de siempre y el
 valor por defecto): resumen visible → botón «Ver el artículo» → apartados. Nació
@@ -239,6 +239,82 @@ const engine = { sections, source, labelFor, keySplit,
 - Sin `paragraphs` en `source`, el número del apartado no es un botón (no hay
   texto literal al que llevar) y «Desplegar todo» desaparece de Opciones.
 - Las anclas (`art-<clave>`, `art-<clave>-<n>`) y `data-mark-id` no cambian.
+
+#### Vista de lectura (`variante: 'lectura'`)
+
+La tercera forma es **`lectura`**: el mismo contenido que `texto-unico` (mismos
+datos: `sig`, `name`, `desc` con `crit-q`, `truco`, `extra`, `sections`), pero la
+página se lee como un capítulo de libro: sin cajas ni línea de árbol, el número
+del epígrafe colgado a la izquierda, título por nivel, la pregunta en cursiva,
+apartados con su número en el color del tema, la pista de examen en un recuadro
+suave dentro de la columna de texto (con una bombilla dibujada por CSS) y las
+tablas y láminas como figuras (las tablas, sobre una superficie propia con la
+cabecera del color del tema).
+
+Desde 1100 px hay además un **panel fijo a la izquierda** con el interruptor
+«Tapar las respuestas», cuántos puntos quedan por destapar, el progreso del tema
+y el **índice** (partes, bloques y puntos; el punto actual va resaltado con una
+barra de color y cada punto lleva un cuadrado: vacío = tapado, lleno = destapado,
+con punto dentro = a repasar). Por encima de la columna hay una **barra fija de
+«dónde estás»** («Pruebas › Bloque 1 › Sección 4.2 › 4.2.2 Título», con los tramos
+enlazados) con Anterior, «n de M» y Siguiente; las teclas **J** (siguiente) y
+**K** (anterior) hacen lo mismo. En pantallas más estrechas el índice es un
+desplegable «Índice» de la barra de abajo y la barra de arriba solo enseña el
+título actual con Anterior y Siguiente. Todo esto lo monta la vista
+(`src/views/tema.js` + `src/core/lectura.js`) cuando el engine declara la
+variante: el tema no tiene que escribir nada.
+
+```js
+const engine = { ...TAI_ENGINE_BASE, sections, source, labelFor, keySplit,
+                 card: { variante: 'lectura' } };   // todo el tema
+```
+
+- Se declara igual que `texto-unico`: en el **engine** (todo el tema) o en una
+  tarjeta (`card.variante`). La **página** (ancho, interruptor, bandas sin caja)
+  solo cambia si lo declara el **engine**: la vista pone la clase `tema--lectura`
+  en el `.wrap`. Una tarjeta suelta con `variante: 'lectura'` en un tema que no
+  lo declara se maqueta ella sola y `verify` avisa (`lectura-suelta`).
+- Una tarjeta sin `artNums` (o sin ninguna clave en `sections`) cae al modelo base,
+  como en `texto-unico`. Si el tema mezcla tarjetas de lectura y con caja,
+  `verify` lo anota (`lectura-mixta`, informativo).
+- **Nivel del título** (`data-nivel` 1, 2 o 3): se calcula por grupo con los puntos
+  del `sig` (menos puntos = nivel 1; un punto más, nivel 2; dos o más, nivel 3).
+  Una tarjeta puede fijarlo con `card.nivel: 1 | 2 | 3`; otro valor no se aplica
+  y es un **error** de `verify` (`lectura-nivel-invalido`).
+- **«Tapar las respuestas»**: un interruptor en el panel (y un botón «Tapar» en
+  la barra de abajo) que deja a la vista título y pregunta; lo demás se oculta de
+  verdad (no se difumina) y se abre con «Destapar la respuesta». Reutiliza el
+  repaso que ya existía (`body.repaso` y `.revealed`). Con «Tapar» puesto, llegar
+  a una tarjeta desde el buscador, el índice o el examen NO la destapa; ir a un
+  apartado concreto sí.
+- **«¿Cómo te ha ido?»**: al pie de cada punto destapado, «La sabía» y «A repasar»
+  (se guardan en `localStorage`, clave `apuntes-repaso`, por tema y punto, con la
+  fecha) y «Volver a tapar». El panel cuenta lo que llevas y lo de hoy, y
+  «Empezar de nuevo» vuelve a tapar todo sin borrar las notas.
+- El prefijo de letras del `sig` («PR» de «PR4.3») se oculta. Para volver a
+  enseñarlo en un tema donde la numeración se repite (AW1, HT1…), una línea de CSS
+  en la app: `.view-<tema> .card--lectura .sig-pref{display:inline}`.
+- **No metas texto en `.lec-destapar`**: el botón sale vacío a propósito (su
+  rótulo y la frase «Debajo hay…» los pinta el CSS desde `data-debajo`). Un texto
+  ahí descoloca los subrayados guardados (`verify`: `lectura-boton-con-texto`).
+  Por la misma razón, los botones que la vista añade dentro de la tarjeta
+  (`.lec-v`, `.lec-retapar`) van vacíos con `aria-label`; todo lo que lleva texto
+  real (panel, rastro, índice) vive fuera de `#temaContent`.
+- Las anclas y `data-mark-id` no cambian, y el `textContent` de la tarjeta es el
+  mismo que en `texto-unico`: adoptar la variante en un tema publicado es seguro
+  para los subrayados.
+- La lámina vertical u horizontal la decide el `media` que escribe la app en cada
+  tema, no el SDK. En lectura la columna de texto mide unos 640 px y las figuras
+  pueden salir de ella hacia la izquierda, así que conviene que la versión vertical
+  solo se use en móvil (`(max-width:640px)`) y no por debajo de 1180 px.
+- **Paleta y tipografía**: la vista lleva la suya (vino y turquesa, con un acento
+  distinto por bloque que se reparte solo) y no usa la `--accent` de cada tarjeta:
+  el color de las bandas, tablas y pistas sale del bloque. Las fuentes (Spectral,
+  Lora y Manrope) vienen con el SDK (`styles/fonts/`, inlinadas en el build): no
+  necesitan red.
+- **Las tablas** se pintan solas (no hace falta clase): rótulo «Tabla» + `caption`,
+  cabecera con el color del tema, primera columna marcada y filas cebradas. Si no
+  caben, se desplazan por dentro, sin ensanchar la página.
 
 #### La clave (`data-mark-id`) es la IDENTIDAD de la tarjeta
 
@@ -902,7 +978,7 @@ Si metes el `<button>` DENTRO de `.det`, queda **invisible** (el SDK colapsa
 | Las secciones no agrupan en el plan | `.band` **sin `id`** | pon `id` a cada banda |
 | El desplegable no se ve ni se puede pulsar | `<button class="disclosure">` dentro de `.det` | sácalo fuera de `.det` |
 | Una tarjeta pinta «undefined» | el `desc` o el `truco` valen la cadena `undefined` (p. ej. `${x}` sin definir); un campo ausente ya no se pinta, la tarjeta se queda sin él y `verify` no avisa | define el valor, o quita el campo del todo |
-| La variante de tarjeta no se aplica | valor desconocido en `engine.card.variante` / `card.variante` | `'resumen-detalle'` o `'texto-unico'` (`verify`: `variante-invalida`) |
+| La variante de tarjeta no se aplica | valor desconocido en `engine.card.variante` / `card.variante` | `'resumen-detalle'`, `'texto-unico'` o `'lectura'` (`verify`: `variante-invalida`) |
 | Los scripts de línea de comandos petan | `localStorage`/`window` en el cuerpo del módulo | accede solo dentro de funciones |
 | Un artículo no aparece en su tarjeta | la clave no está en `engine.sections` | revisa `artNums` ↔ `sections` |
 | Renombras una tarjeta y **pierde la marca del usuario** | la clave salía del título | clávale la clave vieja: `data-mark-id="<clave vieja>"` (§3.3) |
@@ -964,6 +1040,7 @@ Detecta, entre otros:
 | tarjetas sin `.name`/`.label` | el indexador las ignora |
 | `.disclosure` dentro de `.det` | el botón queda invisible |
 | **variante de tarjeta desconocida** (error) / sin secciones (aviso) | cae al modelo base sin avisar |
+| `lectura-suelta` (aviso), `lectura-mixta` (info), `lectura-boton-con-texto` y `lectura-nivel-invalido` (error) | la vista de lectura mal declarada, con texto en el botón o con un `nivel` que no se aplica |
 | notas de texto único: tarjetas de respaldo y resúmenes que dejan de verse | deja a la vista lo que ya no se enseña |
 | tarjeta que pinta «undefined» como resumen o truco (error) | campo ausente pintado |
 | `.band`/`.apartado-head` sin `id` | no agrupan en el plan de estudio |

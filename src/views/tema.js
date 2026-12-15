@@ -17,6 +17,7 @@ import { openSearch, SEARCH_ICON } from '../core/search-ui.js';
 import { mountResponsiveNav } from '../core/navbar.js';
 import { openExam } from './examen.js';
 import { openStudyPlan } from '../core/studyplan.js';
+import { esLectura, mountLectura } from '../core/lectura.js';
 
 const ICONS = {
   all: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
@@ -30,6 +31,7 @@ const ICONS = {
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r=".8" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r=".8" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r=".8" fill="currentColor" stroke="none"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  indice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
   upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'
 };
 
@@ -94,6 +96,29 @@ function sectionJumpHtml(tema){
       </div>`;
 }
 
+/* Vista de lectura: la página se parte en el panel de la izquierda (interruptor,
+   estado, progreso e índice) y la columna de lectura, que arranca con la barra
+   de «dónde estás». Nada de esto va dentro de #temaContent. */
+const LEC_ABRE = '<div class="lec-cuerpo">'
+  + '<aside class="lec-panel" id="lecPanel" aria-label="Mandos de repaso e índice">'
+  + '<div class="lec-barra">'
+  + '<button type="button" class="lec-switch" id="lecSwitch" role="switch" aria-checked="false"><span class="lec-carril" aria-hidden="true"></span><span>Tapar las respuestas</span></button>'
+  + '<p class="lec-estado" id="lecEstado" aria-live="polite"></p>'
+  + '<button type="button" class="lec-reinicio" id="lecReinicio" hidden>Empezar de nuevo</button>'
+  + '<div class="lec-prog" id="lecProgreso" aria-label="Tu progreso" aria-live="polite"></div>'
+  + '</div>'
+  + '<nav class="lec-indice" id="lecIndice" aria-label="Índice del tema"></nav>'
+  + '</aside>'
+  + '<div class="lec-columna">'
+  + '<div class="lec-rastro" id="lecRastro">'
+  + '<nav class="lec-migas" aria-label="Dónde estás"><ol id="lecMigas"></ol></nav>'
+  + '<button type="button" class="lec-paso" id="lecAnterior">Anterior</button>'
+  + '<span class="lec-rp" id="lecRP" title="Puntos que ya sabes"></span>'
+  + '<span class="lec-donde" id="lecDonde"></span>'
+  + '<button type="button" class="lec-paso" id="lecSiguiente">Siguiente</button>'
+  + '</div>';
+const LEC_CIERRA = '</div></div>';
+
 export const temaViewFactory = {
   create(){
     let ac = null;
@@ -112,8 +137,9 @@ export const temaViewFactory = {
         const backHref = mat ? '#/materia/' + mat.id : '#/';
         const backLabel = mat ? '← ' + mat.label : '📚 Temario';
 
+        const lectura = esLectura(tema);
         root.innerHTML = `
-      <div class="wrap" style="--tema-accent:${tema.accent}">
+      <div class="wrap${lectura ? ' tema--lectura' : ''}"${lectura ? '' : ` style="--tema-accent:${tema.accent}"`}>
         <header class="top reveal">${tema.headerHtml}</header>
         <nav class="controls reveal" style="animation-delay:.05s" aria-label="Navegación del tema">
           <div class="nav-left">
@@ -127,6 +153,8 @@ export const temaViewFactory = {
             <span class="nav-lab">Buscar</span>
           </button>
           <div class="nav-right">
+            ${lectura ? `<div class="opts-wrap lec-ind-wrap"><button class="btn icon-btn" id="lecIndiceBtn" type="button" aria-haspopup="true" aria-expanded="false" title="Índice" aria-label="Índice">${ICONS.indice}<span class="nav-lab">Índice</span></button><div class="opts-pop opts-pop-left lec-ind-pop" id="lecIndicePop" hidden></div></div>` : ''}
+            ${lectura ? `<button class="btn icon-btn" id="lecTaparBtn" type="button" title="Tapar las respuestas" aria-label="Tapar las respuestas" aria-pressed="false">${ICONS.eye}<span class="nav-lab">Tapar</span></button>` : ''}
             <button class="btn action" type="button" id="examBtn">${ICONS.exam}<span class="nav-lab">Examen</span></button>
             <button class="btn icon-btn" id="bookmarkBtn" type="button" title="Marcar aquí" aria-label="Marcar aquí">${ICONS.bookmark}<span class="nav-lab">Marcapáginas</span></button>
             <button class="btn icon-btn" id="highlightBtn" type="button" title="Subrayar" aria-label="Subrayar" aria-pressed="false">${ICONS.marker}<span class="nav-lab">Subrayar</span></button>
@@ -153,7 +181,7 @@ export const temaViewFactory = {
           </div>
         </nav>
         ${sectionJumpHtml(tema)}
-        <div id="temaContent"></div>
+        ${lectura ? LEC_ABRE : ''}<div id="temaContent"></div>${lectura ? LEC_CIERRA : ''}
       </div>`;
 
         tema.renderContent(root.querySelector('#temaContent'));
@@ -185,6 +213,10 @@ export const temaViewFactory = {
         /* Sin ningún botón «Ver…» (temas de texto único) no hay nada que desplegar. */
         if(!root.querySelector('#temaContent .card .disclosure')) root.querySelector('#toggleAll').hidden = true;
         bindRepaso(root.querySelector('#toggleRepaso'), root, { signal });
+        if(lectura){
+          mountLectura(root, tema, { signal });
+          bindDropdown(root.querySelector('#lecIndiceBtn'), root.querySelector('#lecIndicePop'), { signal });
+        }
         bindRefModeSegment(root.querySelector('.seg'), { signal });
         bindTabletButton(root.querySelector('#toggleTablet'), { signal });
 
@@ -201,7 +233,7 @@ export const temaViewFactory = {
         /* Nav responsive: dock móvil (Temas·Buscar·Examen·Más) + hoja "Más"
            con Volver/Marcapáginas/Subrayar/Opciones; isla en tablet. */
         const respNav = mountResponsiveNav(root.querySelector('nav.controls'), {
-          sheetSelectors: ['.nav-left > a.btn.ghost', '#bookmarkBtn', '#highlightBtn', '.nav-right .opts-wrap']
+          sheetSelectors: ['.nav-left > a.btn.ghost', '#bookmarkBtn', '#highlightBtn', '.nav-right .opts-wrap:not(.lec-ind-wrap)']
         });
 
         root.querySelector('#startGamesBtn').addEventListener('click', () => {
@@ -288,6 +320,7 @@ export const temaViewFactory = {
           if(!placing) return;
           if(e.target.closest('.disclosure')) return;   // dejar desplegar/plegar para navegar
           if(e.target.closest('.mark-btn')) return;      // la estrella no coloca marcapáginas
+          if(e.target.closest('.lec-destapar, .lec-valora')) return;   // destapar y valorar no colocan
           if(e.target.closest('.bm-tab')) return;        // la propia pestañita no re-coloca
           const anchor = anchorFromClick(e.target);
           if(!anchor) return;
