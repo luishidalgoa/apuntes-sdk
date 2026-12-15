@@ -25,6 +25,16 @@ Cómo consume una app una versión (en su `package.json`):
 - **Panel fijo con índice** (desde 1100 px) y **barra de «dónde estás»** con Anterior /
   «n de M» / Siguiente y las teclas J y K. Por debajo de 1100 px el índice es un
   desplegable de la barra. El marcapáginas se asienta en el margen de la columna.
+- **Paleta C y anchura**: la vista de lectura usa su propia paleta (papel cálido, vino
+  `#5A2146` y turquesa `#0B6E77`, éxito `#2F7A2B`, aviso `#B8301E`) y tipografía
+  Spectral (títulos), Lora (texto) y Manrope (etiquetas), todo bajo `.tema--lectura`
+  (otras vistas y temas no cambian). Cada bloque lleva un acento en rotación (vino,
+  turquesa, ocre: atributo `data-bloque`) que pintan su banda, su número grande, su
+  tabla y su pista, y el bloque actual del índice. Desde 1100 px el panel se pega al
+  borde izquierdo de la ventana y la lectura usa el resto del ancho: texto de unos
+  820 px a 18 px y tablas, láminas y código hasta 1160 px. **Las fuentes se piden a
+  Google Fonts (`@import` al principio de `lectura.css`) y necesitan red**; sin ella
+  cada pila cae a Georgia / system-ui y la página se lee igual.
 - Pruebas P13-P31 en `scripts/pruebas/tarjeta-variantes.test.mjs`; avisos de `verify`:
   `lectura-suelta`, `lectura-mixta`, `lectura-boton-con-texto`, `lectura-nivel-invalido`.
 

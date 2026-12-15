@@ -78,6 +78,15 @@ export function mountLectura(root, tema, { signal } = {}){
     }
   }
   const total = tarjetas.length;
+  /* Acento por bloque: tres colores en rotación para orientarse (lo pinta el CSS).
+     Solo atributos: ni texto ni id cambian. */
+  bandas.forEach((b, i) => {
+    const k = String(i % 3);
+    b.el.setAttribute('data-bloque', k);
+    const arbol = b.el.nextElementSibling;
+    if(arbol && arbol.classList.contains('tree')) arbol.setAttribute('data-bloque', k);
+    b.cards.forEach((c) => c.setAttribute('data-bloque', k));
+  });
   const bandaPorEl = new Map(bandas.map((b) => [b.el, b]));
 
   /* ---- Medidas ---- */
@@ -284,6 +293,7 @@ export function mountLectura(root, tema, { signal } = {}){
     const ruta = (a) => '#/tema/' + tema.id + '/' + a;
     function pintarK(k){
       const f = info[k], c = f.el;
+      barra.setAttribute('data-bloque', c.getAttribute('data-bloque') || '0');
       let h = '';
       if(f.parte && f.parte.id) h += '<li><a href="' + esc(ruta(f.parte.id)) + '" data-ir="' + esc(f.parte.id) + '">' + esc(texto(f.parte.querySelector('h2'))) + '</a></li>';
       if(f.banda && f.banda.id) h += '<li><a href="' + esc(ruta(f.banda.id)) + '" data-ir="' + esc(f.banda.id) + '">Bloque ' + esc(texto(f.banda.querySelector('.rom'))) + '</a></li>';
@@ -320,7 +330,7 @@ export function mountLectura(root, tema, { signal } = {}){
         h += '<li class="lec-i-parte" data-parte="' + esc(p.id) + '"><a href="' + esc(ruta(p.id)) + '" data-ir="' + esc(p.id) + '"><span class="t">' + esc(texto(p.querySelector('h2'))) + '</span></a></li>';
       } else if(p.matches('.band')){
         cerrar();
-        h += '<li class="lec-i-banda" data-banda="' + esc(p.id) + '"><a class="parte" href="' + esc(ruta(p.id)) + '" data-ir="' + esc(p.id) + '">'
+        h += '<li class="lec-i-banda" data-banda="' + esc(p.id) + '" data-bloque="' + esc(p.getAttribute('data-bloque') || '0') + '"><a class="parte" href="' + esc(ruta(p.id)) + '" data-ir="' + esc(p.id) + '">'
           + '<span class="num">' + esc(texto(p.querySelector('.rom'))) + '</span>'
           + '<span class="nom">' + esc(texto(p.querySelector('h2'))) + '</span></a>'
           + '<p class="cuenta"></p><ol class="sus-puntos">';

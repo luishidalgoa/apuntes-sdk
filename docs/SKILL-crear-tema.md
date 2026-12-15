@@ -307,6 +307,11 @@ const engine = { ...TAI_ENGINE_BASE, sections, source, labelFor, keySplit,
   tema, no el SDK. En lectura la columna de texto mide unos 640 px y las figuras
   pueden salir de ella hacia la izquierda, así que conviene que la versión vertical
   solo se use en móvil (`(max-width:640px)`) y no por debajo de 1180 px.
+- **Paleta y tipografía**: la vista lleva la suya (vino y turquesa, con un acento
+  distinto por bloque que se reparte solo) y no usa la `--accent` de cada tarjeta:
+  el color de las bandas, tablas y pistas sale del bloque. Las fuentes (Spectral,
+  Lora y Manrope) se cargan de Google Fonts y necesitan red; sin ella se ve con
+  Georgia y la fuente del sistema.
 - **Las tablas** se pintan solas (no hace falta clase): rótulo «Tabla» + `caption`,
   cabecera con el color del tema, primera columna marcada y filas cebradas. Si no
   caben, se desplazan por dentro, sin ensanchar la página.

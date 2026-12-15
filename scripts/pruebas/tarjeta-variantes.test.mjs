@@ -544,7 +544,11 @@ seccion('P26 · hoja de estilos de lectura');
   ok(!/border-left/.test(regla('.card.card--lectura .truco')), 'P26 la pista ya no es un filete a la izquierda');
   ok(/\.tema--lectura \.bm-chip\{[^}]*border-radius:3px/.test(css), 'P26 el chip del marcador debe ser sobrio, no una píldora');
   ok(/\.card\.card--lectura table\{display:block;width:fit-content;max-width:100%;overflow-x:auto/.test(css), 'P26 las tablas se desplazan por dentro y no desbordan la página');
-  ok(/thead th\{[^}]*background:var\(--accent\)/.test(css), 'P26 la cabecera de las tablas lleva el color del tema');
+  ok(/thead th\{[^}]*background:color-mix\(in srgb,var\(--accent\) 14%/.test(css), 'P26 la cabecera de las tablas lleva la tinta del bloque');
+  ok(/body:has\(\.tema--lectura\)\{--paper:#F9F4EE/.test(css) && /\.tema--lectura\{[^}]*--a1:#5A2146[^}]*--a2:#0B6E77/.test(css), 'P26 la paleta C (vino y turquesa) cuelga de .tema--lectura');
+  ok(/--f-title:"Spectral"/.test(css) && /--f-read:"Lora"/.test(css) && /--f-label:"Manrope"/.test(css), 'P26 faltan las tres fuentes con su pila de respaldo');
+  ok(/\[data-bloque="2"\]\{--bloque:#946000/.test(css), 'P26 faltan los acentos por bloque');
+  ok(/min-width:1100px\)\{[^@]*lec-con-indice\{max-width:none;padding-left:24px/.test(css), 'P26 desde 1100 px el panel se pega al borde y la lectura usa el ancho');
   ok(/@media \(max-width:859px\)\{[^@]*\.sig\{flex:1 1 0;order:1[^@]*\.mark-btn\{order:3[^@]*\.note-btn\{order:4[^@]*\.name\{order:5;flex:0 0 100%/.test(css), 'P26 en móvil la prioridad y la nota van en la línea del número, y el título debajo');
 }
 

@@ -138,7 +138,7 @@ export const temaViewFactory = {
 
         const lectura = esLectura(tema);
         root.innerHTML = `
-      <div class="wrap${lectura ? ' tema--lectura' : ''}" style="--tema-accent:${tema.accent}">
+      <div class="wrap${lectura ? ' tema--lectura' : ''}"${lectura ? '' : ` style="--tema-accent:${tema.accent}"`}>
         <header class="top reveal">${tema.headerHtml}</header>
         <nav class="controls reveal" style="animation-delay:.05s" aria-label="Navegación del tema">
           <div class="nav-left">
