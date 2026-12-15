@@ -17,6 +17,7 @@ import { openSearch, SEARCH_ICON } from '../core/search-ui.js';
 import { mountResponsiveNav } from '../core/navbar.js';
 import { openExam } from './examen.js';
 import { openStudyPlan } from '../core/studyplan.js';
+import { esLectura, mountLectura } from '../core/lectura.js';
 
 const ICONS = {
   all: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
@@ -112,8 +113,9 @@ export const temaViewFactory = {
         const backHref = mat ? '#/materia/' + mat.id : '#/';
         const backLabel = mat ? '← ' + mat.label : '📚 Temario';
 
+        const lectura = esLectura(tema);
         root.innerHTML = `
-      <div class="wrap" style="--tema-accent:${tema.accent}">
+      <div class="wrap${lectura ? ' tema--lectura' : ''}" style="--tema-accent:${tema.accent}">
         <header class="top reveal">${tema.headerHtml}</header>
         <nav class="controls reveal" style="animation-delay:.05s" aria-label="Navegación del tema">
           <div class="nav-left">
@@ -127,6 +129,7 @@ export const temaViewFactory = {
             <span class="nav-lab">Buscar</span>
           </button>
           <div class="nav-right">
+            ${lectura ? `<button class="btn icon-btn" id="lecTaparBtn" type="button" title="Tapar las respuestas" aria-label="Tapar las respuestas" aria-pressed="false">${ICONS.eye}<span class="nav-lab">Tapar</span></button>` : ''}
             <button class="btn action" type="button" id="examBtn">${ICONS.exam}<span class="nav-lab">Examen</span></button>
             <button class="btn icon-btn" id="bookmarkBtn" type="button" title="Marcar aquí" aria-label="Marcar aquí">${ICONS.bookmark}<span class="nav-lab">Marcapáginas</span></button>
             <button class="btn icon-btn" id="highlightBtn" type="button" title="Subrayar" aria-label="Subrayar" aria-pressed="false">${ICONS.marker}<span class="nav-lab">Subrayar</span></button>
@@ -153,6 +156,7 @@ export const temaViewFactory = {
           </div>
         </nav>
         ${sectionJumpHtml(tema)}
+        ${lectura ? '<div class="lec-barra"><button type="button" class="lec-switch" id="lecSwitch" role="switch" aria-checked="false"><span class="lec-carril" aria-hidden="true"></span><span>Tapar las respuestas</span></button><p class="lec-estado" id="lecEstado" aria-live="polite"></p></div>' : ''}
         <div id="temaContent"></div>
       </div>`;
 
@@ -185,6 +189,7 @@ export const temaViewFactory = {
         /* Sin ningún botón «Ver…» (temas de texto único) no hay nada que desplegar. */
         if(!root.querySelector('#temaContent .card .disclosure')) root.querySelector('#toggleAll').hidden = true;
         bindRepaso(root.querySelector('#toggleRepaso'), root, { signal });
+        if(lectura) mountLectura(root, tema, { signal });
         bindRefModeSegment(root.querySelector('.seg'), { signal });
         bindTabletButton(root.querySelector('#toggleTablet'), { signal });
 
@@ -288,6 +293,7 @@ export const temaViewFactory = {
           if(!placing) return;
           if(e.target.closest('.disclosure')) return;   // dejar desplegar/plegar para navegar
           if(e.target.closest('.mark-btn')) return;      // la estrella no coloca marcapáginas
+          if(e.target.closest('.lec-destapar, .lec-valora')) return;   // destapar y valorar no colocan
           if(e.target.closest('.bm-tab')) return;        // la propia pestañita no re-coloca
           const anchor = anchorFromClick(e.target);
           if(!anchor) return;
