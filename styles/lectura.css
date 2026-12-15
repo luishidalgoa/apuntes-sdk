@@ -476,3 +476,46 @@ body:has(.tema--lectura){--paper:#F9F4EE;--paper-2:#F0E7DF}
   body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-cuerpo{grid-template-columns:252px minmax(0,1fr);column-gap:44px}
   body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-columna{width:100%;max-width:1272px;margin-left:auto;margin-right:auto}
 }
+
+/* ---------- 21 · Prioridad: el punto entero lleva un fondo cálido según el nivel ----------
+   Tintes cálidos propios (paja, albaricoque y salmón), distintos del acento del
+   bloque (vino, turquesa, ocre): cuanto más prioridad, más intenso. El fondo y su
+   padding se compensan con márgenes negativos para que el texto y el número
+   colgante no se muevan. Se ve tapado (título y pregunta) y destapado. */
+.tema--lectura [data-level="1"],.tema--lectura [data-mark-level="1"],.tema--lectura [data-prio="1"]{--mk:#B8900F;--tinte:#FAF4DB}
+.tema--lectura [data-level="2"],.tema--lectura [data-mark-level="2"],.tema--lectura [data-prio="2"]{--mk:#D2731A;--tinte:#FCE9D2}
+.tema--lectura [data-level="3"],.tema--lectura [data-mark-level="3"],.tema--lectura [data-prio="3"]{--mk:#C03526;--tinte:#FADAD2}
+.tema--lectura [data-level="-1"],.tema--lectura [data-mark-level="-1"],.tema--lectura [data-prio="-1"]{--mk:#2F6FB8}
+.wrap.tema--lectura .card.card--lectura[data-mark-level="1"],
+.wrap.tema--lectura .card.card--lectura[data-mark-level="2"],
+.wrap.tema--lectura .card.card--lectura[data-mark-level="3"]{
+  background:var(--tinte);border-top:0;border-radius:6px;box-shadow:inset 4px 0 0 var(--mk);
+  padding:26px 14px 28px;margin-left:-14px;margin-right:-14px}
+.wrap.tema--lectura .card.card--lectura[data-mark-level="1"]:hover,
+.wrap.tema--lectura .card.card--lectura[data-mark-level="2"]:hover,
+.wrap.tema--lectura .card.card--lectura[data-mark-level="3"]:hover{box-shadow:inset 4px 0 0 var(--mk)}
+/* texto pequeño y de acento sobre el tinte: tinta del bloque (más oscura) para el contraste */
+.card.card--lectura .desc .crit-q{color:var(--accent-ink)}
+.card.card--lectura .puntos .anum{color:var(--accent-ink)}
+/* el valorar y la pista se leen bien sobre el tinte */
+.card.card--lectura[data-mark-level="1"] .truco,
+.card.card--lectura[data-mark-level="2"] .truco,
+.card.card--lectura[data-mark-level="3"] .truco{background:color-mix(in srgb,#fff 62%,transparent)}
+/* las barras de prioridad, algo mayores y con el vacío más marcado */
+.card.card--lectura .row1 > .mark-btn .mk-bars{height:20px;gap:3px}
+.card.card--lectura .row1 > .mark-btn .mk-bars i{width:5px;background:color-mix(in srgb,var(--ink) 24%,var(--paper))}
+.card.card--lectura .row1 > .mark-btn .mk-bars i:nth-child(1){height:9px}
+.card.card--lectura .row1 > .mark-btn .mk-bars i:nth-child(2){height:14px}
+.card.card--lectura .row1 > .mark-btn .mk-bars i:nth-child(3){height:20px}
+.card.card--lectura .row1 > .mark-btn[data-level="1"] .mk-bars i:nth-child(-n+1),
+.card.card--lectura .row1 > .mark-btn[data-level="2"] .mk-bars i:nth-child(-n+2),
+.card.card--lectura .row1 > .mark-btn[data-level="3"] .mk-bars i:nth-child(-n+3){background:var(--mk)}
+.card.card--lectura .row1 > .mark-btn[data-level="0"]{opacity:.5}
+/* en el índice: una marca fina de color en el punto con prioridad */
+.lec-ind .sus-puntos a[data-prio]{border-right:3px solid var(--mk)}
+.lec-ind .sus-puntos a[data-prio="-1"]{border-right-style:dotted}
+@media (min-width:860px){
+  .wrap.tema--lectura .card.card--lectura[data-mark-level="1"],
+  .wrap.tema--lectura .card.card--lectura[data-mark-level="2"],
+  .wrap.tema--lectura .card.card--lectura[data-mark-level="3"]{padding:34px 18px 32px;margin-left:-18px;margin-right:-18px}
+}

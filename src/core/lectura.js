@@ -406,6 +406,9 @@ export function mountLectura(root, tema, { signal } = {}){
           const c = tarjetas[i];
           if(!c) return;
           a.setAttribute('data-est', c.getAttribute('data-repaso') === 'r' ? 'repasar' : (c.classList.contains('revealed') ? 'destapado' : 'tapado'));
+          /* la prioridad que se puso con el botón de las barras, como marca fina en el índice */
+          const nivel = c.getAttribute('data-mark-level');
+          if(nivel) a.setAttribute('data-prio', nivel); else a.removeAttribute('data-prio');
         });
         caja.querySelectorAll('li[data-banda]').forEach((li) => {
           const b = bandas.find((x) => x.el.id === li.getAttribute('data-banda'));
@@ -419,6 +422,12 @@ export function mountLectura(root, tema, { signal } = {}){
 
   const rastro = montarRastro();
   const indice = montarIndice();
+  /* La prioridad cambia desde fuera (marks.js): el índice la sigue. */
+  if(indice && typeof MutationObserver !== 'undefined'){
+    const vigia = new MutationObserver(() => indice.reflejar(tapando()));
+    vigia.observe(content, { attributes: true, attributeFilter: ['data-mark-level'], subtree: true });
+    if(signal) signal.addEventListener('abort', () => vigia.disconnect());
+  }
 
   /* Teclado: J siguiente, K anterior (como en un lector de texto). */
   document.addEventListener('keydown', (e) => {

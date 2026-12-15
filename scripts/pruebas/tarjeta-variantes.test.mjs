@@ -548,6 +548,9 @@ seccion('P26 · hoja de estilos de lectura');
   ok(/body:has\(\.tema--lectura\)\{--paper:#F9F4EE/.test(css) && /\.tema--lectura\{[^}]*--a1:#5A2146[^}]*--a2:#0B6E77/.test(css), 'P26 la paleta C (vino y turquesa) cuelga de .tema--lectura');
   ok(/--f-title:"Spectral"/.test(css) && /--f-read:"Lora"/.test(css) && /--f-label:"Manrope"/.test(css), 'P26 faltan las tres fuentes con su pila de respaldo');
   ok(/\[data-bloque="2"\]\{--bloque:#946000/.test(css), 'P26 faltan los acentos por bloque');
+  ok(/\.card\.card--lectura\[data-mark-level="3"\]\{[^}]*background:var\(--tinte\)[^}]*border-radius:6px/.test(css), 'P26 la prioridad debe teñir el punto entero (fondo, esquinas de 6 px)');
+  ok(/\[data-mark-level="1"\][^}]*--tinte:#FAF4DB/.test(css) && /\[data-mark-level="3"\][^}]*--tinte:#FAD9D1|--tinte:#FADAD2/.test(css), 'P26 faltan los tintes por nivel');
+  ok(/\.lec-ind \.sus-puntos a\[data-prio\]\{border-right:3px solid var\(--mk\)\}/.test(css), 'P26 el índice marca la prioridad');
   ok(!/@import\s+(url\()?\s*["']?(https?:)?\/\//.test(css) && !/https?:\/\/fonts\./.test(css), 'P26 lectura.css no debe importar nada de una URL externa (el SDK funciona sin red)');
   const fuentes = readFileSync(join(AQUI, '../../styles/fonts.css'), 'utf8');
   for(const fam of ['Spectral', 'Lora', 'Manrope']){
@@ -679,6 +682,16 @@ seccion('P28 · índice: puntos, estado y saltos');
   click(c3.querySelector('.lec-v[data-nota="r"]')); await esperar();
   ok(document.querySelector('#lecIndice a[data-mark="m3"]').getAttribute('data-est') === 'repasar', 'P28 un punto «a repasar» debe verse marcado en el índice');
   ok(document.querySelector('#lecIndice li[data-banda="b1"] .cuenta').textContent.includes('1 a repasar'), 'P28 el recuento del bloque no cuenta lo que hay que repasar');
+  /* la prioridad de la tarjeta se ve como marca en el índice (sin tocar el texto de la tarjeta) */
+  const antesTxt = c3.textContent;
+  c3.setAttribute('data-mark-level', '3');
+  click(c3.querySelector('.lec-v[data-nota="s"]')); await esperar();
+  ok(document.querySelector('#lecIndice a[data-mark="m3"]').getAttribute('data-prio') === '3', 'P28 el índice no refleja la prioridad 3');
+  ok(!document.querySelector('#lecIndice a[data-mark="m1"]').hasAttribute('data-prio'), 'P28 un punto sin prioridad no lleva marca');
+  c3.removeAttribute('data-mark-level');
+  click(c3.querySelector('.lec-v[data-nota="s"]')); await esperar();
+  ok(!document.querySelector('#lecIndice a[data-mark="m3"]').hasAttribute('data-prio'), 'P28 al quitar la prioridad la marca desaparece');
+  ok(c3.textContent === antesTxt, 'P28 la prioridad no cambia el textContent');
   ac.abort();
   document.body.classList.remove('repaso');
 }
