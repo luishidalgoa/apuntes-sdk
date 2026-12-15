@@ -7,10 +7,31 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar (variante de tarjeta `texto-unico`)
-- Excepción a «el camino por defecto no cambia»: una tarjeta sin `desc` o sin `truco`
-  (o con `null`) ya no pinta «undefined»/«null», así que su `textContent` pierde esos
-  caracteres. Ninguna tarjeta de los 29 temas reales cae en ese caso.
+## v0.14.0
+- **Nuevo (tarjeta)**: variante de tarjeta **`texto-unico`**, para los temas donde el
+  resumen y el «artículo» son el mismo texto (temas técnicos sin norma literal). Se
+  declara en el engine del tema: `card: { variante: 'texto-unico' }` (una tarjeta
+  concreta puede volver a `'resumen-detalle'` con `card.variante`). La tarjeta
+  muestra el contenido una sola vez: los apartados a la vista, sin botón «Ver el
+  artículo»; del resumen solo queda la pregunta inicial (`crit-q`); se conserva el
+  truco; el dibujo `illus` deja de verse. Lo que no se ve sigue en el DOM con
+  `hidden`, así que el texto de la tarjeta no cambia y los subrayados guardados no se
+  descolocan (un subrayado dentro de lo oculto sigue sin verse). El camino por
+  defecto no cambia: el HTML de los 29 temas de la app sale idéntico.
+  - Tarjeta de respaldo: sin `artNums` o con claves inexistentes se pinta con el
+    modelo base (`data-variante-respaldo`).
+  - `ctx.card.illus === false` oculta el dibujo también en el modelo base.
+- **Corrección**: «Ver texto literal» ya no falla en los temas sin `paragraphs`; el
+  buscador y «Desplegar todo» entienden la variante; el panel de referencias no se
+  abre al pulsar un número de apartado que no es botón.
+- **verify**: errores `variante-invalida`, `card-clave-desconocida` y
+  `card-undefined`; avisos `texto-unico-sin-secciones` y
+  `texto-unico-claves-ausentes`; notas `texto-unico-respaldo` y `desc-oculto`.
+- **Excepción a «el camino por defecto no cambia»**: una tarjeta sin `desc` o sin
+  `truco` (o con `null`) ya no pinta «undefined»/«null». Ninguna de los 29 temas reales
+  cae en ese caso.
+- Pruebas: `node scripts/pruebas/tarjeta-variantes.test.mjs` (235 comprobaciones).
+- Docs: `SKILL-crear-tema.md` §3.3 y `crear-temario.md`.
 
 ## v0.13.2
 - **Nuevo (guía)**: `docs/SKILL-ejemplos-pulsables.md`, la regla de trabajo para los
