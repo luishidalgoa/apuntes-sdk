@@ -7,6 +7,13 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.13.1
+- **Corrección (listas a) b) c)…)**: la detección reconoce la letra **ñ**, entre la
+  n y la o. Después de «n» vale «ñ» u «o» (hay normas con ñ y otras sin ella).
+- **Remisiones internas**: un marcador precedido de «letra» o «letras» ("letra b) del
+  artículo 17", "letras h) e i)", "b), c) y k)") ya no corta la enumeración.
+  Con esto no hace falta escribir el paréntesis como entidad en los datos.
+
 ## v0.13.0
 
 - **Las figuras de un tema, con calidad de editorial por defecto.**
