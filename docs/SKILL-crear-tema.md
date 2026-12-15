@@ -722,6 +722,12 @@ no cuenta como ilustración del tema**.
 
 ---
 
+### 9.4 Código nombrado: ejemplo pulsable
+
+Un tema técnico no está terminado hasta que cada término de código de sus tarjetas
+tiene su muestra pulsable (etiqueta, propiedad, método, cláusula…). La regla, el formato
+del diccionario y los comportamientos de la ventana están en docs/SKILL-ejemplos-pulsables.md.
+
 ## 10. Escape hatch — cuando los helpers no llegan
 
 Para lo verdaderamente a medida (un simulador, un diagrama interactivo, un
