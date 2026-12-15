@@ -479,10 +479,6 @@ function revisarDom(t, box, idsGlobales){
     if(fuera) add(id, 'info', 'lectura-mixta',
       `${fuera} tarjeta(s) de un tema de lectura se pintan con caja (respaldo, variante propia o tarjeta escrita a mano)`,
       'Es normal en tarjetas de sintesis sin `artNums`. Si no lo esperabas, mira `texto-unico-sin-secciones`.');
-    const conTexto = [...box.querySelectorAll('.lec-destapar')].filter(b => txt(b)).length;
-    if(conTexto) add(id, 'error', 'lectura-boton-con-texto',
-      `${conTexto} boton(es) de destapar llevan texto dentro`,
-      'Ese texto descoloca los subrayados guardados. El rotulo va por CSS.');
   }
   const nivelMal = [...box.querySelectorAll('.card[data-nivel-invalido]')]
     .map(c => txt(c.querySelector('.card-head .name')) || c.getAttribute('data-mark-id') || '?');

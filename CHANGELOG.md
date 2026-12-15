@@ -9,7 +9,6 @@ Cómo consume una app una versión (en su `package.json`):
 
 ## v0.15.0 — vista de lectura
 
-- Progreso evidente: bloque «Tu progreso» en el panel (cifra grande «12 de 79», barra fina, «Hoy» y «A repasar», y «Aún no has marcado ningún punto» a cero), la misma cabecera en el desplegable «Índice», «12/79» y una raya fina en la barra de rastro (visibles en móvil sin abrir nada) y «x/y sabidos» con mini barra por bloque en el índice. Todo fuera de `#temaContent`; se actualiza al marcar «La sabía» / «A repasar» desde cualquier sitio, incluso desde otra pestaña, y persiste en `apuntes-repaso`.
 - **Nuevo (tarjeta y página)**: variante **`lectura`** (`card: { variante: 'lectura' }`
   en el engine): el mismo contenido que `texto-unico` pintado como un capítulo de
   libro. Número del epígrafe colgado a la izquierda, título por nivel (`data-nivel`),
@@ -19,11 +18,22 @@ Cómo consume una app una versión (en su `package.json`):
   `texto-unico` (siguen idénticos a la v0.14.0); anclas, `data-mark-id` y el
   `textContent` de la tarjeta tampoco cambian, así que los subrayados guardados se
   conservan.
-- **«Tapar las respuestas»** (reutiliza `body.repaso` y `.revealed`): interruptor en el
-  panel y botón «Tapar» en la barra de abajo; «Destapar la respuesta» y «Volver a
-  tapar» en cada punto; ir a un punto desde el buscador, el índice o el examen no lo
-  destapa. **«¿Cómo te ha ido?»** («La sabía» / «A repasar») se guarda por tema en
-  `localStorage` (`apuntes-repaso`), con progreso total y de hoy y «Empezar de nuevo».
+- **Todo el texto se ve siempre**: la vista de lectura no tapa nada (sin «Tapar las
+  respuestas», sin «Destapar», sin «La sabía / A repasar»); el repaso del resto de
+  temas no cambia. El render ya no lleva el botón vacío `lec-destapar` ni
+  `data-debajo`.
+- **Tramo de estudio y progreso con el marcapáginas**: en cada punto (junto a los iconos
+  de prioridad y nota) y en cada fila del índice hay dos botones vacíos, «Empiezo a
+  estudiar aquí» y «Termino de estudiar aquí», que fijan el tramo del tema (se guarda en
+  `localStorage`, clave `apuntes-tramo` = `{ temaId: { ini, fin } }`; entra en la copia de
+  seguridad como las demás). El inicio no puede quedar después del final: si pasa, se
+  quita el otro y se avisa. «Quitar tramo» lo borra. El **marcapáginas** es el «voy por
+  aquí»: el progreso es el punto k de n del tramo (o del tema entero si no hay tramo) en
+  que está el marcador, y se actualiza al colocarlo, moverlo o quitarlo (`bookmark.js`
+  avisa con el evento `bookmark:cambio`). Panel y cabecera del desplegable «Índice»:
+  tramo («De 4.1 a 4.3.2»), cifra grande, barra fina y «Vas por 4.2.2»; barra de rastro:
+  «12/30» y una raya; índice: lo de fuera del tramo atenuado, banderitas, cuadrado lleno
+  hasta el marcador, marca en el punto del marcador y «x/y del tramo» por bloque.
 - **Panel fijo con índice** (desde 1100 px) y **barra de «dónde estás»** con Anterior /
   «n de M» / Siguiente y las teclas J y K. Por debajo de 1100 px el índice es un
   desplegable de la barra. El marcapáginas se asienta en el margen de la columna.

@@ -1,24 +1,23 @@
-/* Vista de lectura: el panel lateral (interruptor «Tapar las respuestas»,
-   estado, progreso e índice), la barra de «dónde estás» con Anterior y
-   Siguiente, y «¿Cómo te ha ido?» al pie de cada punto.
-   Reutiliza el repaso que ya existe (body.repaso + .revealed en la tarjeta).
+/* Vista de lectura: el panel lateral (progreso e índice) y la barra de «dónde
+   estás» con Anterior y Siguiente. Todo el texto se ve siempre.
+   Progreso: el usuario marca dónde EMPIEZA y dónde TERMINA de estudiar el tema (el
+   tramo) y el marcapáginas es el «voy por aquí»; el progreso es la posición del
+   marcador dentro del tramo.
    Todo lo que lleva texto real vive FUERA de #temaContent: dentro, lo único que
-   se añade son botones vacíos (los rótulos van por CSS). */
+   se añade son botones vacíos (los rótulos van por aria-label, title y CSS). */
 import { revealAnchor } from './panels.js';
+import { bookmarkAnchor, BOOKMARK_EVENTO, BOOKMARKS_KEY } from './bookmark.js';
 
 export function esLectura(tema){
   const c = tema && tema.engine && tema.engine.card;
   return !!(c && c.variante === 'lectura');
 }
 
-/* «La sabía / A repasar»: { "<temaId>": { "<markId>": { n: "s"|"r", d: "AAAA-MM-DD" } } } */
-const CLAVE = 'apuntes-repaso';
-function leer(){ try { return JSON.parse(localStorage.getItem(CLAVE) || '{}') || {}; } catch(e){ return {}; } }
-function guardar(todo){ try { localStorage.setItem(CLAVE, JSON.stringify(todo)); } catch(e){} }
-function hoy(){
-  const d = new Date();
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
+/* Tramo de estudio: { "<temaId>": { ini: "<markId>", fin: "<markId>" } } (los dos son
+   opcionales). Va a localStorage como el resto y entra solo en la copia de seguridad. */
+const CLAVE_TRAMO = 'apuntes-tramo';
+function leerTramo(){ try { return JSON.parse(localStorage.getItem(CLAVE_TRAMO) || '{}') || {}; } catch(e){ return {}; } }
+function guardarT(todo){ try { localStorage.setItem(CLAVE_TRAMO, JSON.stringify(todo)); } catch(e){} }
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const texto = (el) => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
 const plural = (n, uno, varios) => n === 1 ? '1 ' + uno : n + ' ' + varios;
@@ -42,16 +41,11 @@ function capaAbierta(){
 export function mountLectura(root, tema, { signal } = {}){
   const content = root.querySelector('#temaContent');
   const wrap = root.querySelector('.wrap');
-  const sw = root.querySelector('#lecSwitch');
-  const navBtn = root.querySelector('#lecTaparBtn');
-  const estado = root.querySelector('#lecEstado');
-  const reinicio = root.querySelector('#lecReinicio');
   const lateral = root.querySelector('#lecIndice');
   const pop = root.querySelector('#lecIndicePop');
   const barra = root.querySelector('#lecRastro');
   const viejo = root.querySelector('#toggleRepaso');
-  if(viejo) viejo.hidden = true;   // en lectura manda el interruptor
-  const tapando = () => document.body.classList.contains('repaso');
+  if(viejo) viejo.hidden = true;   // en lectura todo se ve siempre: no hay repaso que tapar
 
   /* ---- Estructura: partes, bloques y puntos, en el orden de la página ---- */
   const piezas = [...content.querySelectorAll('.apartado-head, .band, .card--lectura')];
@@ -111,126 +105,191 @@ export function mountLectura(root, tema, { signal } = {}){
     return null;
   }
 
-  /* ---- Estado: quedan, a repasar ---- */
-  function cuenta(cs){
-    return {
-      n: cs.length,
-      q: cs.filter((c) => !c.classList.contains('revealed')).length,
-      r: cs.filter((c) => c.getAttribute('data-repaso') === 'r').length
-    };
-  }
-  const fraseCuenta = (c, tapa) => (tapa
-    ? (c.q ? 'Quedan ' + c.q + ' de ' + c.n + ' por destapar' : (c.n === 1 ? 'Destapado' : 'Destapados los ' + c.n))
-    : plural(c.n, 'punto', 'puntos'))
-    + (c.r ? ' · ' + c.r + ' a repasar' : '');
+  /* ---- Tramo de estudio: dónde empiezo y dónde termino ---- */
+  const posDe = new Map(tarjetas.map((c, i) => [c.getAttribute('data-mark-id'), i]));
+  const idxDe = (id) => (id != null && posDe.has(id) ? posDe.get(id) : -1);
+  let aviso = '';
 
-  /* Progreso del tema: lo que sabes («La sabía»), lo de hoy y lo que toca repasar.
-     Sale en el panel, en la cabecera del desplegable «Índice» y, en compacto, en la
-     barra de rastro. «La sabía» y «A repasar» se cuentan de las tarjetas (así se
-     sigue cualquier cambio); «hoy» sale de las fechas guardadas. */
-  function pintarProgreso(){
-    const mio = leer()[tema.id] || {}, dia = hoy();
-    const ids = new Set(tarjetas.map((c) => c.getAttribute('data-mark-id')));
-    let hoyN = 0;
-    for(const id in mio) if(ids.has(id) && mio[id] && mio[id].n === 's' && mio[id].d === dia) hoyN++;
-    const hechos = tarjetas.filter((c) => c.getAttribute('data-repaso') === 's').length;
-    const repasar = tarjetas.filter((c) => c.getAttribute('data-repaso') === 'r').length;
-    const p = total ? hechos / total : 0;
+  /* El tramo guardado, validado contra la página: un punto que ya no existe se
+     descarta y, si el inicio quedara después del final, manda el inicio. */
+  function tramoGuardado(){
+    const mio = Object.assign({}, leerTramo()[tema.id] || {});
+    if(idxDe(mio.ini) < 0) delete mio.ini;
+    if(idxDe(mio.fin) < 0) delete mio.fin;
+    if(mio.ini != null && mio.fin != null && idxDe(mio.ini) > idxDe(mio.fin)) delete mio.fin;
+    return mio;
+  }
+  function guardarTramo(mio){
+    const todo = leerTramo();
+    if(mio.ini != null || mio.fin != null){
+      todo[tema.id] = {};
+      if(mio.ini != null) todo[tema.id].ini = mio.ini;
+      if(mio.fin != null) todo[tema.id].fin = mio.fin;
+    } else delete todo[tema.id];
+    guardarT(todo);
+  }
+  /* Pulsar el botón de un punto lo fija como inicio o final; pulsarlo en el punto
+     que ya lo es lo quita. Inicio y final se validan en el orden del tema: si el
+     nuevo deja al otro al revés, el otro se quita y se avisa. */
+  function fijar(tipo, id){
+    const mio = tramoGuardado();
+    aviso = '';
+    if(mio[tipo] === id) delete mio[tipo];
+    else {
+      mio[tipo] = id;
+      const otro = tipo === 'ini' ? 'fin' : 'ini';
+      if(mio[otro] != null && (tipo === 'ini' ? idxDe(id) > idxDe(mio.fin) : idxDe(id) < idxDe(mio.ini))){
+        delete mio[otro];
+        aviso = tipo === 'ini' ? 'Se ha quitado el final, que quedaba antes del inicio.' : 'Se ha quitado el inicio, que quedaba después del final.';
+      }
+    }
+    guardarTramo(mio);
+    pintar();
+  }
+  function quitarTramo(){ aviso = ''; guardarTramo({}); pintar(); }
+
+  /* ---- El marcapáginas es el «voy por aquí» ---- */
+  /* Punto de lectura donde está el marcador: el de la tarjeta que contiene el ancla
+     o, si cae en una parte o un bloque, el último punto anterior (-1 = aún antes del
+     primero). null si no hay marcador o su ancla no está en este tema. */
+  function marcadorK(){
+    const ancla = bookmarkAnchor(tema.id);
+    if(!ancla) return null;
+    const esc = (window.CSS && window.CSS.escape) ? window.CSS.escape(ancla) : String(ancla).replace(/["\\]/g, '\\$&');
+    const el = document.getElementById(ancla) || content.querySelector('[data-mark-id="' + esc + '"]');
+    if(!el || !content.contains(el)) return null;
+    const c = el.closest('.card--lectura');
+    if(c) return { k: tarjetas.indexOf(c) };
+    let ultima = -1;
+    for(const p of piezas){
+      if(!(p === el || p.contains(el) || (p.compareDocumentPosition(el) & 4))) break;
+      if(p.matches('.card--lectura')) ultima = tarjetas.indexOf(p);
+    }
+    return { k: ultima };
+  }
+
+  /* Todo lo que se pinta sale de aquí: el tramo (a..b, todo el tema si no hay), el
+     marcador y cuántos puntos del tramo van hasta él. */
+  function estadoProgreso(){
+    const t = tramoGuardado();
+    const i = idxDe(t.ini), f = idxDe(t.fin);
+    const a = i >= 0 ? i : 0, b = f >= 0 ? f : total - 1;
+    const n = Math.max(b - a + 1, 0);
+    const m = marcadorK();
+    const k = m ? Math.min(Math.max(m.k - a + 1, 0), n) : 0;
+    return { i, f, hayTramo: i >= 0 || f >= 0, a, b, n, m, k };
+  }
+
+  /* Progreso: panel, cabecera del desplegable «Índice» y, en compacto, la barra de rastro. */
+  let ultimoHtml = null;
+  function pintarProgreso(E){
+    const num = (k) => numeroDe(tarjetas[k]);
+    const tramoTxt = !E.hayTramo ? 'Todo el tema'
+      : (E.i >= 0 && E.f >= 0
+        ? (E.i === E.f ? 'Solo ' + num(E.i) : 'De ' + num(E.i) + ' a ' + num(E.f))
+        : (E.i >= 0 ? 'Desde ' + num(E.i) + ' hasta el final' : 'Del principio a ' + num(E.f)));
+    const p = E.n ? E.k / E.n : 0;
+    let vas;
+    if(!E.m) vas = '<p class="lec-prog-guia">Coloca el marcador donde vayas.</p>'
+      + '<button type="button" class="lec-prog-acc" data-acc="marcador">Colocar el marcador</button>';
+    else {
+      const donde = E.m.k < 0 ? 'el principio del tema' : num(E.m.k);
+      vas = '<p class="lec-prog-vas">Vas por <b>' + esc(donde) + '</b>'
+        + (E.hayTramo && E.m.k >= 0 && E.m.k < E.a ? ', antes del tramo' : (E.hayTramo && E.m.k > E.b ? ', después del tramo' : '')) + '</p>';
+    }
     const html = '<p class="lec-prog-t">Tu progreso</p>'
-      + '<p class="lec-prog-cifra"><b>' + hechos + '</b> de ' + total + '</p>'
-      + '<div class="lec-prog-barra" role="progressbar" aria-label="Puntos que sabes" aria-valuemin="0" aria-valuemax="' + total
-      + '" aria-valuenow="' + hechos + '" style="--p:' + p.toFixed(4) + '"><i></i></div>'
-      + '<p class="lec-prog-det">' + (hechos || repasar
-        ? '<span>Hoy: ' + hoyN + '</span><span>A repasar: ' + repasar + '</span>'
-        : 'Aún no has marcado ningún punto') + '</p>';
-    root.querySelectorAll('.lec-prog').forEach((el) => { el.innerHTML = html; });
+      + '<p class="lec-prog-tramo">' + esc(tramoTxt) + '</p>'
+      + '<p class="lec-prog-cifra"><b>' + E.k + '</b> de ' + (E.n === 1 ? '1 punto' : E.n + ' puntos') + '</p>'
+      + '<div class="lec-prog-barra" role="progressbar" aria-label="Puntos del tramo hasta tu marcador" aria-valuemin="0" aria-valuemax="' + E.n
+      + '" aria-valuenow="' + E.k + '" style="--p:' + p.toFixed(4) + '"><i></i></div>'
+      + vas
+      + (E.hayTramo
+        ? '<button type="button" class="lec-prog-acc" data-acc="quitar">Quitar tramo</button>'
+        : '<p class="lec-prog-guia">Marca dónde empiezas y dónde terminas con los botones de cada punto.</p>')
+      + (aviso ? '<p class="lec-prog-aviso">' + esc(aviso) + '</p>' : '');
+    if(html !== ultimoHtml){
+      ultimoHtml = html;
+      root.querySelectorAll('.lec-prog').forEach((el) => { el.innerHTML = html; });
+    }
     const rp = root.querySelector('#lecRP');
-    if(rp) rp.textContent = hechos + '/' + total;
+    if(rp){
+      rp.textContent = E.k + '/' + E.n;
+      rp.setAttribute('title', 'Puntos del tramo hasta tu marcador');
+    }
     if(barra) barra.style.setProperty('--p', p.toFixed(4));
   }
 
-  function pintar(){
-    const on = tapando();
-    if(sw) sw.setAttribute('aria-checked', on ? 'true' : 'false');
-    if(navBtn){ navBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); navBtn.classList.toggle('on', on); }
-    const g = cuenta(tarjetas);
-    if(estado) estado.textContent = !on
-      ? 'Ahora se lee todo seguido.'
-      : (g.q ? 'Quedan ' + g.q + ' de ' + g.n + ' por destapar.' : 'Destapadas las ' + g.n + '.')
-        + (g.r ? ' ' + g.r + ' a repasar.' : '');
-    /* Recuento de cada bloque: un atributo que pinta `.band::after` (no es texto). */
-    for(const b of bandas){
-      if(!b.cards.length){ b.el.removeAttribute('data-lec-cuenta'); continue; }
-      b.el.setAttribute('data-lec-cuenta', fraseCuenta(cuenta(b.cards), true));
+  /* Los botones de cada punto reflejan si ese punto es el inicio o el final. */
+  const ROTULO = { ini: ['Empiezo a estudiar aquí', 'Quitar el inicio del tramo'], fin: ['Termino de estudiar aquí', 'Quitar el final del tramo'] };
+  function pintarBotones(E){
+    for(const caja of [content, lateral, pop]){
+      if(!caja) continue;
+      caja.querySelectorAll('.lec-t').forEach((b) => {
+        const li = b.closest('li.lec-i-ep'), c = li ? tarjetas[Number(li.getAttribute('data-k'))] : b.closest('.card');
+        const tipo = b.getAttribute('data-t');
+        const es = !!c && tarjetas.indexOf(c) === (tipo === 'ini' ? E.i : E.f);
+        b.setAttribute('aria-pressed', es ? 'true' : 'false');
+        const r = ROTULO[tipo][es ? 1 : 0];
+        b.setAttribute('aria-label', r); b.setAttribute('title', r);
+      });
     }
-    if(reinicio) reinicio.hidden = !(on && g.q < g.n);
-    pintarProgreso();
-    if(indice) indice.reflejar(on);
   }
 
-  /* ---- «¿Cómo te ha ido?»: botones VACÍOS al pie de cada punto (rótulos por CSS) ---- */
-  function aplicar(c, n){
-    if(n) c.setAttribute('data-repaso', n); else c.removeAttribute('data-repaso');
-    c.querySelectorAll('.lec-v').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('data-nota') === n ? 'true' : 'false'));
+  function pintar(){
+    if(signal && signal.aborted) return;   // vista ya desmontada
+    const E = estadoProgreso();
+    pintarProgreso(E);
+    pintarBotones(E);
+    if(indice) indice.reflejar(E);
   }
-  const notas = leer()[tema.id] || {};
+
+  /* Botones VACÍOS en la fila del título de cada punto, junto a los de prioridad y
+     nota (el rótulo va por aria-label y title; el icono, por CSS). */
   for(const c of tarjetas){
-    c.insertAdjacentHTML('beforeend',
-      '<div class="lec-valora" role="group" aria-label="¿Cómo te ha ido?">'
-      + '<button type="button" class="lec-v" data-nota="s" aria-pressed="false" aria-label="La sabía"></button>'
-      + '<button type="button" class="lec-v" data-nota="r" aria-pressed="false" aria-label="A repasar"></button>'
-      + '<button type="button" class="lec-retapar" aria-label="Volver a tapar la respuesta"></button></div>');
-    const g = notas[c.getAttribute('data-mark-id')];
-    if(g && g.n) aplicar(c, g.n);
+    const fila = c.querySelector('.row1');
+    if(!fila) continue;
+    fila.insertAdjacentHTML('beforeend',
+      '<span class="lec-tramo" role="group" aria-label="Tramo de estudio">'
+      + '<button type="button" class="lec-t lec-t-ini" data-t="ini" aria-pressed="false" aria-label="Empiezo a estudiar aquí" title="Empiezo a estudiar aquí"></button>'
+      + '<button type="button" class="lec-t lec-t-fin" data-t="fin" aria-pressed="false" aria-label="Termino de estudiar aquí" title="Termino de estudiar aquí"></button></span>');
   }
   content.addEventListener('click', (e) => {
-    const b = e.target.closest('.lec-v');
-    if(b){
-      const c = b.closest('.card'), id = c.getAttribute('data-mark-id');
-      const n = c.getAttribute('data-repaso') === b.getAttribute('data-nota') ? '' : b.getAttribute('data-nota');
-      const todo = leer(); const mio = todo[tema.id] || (todo[tema.id] = {});
-      if(n) mio[id] = { n, d: hoy() }; else delete mio[id];
-      guardar(todo); aplicar(c, n); pintar();
-      return;
-    }
-    /* Al volver a tapar desde el pie, el punto se encoge: si su título ha quedado
-       por encima de la pantalla, se vuelve a él para no perder el sitio. */
-    const r = e.target.closest('.lec-retapar');
-    if(r){
-      const c = r.closest('.card');
-      setTimeout(() => {
-        if(c.getBoundingClientRect().top < tope()) c.scrollIntoView({ behavior: 'instant', block: 'start' });
-      }, 0);
-    }
+    const b = e.target.closest('.lec-t');
+    if(!b) return;
+    e.stopPropagation();
+    fijar(b.getAttribute('data-t'), b.closest('.card').getAttribute('data-mark-id'));
   }, { signal });
 
-  /* ---- Tapar / destapar ---- */
-  /* Al tapar o destapar todo, la página cambia mucho de alto: se conserva el
-     punto de lectura recolocando el scroll lo que se haya movido la tarjeta. */
-  function setTapar(on){
-    const ref = actualVisible();
-    const antes = ref ? ref.getBoundingClientRect().top : 0;
-    document.body.classList.toggle('repaso', on);
-    if(ref) window.scrollBy(0, ref.getBoundingClientRect().top - antes);
-    pintar();
+  /* Acciones del bloque de progreso («Quitar tramo», «Colocar el marcador») y botones
+     de las filas del índice. En el desplegable, quitar o marcar un punto no lo cierra
+     (las que no lo cierran paran aquí el clic); colocar el marcador sí. */
+  function accionesDe(caja, { retiene } = {}){
+    if(!caja) return;
+    caja.addEventListener('click', (e) => {
+      const acc = e.target.closest('[data-acc]');
+      const t = e.target.closest('.lec-t');
+      if(!acc && !t) return;
+      if(t){
+        const li = t.closest('li.lec-i-ep');
+        if(li) fijar(t.getAttribute('data-t'), tarjetas[Number(li.getAttribute('data-k'))].getAttribute('data-mark-id'));
+        if(retiene) e.stopPropagation();
+        return;
+      }
+      const que = acc.getAttribute('data-acc');
+      if(que === 'quitar'){ quitarTramo(); if(retiene) e.stopPropagation(); }
+      else if(que === 'marcador'){ const bm = root.querySelector('#bookmarkBtn'); if(bm) bm.click(); }
+    }, { signal });
   }
-  if(sw) sw.addEventListener('click', () => setTapar(!tapando()), { signal });
-  if(navBtn) navBtn.addEventListener('click', () => setTapar(!tapando()), { signal });
-  /* «Empezar de nuevo» vuelve a tapar todo lo destapado. No borra «La sabía / A
-     repasar» (eso se cambia punto a punto). */
-  if(reinicio) reinicio.addEventListener('click', () => {
-    tarjetas.forEach((c) => {
-      c.classList.remove('revealed');
-      const b = c.querySelector('.lec-destapar');
-      if(b){ b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'Destapar la respuesta'); }
-    });
+  accionesDe(root.querySelector('#lecPanel'));
+  accionesDe(pop, { retiene: true });
+
+  /* El marcador y el tramo cambian desde fuera (el botón del marcapáginas, otra pestaña). */
+  document.addEventListener(BOOKMARK_EVENTO, () => pintar(), { signal });
+  window.addEventListener('storage', (e) => {
+    if(e.key && e.key !== CLAVE_TRAMO && e.key !== BOOKMARKS_KEY) return;
+    aviso = '';
     pintar();
   }, { signal });
-  /* Tras cualquier clic (destapar, un salto a un ancla) se repinta el recuento.
-     Con retardo: el clic que destapa lo atiende otro oyente. */
-  root.addEventListener('click', () => setTimeout(pintar, 0), { signal });
-  /* Saltos que destapan sin clic dentro de la vista (buscador, examen): los avisa revealAnchor. */
-  document.addEventListener('lec:cambio', pintar, { signal });
 
   /* ---- Dónde estás ---- */
   let ultimo = -1;
@@ -334,7 +393,7 @@ export function mountLectura(root, tema, { signal } = {}){
   function montarIndice(){
     if(!lateral || !pop || !wrap || !bandas.length) return null;
     const ruta = (a) => '#/tema/' + tema.id + '/' + a;
-    let h = '<p class="lec-ind-t">Índice</p><ol class="lec-ind">', abierta = false;
+    let h = '<p class="lec-ind-t">Índice</p><ol class="lec-ind">', abierta = false, kk = 0;
     const cerrar = () => { if(abierta){ h += '</ol></li>'; abierta = false; } };
     for(const p of piezas){
       if(p.matches('.apartado-head')){
@@ -345,13 +404,16 @@ export function mountLectura(root, tema, { signal } = {}){
         h += '<li class="lec-i-banda" data-banda="' + esc(p.id) + '" data-bloque="' + esc(p.getAttribute('data-bloque') || '0') + '"><a class="parte" href="' + esc(ruta(p.id)) + '" data-ir="' + esc(p.id) + '">'
           + '<span class="num">' + esc(texto(p.querySelector('.rom'))) + '</span>'
           + '<span class="nom">' + esc(texto(p.querySelector('h2'))) + '</span></a>'
-          + '<p class="cuenta"><span class="ct"></span><span class="bx"></span></p>'
+          + '<p class="cuenta"><span class="ct">' + plural(bandaPorEl.get(p).cards.length, 'punto', 'puntos') + '</span><span class="bx"></span></p>'
           + '<div class="bp" aria-hidden="true"><i></i></div><ol class="sus-puntos">';
         abierta = true;
       } else {
         const id = p.getAttribute('data-mark-id');
-        h += '<li class="lec-i-ep"><a href="' + esc(ruta(id)) + '" data-mark="' + esc(id) + '"><span class="m"></span>'
-          + '<span class="tx"><span class="n">' + esc(numeroDe(p)) + '</span><span class="t">' + esc(texto(p.querySelector('.name'))) + '</span></span></a></li>';
+        h += '<li class="lec-i-ep" data-k="' + (kk++) + '"><a href="' + esc(ruta(id)) + '" data-mark="' + esc(id) + '"><span class="m"></span>'
+          + '<span class="tx"><span class="n">' + esc(numeroDe(p)) + '</span><span class="t">' + esc(texto(p.querySelector('.name'))) + '</span></span></a>'
+          + '<span class="lec-i-acc">'
+          + '<button type="button" class="lec-t lec-t-ini" data-t="ini" aria-pressed="false" aria-label="Empiezo a estudiar aquí" title="Empiezo a estudiar aquí"></button>'
+          + '<button type="button" class="lec-t lec-t-fin" data-t="fin" aria-pressed="false" aria-label="Termino de estudiar aquí" title="Termino de estudiar aquí"></button></span></li>';
       }
     }
     cerrar();
@@ -363,7 +425,7 @@ export function mountLectura(root, tema, { signal } = {}){
 
     /* Un punto se abre por su data-mark-id, sin pasar por la dirección: el
        router no descodifica el ancla y un markId puede llevar caracteres que el
-       navegador cambia. Con «Tapar» puesto, ir a un punto NO lo destapa. */
+       navegador cambia. */
     for(const caja of copias) caja.addEventListener('click', (e) => {
       const a = e.target.closest('a[data-mark], a[data-ir]');
       if(!a) return;
@@ -412,28 +474,37 @@ export function mountLectura(root, tema, { signal } = {}){
         bandaVista = li;
       }
     }
-    /* «La sabía / A repasar» y lo que queda por destapar también se ven en el índice. */
-    function reflejar(tapa){
+    /* El tramo y el marcador, en el índice: dentro del tramo normal, fuera atenuado;
+       un cuadrado por punto (lleno = ya pasado hasta el marcador); el punto del
+       marcador lleva su marca; y cada bloque cuenta cuántos del tramo lleva. */
+    function reflejar(E){
+      const dentro = (k) => k >= E.a && k <= E.b;
+      const mk = E.m ? E.m.k : -2;
       for(const caja of copias){
-        caja.querySelectorAll('a[data-mark]').forEach((a) => {
-          const i = tarjetas.findIndex((c) => c.getAttribute('data-mark-id') === a.getAttribute('data-mark'));
-          const c = tarjetas[i];
-          if(!c) return;
-          a.setAttribute('data-est', c.getAttribute('data-repaso') === 'r' ? 'repasar' : (c.classList.contains('revealed') ? 'destapado' : 'tapado'));
+        const ol = caja.querySelector('ol.lec-ind');
+        if(ol){ if(E.hayTramo || E.m) ol.setAttribute('data-prog', '1'); else ol.removeAttribute('data-prog'); }
+        caja.querySelectorAll('li.lec-i-ep').forEach((li) => {
+          const k = Number(li.getAttribute('data-k')), c = tarjetas[k], a = li.querySelector('a[data-mark]');
+          if(!c || !a) return;
+          if(E.hayTramo) li.setAttribute('data-tramo', dentro(k) ? 'dentro' : 'fuera'); else li.removeAttribute('data-tramo');
+          a.setAttribute('data-est', !dentro(k) ? '' : (k <= mk ? 'hecho' : 'falta'));
+          if(k === E.i) li.setAttribute('data-ini', ''); else li.removeAttribute('data-ini');
+          if(k === E.f) li.setAttribute('data-fin', ''); else li.removeAttribute('data-fin');
+          if(k === mk) li.setAttribute('data-aqui', ''); else li.removeAttribute('data-aqui');
           /* la prioridad que se puso con el botón de las barras, como marca fina en el índice */
           const nivel = c.getAttribute('data-mark-level');
           if(nivel) a.setAttribute('data-prio', nivel); else a.removeAttribute('data-prio');
         });
         caja.querySelectorAll('li[data-banda]').forEach((li) => {
           const b = bandas.find((x) => x.el.id === li.getAttribute('data-banda'));
-          const ct = li.querySelector('.cuenta .ct');
-          if(b && ct){
-            ct.textContent = fraseCuenta(cuenta(b.cards), tapa);
-            const sabidos = b.cards.filter((c) => c.getAttribute('data-repaso') === 's').length;
-            const bx = li.querySelector('.cuenta .bx');
-            if(bx) bx.textContent = sabidos + '/' + b.cards.length + ' sabidos';
-            li.style.setProperty('--p', b.cards.length ? (sabidos / b.cards.length).toFixed(4) : '0');
-          }
+          const bx = li.querySelector('.cuenta .bx');
+          if(!b || !bx) return;
+          const ks = b.cards.map((c) => tarjetas.indexOf(c)).filter(dentro);
+          const hechos = ks.filter((k) => k <= mk).length;
+          if(E.hayTramo && !ks.length) li.setAttribute('data-tramo', 'fuera'); else li.removeAttribute('data-tramo');
+          bx.textContent = E.hayTramo ? (ks.length ? hechos + '/' + ks.length + ' del tramo' : '') : (E.m ? hechos + '/' + ks.length + ' leídos' : '');
+          if(bx.textContent) li.setAttribute('data-pb', ''); else li.removeAttribute('data-pb');
+          li.style.setProperty('--p', ks.length ? (hechos / ks.length).toFixed(4) : '0');
         });
       }
     }
@@ -445,20 +516,9 @@ export function mountLectura(root, tema, { signal } = {}){
   /* La prioridad cambia desde fuera (marks.js): el índice la sigue. */
   if(indice && typeof MutationObserver !== 'undefined'){
     const vigia = new MutationObserver(() => pintar());
-    vigia.observe(content, { attributes: true, attributeFilter: ['data-mark-level', 'data-repaso'], subtree: true });
+    vigia.observe(content, { attributes: true, attributeFilter: ['data-mark-level'], subtree: true });
     if(signal) signal.addEventListener('abort', () => vigia.disconnect());
   }
-
-  /* Otra pestaña (o cualquier otro sitio) cambia las notas: se releen y se repinta. */
-  window.addEventListener('storage', (e) => {
-    if(e.key && e.key !== CLAVE) return;
-    const nuevas = leer()[tema.id] || {};
-    for(const c of tarjetas){
-      const g = nuevas[c.getAttribute('data-mark-id')];
-      aplicar(c, g && g.n ? g.n : '');
-    }
-    pintar();
-  }, { signal });
 
   /* Teclado: J siguiente, K anterior (como en un lector de texto). */
   document.addEventListener('keydown', (e) => {
@@ -474,5 +534,5 @@ export function mountLectura(root, tema, { signal } = {}){
 
   pintar();
   seguir();
-  return { pintar, setTapar };
+  return { pintar };
 }
