@@ -545,6 +545,7 @@ seccion('P26 · hoja de estilos de lectura');
   ok(/\.tema--lectura \.bm-chip\{[^}]*border-radius:3px/.test(css), 'P26 el chip del marcador debe ser sobrio, no una píldora');
   ok(/\.card\.card--lectura table\{display:block;width:fit-content;max-width:100%;overflow-x:auto/.test(css), 'P26 las tablas se desplazan por dentro y no desbordan la página');
   ok(/thead th\{[^}]*background:var\(--accent\)/.test(css), 'P26 la cabecera de las tablas lleva el color del tema');
+  ok(/@media \(max-width:859px\)\{[^@]*\.sig\{flex:1 1 0;order:1[^@]*\.mark-btn\{order:3[^@]*\.note-btn\{order:4[^@]*\.name\{order:5;flex:0 0 100%/.test(css), 'P26 en móvil la prioridad y la nota van en la línea del número, y el título debajo');
 }
 
 /* ---------- Vista de lectura: panel, rastro, índice y valoración (P27-P31) ---------- */
@@ -611,6 +612,26 @@ seccion('P27 · rastro: tramos, «n de M» y Anterior / Siguiente');
   const despues = [...antes.querySelectorAll('.card')].map(c => c.textContent);
   ok(despues.every((t, i) => t === textos[i]), 'P27 montar la vista cambia el textContent de una tarjeta');
   ac.abort();
+}
+
+seccion('P27b · el punto actual es el que ha llegado a la línea de lectura');
+{
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  simularGeometria(); Y27 = 0;
+  montarLectura(ID27);
+  const ac = new AbortController();
+  mountLectura(document, ID27, { signal: ac.signal });
+  const donde = () => document.getElementById('lecDonde').textContent;
+  window.innerHeight = 800;   // tope 90 + 33 % de lo que queda = 323
+  /* el título del segundo punto sigue bajo la línea (top 400): se lee el primero */
+  Y27 = 3000 - 400; window.dispatchEvent(new window.Event('scroll')); await esperar(30);
+  ok(donde() === '1 de 3', 'P27b con el título del 2.º punto bajo la línea debe seguir el 1.º, salió ' + donde());
+  /* ya ha subido hasta la línea (top 250, aún por debajo de la barra): es el 2.º */
+  Y27 = 3000 - 250; window.dispatchEvent(new window.Event('scroll')); await esperar(30);
+  ok(donde() === '2 de 3', 'P27b con el título a 250 px (la barra acaba en 90) debe ser el 2.º, salió ' + donde());
+  ok(document.querySelector('#lecMigas .lec-aqui').textContent.includes('Segundo'), 'P27b el rastro no sigue al índice');
+  ac.abort();
+  delete window.innerHeight;
 }
 
 seccion('P28 · índice: puntos, estado y saltos');

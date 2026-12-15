@@ -342,6 +342,16 @@ body.repaso .card.card--lectura.revealed .card-head::after{content:none}
 @media (max-width:560px){
   .lec-donde{display:none}
 }
+/* Sin columna del número (menos de 860 px): el número del epígrafe va arriba a la
+   izquierda y la prioridad y la nota a su derecha, en la misma línea; el título
+   baja debajo. Nada abre línea propia. */
+@media (max-width:859px){
+  .card.card--lectura .sig{flex:1 1 0;order:1;margin:0}
+  .card.card--lectura .row1 > .rel-badge{order:2}
+  .card.card--lectura .row1 > .mark-btn{order:3;align-self:center;margin:-4px 0 0 6px}
+  .card.card--lectura .row1 > .note-btn{order:4;align-self:center;margin:-4px 0 0 2px}
+  .card.card--lectura .name{order:5;flex:0 0 100%;max-width:min(100%,22em);margin-top:2px}
+}
 
 /* ---------- 15 · Tableta y ordenador ---------- */
 @media (min-width:860px){
@@ -374,7 +384,9 @@ body.repaso .card.card--lectura.revealed .card-head::after{content:none}
     display:flex;flex-direction:column;max-height:calc(100vh - var(--lec-top) - 14px);margin:0;padding:0 0 18px}
   body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-barra{flex:none}
   body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-indice{display:block;flex:1 1 auto;min-height:0;
-    overflow-y:auto;overscroll-behavior:contain;padding:0 10px 12px 0}
+    overflow-y:auto;overscroll-behavior:contain;padding:14px 10px 18px 0;scroll-padding:14px 0;
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 22px),transparent 100%);
+    mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 22px),transparent 100%)}
   body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-ind-wrap{display:none}
   body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-rastro{margin:0;padding:0}
 }

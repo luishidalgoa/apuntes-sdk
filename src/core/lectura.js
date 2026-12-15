@@ -81,10 +81,19 @@ export function mountLectura(root, tema, { signal } = {}){
   const bandaPorEl = new Map(bandas.map((b) => [b.el, b]));
 
   /* ---- Medidas ---- */
-  /* Lo que tapan las barras fijas de arriba: por debajo de esto se está leyendo. */
+  /* Lo que tapan las barras fijas de arriba (la de navegación y la de rastro,
+     que va debajo): por debajo de esto se está leyendo. Se mide del DOM. */
   const tope = () => {
     const r = barra && barra.getBoundingClientRect();
     return r && r.bottom ? r.bottom : 90;
+  };
+  /* Línea de lectura: un punto es «el actual» en cuanto su título ha subido hasta
+     ella, no solo cuando ya ha pasado bajo la barra. Se sitúa a un tercio del
+     espacio visible bajo las barras: lo que se está leyendo es lo que ocupa el
+     centro de la pantalla, no el borde. Anterior, Siguiente, J y K parten de aquí. */
+  const lineaLectura = () => {
+    const t = tope(), alto = window.innerHeight || 800;
+    return t + Math.max(alto - t, 0) * 0.33;
   };
   /* La tarjeta que se está leyendo: la primera que aún asoma bajo la barra. */
   function actualVisible(){
@@ -207,15 +216,25 @@ export function mountLectura(root, tema, { signal } = {}){
   let pedido = -1;   // punto al que se acaba de saltar (el final de la página no deja subirlo del todo)
   function indiceActual(){
     if(!total) return -1;
-    const limite = tope() + 24;
+    const limite = lineaLectura();
     let cur = -1;
     for(let i = 0; i < piezas.length; i++){
       if(piezas[i].getBoundingClientRect().top <= limite) cur = i; else break;
     }
     let k = cur < 0 ? 0 : despues[cur];
-    if(pedido > k){
+    /* Al final de la página el último punto no llega a la línea de lectura: si ya
+       se ve su título y no se puede bajar más, es el que se está leyendo. */
+    const raiz = document.documentElement;
+    if(raiz && raiz.scrollHeight > 0 && (window.scrollY || 0) + (window.innerHeight || 0) >= raiz.scrollHeight - 2){
+      const ult = tarjetas[total - 1].getBoundingClientRect();
+      if(ult.top < (window.innerHeight || 800)) k = total - 1;
+    }
+    /* Tras un salto, el punto pedido manda mientras su título siga bajo la barra
+       y a la vista (un punto corto dejaría al siguiente colarse en la línea de
+       lectura, y el final de la página no deja subirlo del todo). */
+    if(pedido >= 0 && pedido !== k){
       const r = tarjetas[pedido].getBoundingClientRect();
-      if(r.top < window.innerHeight && r.bottom > 0) k = pedido; else pedido = -1;
+      if(r.top >= tope() - 8 && r.top < (window.innerHeight || 800)) k = pedido; else pedido = -1;
     }
     return k;
   }
@@ -333,6 +352,7 @@ export function mountLectura(root, tema, { signal } = {}){
     }, { signal });
 
     /* «Dónde estás»: el bloque del punto actual se abre y su punto va en negrita. */
+    let bandaVista = null;
     function marcar(k){
       const f = info[k];
       const id = f ? f.el.getAttribute('data-mark-id') : null;
@@ -347,11 +367,25 @@ export function mountLectura(root, tema, { signal } = {}){
           if((bid && li.getAttribute('data-banda') === bid) || (pid && li.getAttribute('data-parte') === pid)) li.classList.add('actual');
         });
       }
-      /* En el panel fijo, que lo actual quede a la vista sin mover la página. */
+      /* En el panel fijo, que lo actual quede a la vista sin mover la página.
+         Al cambiar de bloque, su cabecera (número y título) se coloca arriba del
+         todo, entera; dentro del bloque solo se mueve lo justo para ver el punto. */
       const a = lateral.querySelector('a[aria-current]');
       if(a && lateral.offsetParent !== null && lateral.scrollHeight > lateral.clientHeight){
+        const li = a.closest('li[data-banda]');
         const pr = lateral.getBoundingClientRect(), ar = a.getBoundingClientRect();
-        if(ar.top < pr.top + 8 || ar.bottom > pr.bottom - 8) lateral.scrollTop += ar.top - pr.top - pr.height / 3;
+        const aire = 14;
+        if(li && li !== bandaVista){
+          /* Si el bloque abre una parte, se arrastra también el rótulo de la parte;
+             y el primero de todos deja el panel en su sitio, con «Índice» arriba. */
+          const ant = li.previousElementSibling;
+          const meta = ant && ant.matches('li[data-parte]') ? ant : li;
+          if(!meta.previousElementSibling) lateral.scrollTop = 0;
+          else lateral.scrollTop += meta.getBoundingClientRect().top - pr.top - aire;
+        } else if(ar.top < pr.top + aire || ar.bottom > pr.bottom - aire){
+          lateral.scrollTop += ar.top < pr.top + aire ? ar.top - pr.top - aire : ar.bottom - pr.bottom + aire;
+        }
+        bandaVista = li;
       }
     }
     /* «La sabía / A repasar» y lo que queda por destapar también se ven en el índice. */
