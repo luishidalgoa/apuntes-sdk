@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RUTA_SNAP = join(AQUI, 'instantanea-base.json');
+const RUTA_SNAP_U = join(AQUI, 'instantanea-unico-v0.14.0.json');
 
 /* ---------- DOM headless (copia del bloque de scripts/verify.mjs · montarDom) ---------- */
 const { parseHTML } = await import('linkedom');
@@ -94,6 +95,17 @@ export function pintar(engine, card, cls = 'c-test'){
 
 /* ---------- Modo instantánea ---------- */
 if(process.argv.includes('--snapshot')){
+  if(process.argv.includes('--unico')){
+    const su = {};
+    for(const m of ['A', 'B'])
+      for(const [nombre, c] of Object.entries(TARJETAS)){
+        const r = pintar(motor(m, { card: { variante: 'texto-unico' } }), c);
+        su[m + ':' + nombre] = { html: r.html, text: r.text };
+      }
+    writeFileSync(RUTA_SNAP_U, JSON.stringify(su, null, 2) + '\n', 'utf8');
+    console.log('Instantánea de texto único escrita: ' + Object.keys(su).length + ' entradas.');
+    process.exit(0);
+  }
   const snap = {};
   for(const m of ['A', 'B']){
     for(const [nombre, c] of Object.entries(TARJETAS)){
