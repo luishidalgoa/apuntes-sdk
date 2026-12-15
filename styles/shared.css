@@ -375,6 +375,13 @@ body.bookmark-placing #temaContent .art-block:hover{
 body.repaso .card.card--unico .desc{filter:none;opacity:1;user-select:auto}
 body.repaso .card.card--unico .puntos{filter:blur(6px);opacity:.5;transition:.2s;user-select:none}
 body.repaso .card.card--unico.revealed .puntos{filter:none;opacity:1;user-select:auto}
+/* Texto único en móvil: el número encima del texto (la columna quedaba en
+   ~250 px) y el código largo se parte en vez de salirse. */
+.card--unico .atxt{min-width:0;overflow-wrap:anywhere}
+@media (max-width:560px){
+  .card--unico .puntos .art{flex-direction:column;gap:2px}
+  .card--unico .puntos .anum{min-width:0;text-align:left}
+}
 body.repaso .card .desc, body.repaso .card .truco{filter:blur(6px);opacity:.5;transition:.2s;user-select:none;}
 body.repaso .card.revealed .desc, body.repaso .card.revealed .truco{filter:none;opacity:1;}
 body.repaso .card-head{cursor:pointer;}

@@ -115,11 +115,14 @@ export function renderArtRow(ctx, key, opts){
      · 'texto-unico': el contenido se ve UNA vez (los apartados, a la vista, sin
        botón); del resumen solo se deja la pregunta inicial. Para temas cuyo
        `source` es el mismo texto que `sections`.
+     · 'lectura': `texto-unico` más `card--lectura`, `data-nivel`, el prefijo del
+       `sig` en `<span class="sig-pref">` y un botón vacío `lec-destapar`. Se
+       maqueta en `styles/lectura.css` (capítulo de libro, sin cajas).
    Se elige con `engine.card.variante` (todo el tema) o `card.variante` (una
    tarjeta; es la vía de escape). Lo que deja de verse NO se borra: se queda en el
    DOM con `hidden`, porque los subrayados guardados son posiciones de carácter
    y dependen de que el texto de la tarjeta no cambie. */
-const VARIANTES = ['resumen-detalle', 'texto-unico'];
+const VARIANTES = ['resumen-detalle', 'texto-unico', 'lectura'];
 const RE_CRITQ_ABRE = /^\s*<span\s+class\s*=\s*["'][^"']*\bcrit-q\b[^"']*["'][^>]*>/i;
 /* Parte el resumen en [pregunta, resto]. La pregunta es el `<span class="crit-q">`
    inicial, con sus <span> anidados bien cerrados (se cuenta la profundidad en vez
@@ -141,7 +144,25 @@ function partePregunta(desc){
   return null;
 }
 
-export function renderCard(ctx, card, cls){
+/* Vista de lectura: frase que se enseña con la respuesta tapada. Se calcula aquí
+   y viaja en un atributo; la pinta el CSS (no puede ser un nodo de texto). */
+function debajoDe(ctx, card){
+  let n = 0;
+  for(const k of card.artNums){
+    const s = ctx.sections[k];
+    if(s) n += (s.apartados && s.apartados.length) || 1;
+  }
+  const partes = [n === 1 ? '1 apartado' : n + ' apartados'];
+  const extra = String(card.extra || '');
+  if(/<table[\s>]/i.test(extra)) partes.push('una tabla');
+  /* `data-widget` es el hueco de una lámina: se rellena después con JS (docs/SKILL-ilustrar.md). */
+  if(/<(picture|img|svg|figure)[\s>]|\sdata-widget=/i.test(extra)) partes.push('una figura');
+  if(card.truco != null) partes.push('la pista de examen');
+  const ultima = partes.pop();
+  return 'Debajo hay ' + (partes.length ? partes.join(', ') + ' y ' : '') + ultima + '.';
+}
+
+export function renderCard(ctx, card, cls, opts){
   const hasDetail = card.artNums && card.artNums.length;
   const n = hasDetail ? card.artNums.length : 0;
   const discLabel = config().detailLabel
@@ -164,12 +185,13 @@ export function renderCard(ctx, card, cls){
      con qué (sin artNums, o ninguna clave existe), su `desc` es su único texto y
      se pinta con el modelo base. */
   let respaldo = '';
-  if(variante === 'texto-unico'){
+  if(variante === 'texto-unico' || variante === 'lectura'){
     if(!hasDetail) respaldo = 'sin-artnums';
     else if(!card.artNums.some(k => ctx.sections[k])) respaldo = 'sin-secciones';
     if(respaldo) variante = 'resumen-detalle';
   }
-  const unico = variante === 'texto-unico';
+  const lectura = variante === 'lectura';
+  const unico = variante === 'texto-unico' || lectura;
   /* Rastros inertes para `verify` (fallos sin síntoma): una clave mal escrita en
      `engine.card` (`variant`…) y claves de `artNums` que no existen en `sections`. */
   const cardCfg = ctx.card && typeof ctx.card === 'object' ? ctx.card : {};
@@ -179,7 +201,8 @@ export function renderCard(ctx, card, cls){
   const rastros = (clavesRaras ? ' data-card-clave-desconocida="' + clavesRaras + '"' : '')
     + (ausentes.length ? ' data-variante-claves-ausentes="' + ausentes.join(' ') + '"' : '');
   const detail = unico
-    ? '<span class="u-compat" hidden><span class="chev">▸</span> ' + discLabel + '</span>'
+    ? (lectura ? '<button type="button" class="lec-destapar" aria-expanded="false" aria-label="Destapar la respuesta" data-debajo="' + debajoDe(ctx, card) + '"></button>' : '')
+      + '<span class="u-compat" hidden><span class="chev">▸</span> ' + discLabel + '</span>'
       + '<div class="puntos"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k, {
         plano: !(ctx.source && ctx.source[k] && ctx.source[k].paragraphs),
         sinCabecera: card.artNums.length === 1
@@ -229,12 +252,21 @@ export function renderCard(ctx, card, cls){
     ? '<div class="illus"' + (illusOculto ? ' hidden' : '') + ' aria-hidden="true">' + card.illus + '</div>'
     : '';
   const markIdAttr = String(markId).replace(/"/g, '&quot;');
+  /* `card.nivel` fuera de 1-3 no se aplica (se usa el nivel del grupo) y deja rastro para verify. */
+  const nivelMal = lectura && card.nivel != null && ![1, 2, 3].includes(Number(card.nivel));
+  const nivelPedido = Number(card.nivel != null && !nivelMal ? card.nivel : (opts && opts.nivel));
+  const nivel = nivelPedido === 2 || nivelPedido === 3 ? nivelPedido : 1;
+  const sigHtml = lectura
+    ? String(card.sig).replace(/^([A-Z]+)(?=\d)/, '<span class="sig-pref">$1</span>')
+    : card.sig;
   const marca = unico
-    ? ' card--unico" data-mark-id="' + markIdAttr + '" data-variante="texto-unico"' + prio + rastros
+    ? ' card--unico' + (lectura ? ' card--lectura' : '') + '" data-mark-id="' + markIdAttr
+      + '" data-variante="' + (lectura ? 'lectura' : 'texto-unico') + '"'
+      + (lectura ? ' data-nivel="' + nivel + '"' + (nivelMal ? ' data-nivel-invalido=""' : '') : '') + prio + rastros
     : '" data-mark-id="' + markIdAttr + '"' + prio + rastros + varianteInvalida + (respaldo ? ' data-variante-respaldo="' + respaldo + '"' : '');
   return '<div class="node reveal"><div class="card ' + cls + marca + '>'
     + '<div class="card-head"><div class="body">'
-    + '<div class="row1"><span class="sig">' + card.sig + '</span><span class="name">' + card.name + '</span>'
+    + '<div class="row1"><span class="sig">' + sigHtml + '</span><span class="name">' + card.name + '</span>'
     /* Relaciones (engine.relations): ← si esta tarjeta es AMPLIADA por otras,
        → si ella AMPLÍA a otras (esa salida se deduce del mismo mapa). */
     + (ampliadorasDe(ctx, markId).length
@@ -255,9 +287,13 @@ export function renderCard(ctx, card, cls){
 }
 
 export function renderCardTreesInto(root, ctx, groups){
+  const puntos = (c) => (String(c.sig == null ? '' : c.sig).match(/\./g) || []).length;
   for(const g of groups){
     const el = root.querySelector('#' + g.containerId);
-    if(el) el.innerHTML = g.cards.map(c => renderCard(ctx, c, g.cls)).join('');
+    if(!el) continue;
+    /* Nivel del título (solo lo usa la vista de lectura): relativo al grupo. */
+    const min = g.cards.length ? Math.min(...g.cards.map(puntos)) : 0;
+    el.innerHTML = g.cards.map(c => renderCard(ctx, c, g.cls, { nivel: Math.min(3, puntos(c) - min + 1) })).join('');
   }
 }
 
@@ -360,10 +396,24 @@ export function bindCardInteractions(root, { signal } = {}){
     if(e.target.closest('.mark-btn')) return;   // la estrella de "importante" no despliega/revela
     const d = e.target.closest('.disclosure');
     if(d){ e.stopPropagation(); d.closest('.card').classList.toggle('open'); return; }
-    const head = e.target.closest('.card-head');
-    if(head && document.body.classList.contains('repaso')){
-      head.closest('.card').classList.toggle('revealed');
+    /* Vista de lectura: la respuesta se abre y se cierra con su botón, no con el título. */
+    const dest = e.target.closest('.lec-destapar');
+    if(dest){
+      const abierta = dest.closest('.card').classList.toggle('revealed');
+      dest.setAttribute('aria-expanded', abierta ? 'true' : 'false');
+      dest.setAttribute('aria-label', abierta ? 'Volver a tapar la respuesta' : 'Destapar la respuesta');
+      return;
     }
+    if(!document.body.classList.contains('repaso')) return;
+    const head = e.target.closest('.card-head');
+    if(head){
+      if(!head.closest('.card--lectura')) head.closest('.card').classList.toggle('revealed');
+      return;
+    }
+    /* Texto único: pulsar el texto difuminado también lo descubre (solo descubre:
+       volver a tapar se hace desde la cabecera, para poder seleccionar texto). */
+    const p = e.target.closest('.card--unico:not(.card--lectura) > .puntos');
+    if(p) p.closest('.card').classList.add('revealed');
   }, { signal });
 }
 
@@ -382,6 +432,6 @@ export function bindRepaso(btn, root, { signal } = {}){
     const on = document.body.classList.toggle('repaso');
     btn.classList.toggle('on', on);
     btn.lastChild.textContent = on ? ' Repaso activo' : ' Activar repaso';
-    if(!on) root.querySelectorAll('.card').forEach(c => c.classList.remove('revealed'));
+    if(!on) root.querySelectorAll('.card:not(.card--lectura)').forEach(c => c.classList.remove('revealed'));
   }, { signal });
 }

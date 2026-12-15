@@ -111,7 +111,10 @@ function indexTema(tema, ti){
     /* Se clona el nodo y, SOLO en la variante de texto único, se quita lo `hidden`: ahí de texto único el
        resumen y el dibujo siguen en el DOM pero no se ven, y no deben buscarse. */
     const c = el.cloneNode(true);
-    if(c.matches('.card--unico') || c.querySelector('.card--unico')) c.querySelectorAll('[hidden]').forEach(x => x.remove());
+    if(c.matches('.card--unico') || c.querySelector('.card--unico')){
+      c.querySelectorAll('[hidden]').forEach(x => x.remove());
+      c.querySelectorAll('.anum, .art-hd-num, .art-hd-title, .ap-intro, .ap-m, .ap-abc li, .art, .art-hd').forEach(x => x.after(' '));
+    }
     const text = clean(['.desc', '.det', '.puntos']
       .map(s => (c.querySelector(s) || {}).textContent)
       .filter(Boolean).join(' ')).slice(0, 700);
