@@ -32,9 +32,10 @@ Cómo consume una app una versión (en su `package.json`):
   turquesa, ocre: atributo `data-bloque`) que pintan su banda, su número grande, su
   tabla y su pista, y el bloque actual del índice. Desde 1100 px el panel se pega al
   borde izquierdo de la ventana y la lectura usa el resto del ancho: texto de unos
-  820 px a 18 px y tablas, láminas y código hasta 1160 px. **Las fuentes se piden a
-  Google Fonts (`@import` al principio de `lectura.css`) y necesitan red**; sin ella
-  cada pila cae a Georgia / system-ui y la página se lee igual.
+  820 px a 18 px y tablas, láminas y código hasta 1160 px. Las fuentes van **incluidas**
+  (woff2 latin en `styles/fonts/`, declaradas en `fonts.css`, licencia SIL OFL en
+  `styles/fonts/LICENSES/`; unos 214 KB que el build inlina como `data:`): funciona sin
+  red, como Fraunces y Hanken.
 - Pruebas P13-P31 en `scripts/pruebas/tarjeta-variantes.test.mjs`; avisos de `verify`:
   `lectura-suelta`, `lectura-mixta`, `lectura-boton-con-texto`, `lectura-nivel-invalido`.
 

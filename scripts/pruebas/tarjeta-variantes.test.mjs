@@ -3,7 +3,7 @@
    Sale con código 1 si algo falla.
    Con --snapshot regenera scripts/pruebas/instantanea-base.json: SOLO debe
    hacerse con el código de la v0.13.2 (la referencia de P1 y P2). */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -548,6 +548,16 @@ seccion('P26 · hoja de estilos de lectura');
   ok(/body:has\(\.tema--lectura\)\{--paper:#F9F4EE/.test(css) && /\.tema--lectura\{[^}]*--a1:#5A2146[^}]*--a2:#0B6E77/.test(css), 'P26 la paleta C (vino y turquesa) cuelga de .tema--lectura');
   ok(/--f-title:"Spectral"/.test(css) && /--f-read:"Lora"/.test(css) && /--f-label:"Manrope"/.test(css), 'P26 faltan las tres fuentes con su pila de respaldo');
   ok(/\[data-bloque="2"\]\{--bloque:#946000/.test(css), 'P26 faltan los acentos por bloque');
+  ok(!/@import\s+(url\()?\s*["']?(https?:)?\/\//.test(css) && !/https?:\/\/fonts\./.test(css), 'P26 lectura.css no debe importar nada de una URL externa (el SDK funciona sin red)');
+  const fuentes = readFileSync(join(AQUI, '../../styles/fonts.css'), 'utf8');
+  for(const fam of ['Spectral', 'Lora', 'Manrope']){
+    const re = new RegExp("font-family:'" + fam + "';\\s*src:url\\('\\./fonts/([^']+\\.woff2)'\\)", 'g');
+    const ficheros = [...fuentes.matchAll(re)].map(m => m[1]);
+    ok(ficheros.length > 0, `P26 fonts.css no declara ${fam}`);
+    for(const f of ficheros) ok(existsSync(join(AQUI, '../../styles/fonts', f)), `P26 falta el fichero de fuente ${f}`);
+  }
+  for(const l of ['Spectral', 'Lora', 'Manrope'])
+    ok(existsSync(join(AQUI, '../../styles/fonts/LICENSES', l + '-OFL.txt')), `P26 falta la licencia de ${l}`);
   ok(/min-width:1100px\)\{[^@]*lec-con-indice\{max-width:none;padding-left:24px/.test(css), 'P26 desde 1100 px el panel se pega al borde y la lectura usa el ancho');
   ok(/@media \(max-width:859px\)\{[^@]*\.sig\{flex:1 1 0;order:1[^@]*\.mark-btn\{order:3[^@]*\.note-btn\{order:4[^@]*\.name\{order:5;flex:0 0 100%/.test(css), 'P26 en móvil la prioridad y la nota van en la línea del número, y el título debajo');
 }

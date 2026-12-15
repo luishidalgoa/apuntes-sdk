@@ -1,8 +1,3 @@
-/* Fuentes de la vista de lectura (paleta C): Spectral para los títulos, Lora para
-   el texto y Manrope para las etiquetas. Se piden a Google Fonts: REQUIEREN RED.
-   Sin red, cada pila cae a Georgia / system-ui y la página se lee igual. */
-@import url("https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..600&family=Manrope:wght@400;500;600;700&family=Spectral:ital,wght@0,500;0,600;0,700;1,400;1,500&display=swap");
-
 /* ============ Vista de lectura (tarjeta `lectura`, v0.15.0) ============
    El tema se lee como un capítulo de libro: sin cajas, con el número del
    epígrafe colgado a la izquierda, la pista de examen dentro de la columna y,

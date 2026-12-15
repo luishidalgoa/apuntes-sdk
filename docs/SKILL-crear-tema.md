@@ -310,8 +310,8 @@ const engine = { ...TAI_ENGINE_BASE, sections, source, labelFor, keySplit,
 - **Paleta y tipografía**: la vista lleva la suya (vino y turquesa, con un acento
   distinto por bloque que se reparte solo) y no usa la `--accent` de cada tarjeta:
   el color de las bandas, tablas y pistas sale del bloque. Las fuentes (Spectral,
-  Lora y Manrope) se cargan de Google Fonts y necesitan red; sin ella se ve con
-  Georgia y la fuente del sistema.
+  Lora y Manrope) vienen con el SDK (`styles/fonts/`, inlinadas en el build): no
+  necesitan red.
 - **Las tablas** se pintan solas (no hace falta clase): rótulo «Tabla» + `caption`,
   cabecera con el color del tema, primera columna marcada y filas cebradas. Si no
   caben, se desplazan por dentro, sin ensanchar la página.
