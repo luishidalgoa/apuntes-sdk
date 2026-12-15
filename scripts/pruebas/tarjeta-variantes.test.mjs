@@ -551,6 +551,8 @@ seccion('P26 · hoja de estilos de lectura');
   ok(/\.card\.card--lectura\[data-mark-level="3"\]\{[^}]*background:var\(--tinte\)[^}]*border-radius:6px/.test(css), 'P26 la prioridad debe teñir el punto entero (fondo, esquinas de 6 px)');
   ok(/\[data-mark-level="1"\][^}]*--tinte:#FAF4DB/.test(css) && /\[data-mark-level="3"\][^}]*--tinte:#FAD9D1|--tinte:#FADAD2/.test(css), 'P26 faltan los tintes por nivel');
   ok(/\.lec-ind \.sus-puntos a\[data-prio\]\{border-right:3px solid var\(--mk\)\}/.test(css), 'P26 el índice marca la prioridad');
+  ok(/\.lec-prog-barra\{height:6px;[^}]*border-radius:3px/.test(css) && !/\.lec-prog[^{]*\{[^}]*border-radius:(999|50%)/.test(css), 'P26 la barra de progreso es un rectángulo de esquinas discretas, no una píldora');
+  ok(/\.lec-rastro::after\{[^}]*var\(--p,0\)/.test(css), 'P26 la barra de rastro lleva su raya de progreso');
   ok(!/@import\s+(url\()?\s*["']?(https?:)?\/\//.test(css) && !/https?:\/\/fonts\./.test(css), 'P26 lectura.css no debe importar nada de una URL externa (el SDK funciona sin red)');
   const fuentes = readFileSync(join(AQUI, '../../styles/fonts.css'), 'utf8');
   for(const fam of ['Spectral', 'Lora', 'Manrope']){
@@ -575,9 +577,9 @@ function montarLectura(tema){
   document.body.innerHTML =
     '<div class="wrap tema--lectura"><div class="lec-cuerpo"><aside id="lecPanel"><div class="lec-barra">'
     + '<button id="lecSwitch" type="button" aria-checked="false"></button><p id="lecEstado"></p>'
-    + '<button id="lecReinicio" type="button" hidden></button><p id="lecProgreso"></p></div>'
+    + '<button id="lecReinicio" type="button" hidden></button><div id="lecProgreso" class="lec-prog"></div></div>'
     + '<nav id="lecIndice"></nav></aside><div class="lec-columna">'
-    + '<div id="lecRastro"><ol id="lecMigas"></ol><button id="lecAnterior" type="button"></button><span id="lecDonde"></span>'
+    + '<div id="lecRastro"><ol id="lecMigas"></ol><button id="lecAnterior" type="button"></button><span id="lecRP"></span><span id="lecDonde"></span>'
     + '<button id="lecSiguiente" type="button"></button></div>'
     + '<div id="temaContent"><div class="apartado-head" id="ap1"><h2>Parte uno</h2></div>'
     + '<div class="band" id="b1"><span class="rom">1</span><h2>Bloque uno</h2></div><div id="g27"></div></div></div></div></div>'
@@ -702,6 +704,7 @@ seccion('P28b · el índice y la barra no dependen de #temaContent');
   ok(!cont || (!cont.querySelector('#lecIndice') && !cont.querySelector('#lecRastro') && !cont.querySelector('#lecPanel')), 'P28b el panel y el rastro viven fuera de #temaContent');
   const c = cont && cont.querySelector('.card');
   ok(!c || c.querySelector('.lec-valora').textContent === '', 'P28b dentro de la tarjeta solo van botones vacíos');
+  ok(!cont || (!cont.querySelector('.lec-prog') && !cont.querySelector('#lecRP')), 'P28b el progreso (panel, desplegable y rastro) vive fuera de #temaContent');
   ok(!c || [...c.querySelectorAll('.lec-v, .lec-retapar')].every(b => b.textContent === '' && b.getAttribute('aria-label')), 'P28b cada botón vacío necesita aria-label');
 }
 
@@ -723,10 +726,31 @@ seccion('P29 · «¿Cómo te ha ido?», volver a tapar y progreso');
   const guardado = JSON.parse(localStorage.getItem('apuntes-repaso') || '{}');
   ok(guardado.tema27 && guardado.tema27.m1 && guardado.tema27.m1.n === 's', 'P29 «La sabía» no se guarda por tema y punto');
   ok(c1.getAttribute('data-repaso') === 's' && c1.querySelector('.lec-v[data-nota="s"]').getAttribute('aria-pressed') === 'true', 'P29 el botón no queda pulsado');
-  ok(document.getElementById('lecProgreso').textContent.startsWith('Llevas 1 de 3'), 'P29 el progreso no cuenta el punto: ' + document.getElementById('lecProgreso').textContent);
+  const prog = () => document.querySelectorAll('.lec-prog');
+  const cifra = () => document.querySelector('#lecProgreso .lec-prog-cifra').textContent;
+  ok(cifra() === '1 de 3', 'P29 el progreso no cuenta el punto: ' + cifra());
+  ok(document.querySelector('#lecProgreso .lec-prog-barra').getAttribute('aria-valuenow') === '1', 'P29 la barra de progreso no marca 1');
+  ok(document.querySelector('#lecProgreso .lec-prog-det').textContent.includes('Hoy: 1'), 'P29 «Hoy» no cuenta lo marcado hoy: ' + document.querySelector('#lecProgreso .lec-prog-det').textContent);
+  ok(document.getElementById('lecRP').textContent === '1/3', 'P29 el indicador compacto del rastro debe decir 1/3');
+  ok(document.getElementById('lecRastro').style.getPropertyValue('--p').startsWith('0.333'), 'P29 la raya del rastro no sigue el progreso');
+  ok(document.querySelector('#lecIndicePop .lec-prog .lec-prog-cifra').textContent === '1 de 3', 'P29 la cabecera del desplegable no repite el progreso');
+  ok(document.querySelector('#lecIndice li[data-banda="b1"] .bx').textContent === '1/3 sabidos', 'P29 el bloque del índice no cuenta lo sabido: ' + document.querySelector('#lecIndice li[data-banda="b1"] .bx').textContent);
+  /* marcar «A repasar» cuenta aparte */
+  click(c1.querySelector('.lec-v[data-nota="r"]')); await esperar();
+  ok(cifra() === '0 de 3' && document.querySelector('#lecProgreso .lec-prog-det').textContent.includes('A repasar: 1'), 'P29 «A repasar» no se cuenta aparte');
+  click(c1.querySelector('.lec-v[data-nota="r"]')); await esperar();
+  ok(document.querySelector('#lecProgreso .lec-prog-det').textContent === 'Aún no has marcado ningún punto', 'P29 con cero marcas debe decir «Aún no has marcado ningún punto»: ' + document.querySelector('#lecProgreso .lec-prog-det').textContent);
+  click(c1.querySelector('.lec-v[data-nota="s"]')); await esperar();
   click(c1.querySelector('.lec-v[data-nota="s"]')); await esperar();
   ok(!c1.hasAttribute('data-repaso') && !(JSON.parse(localStorage.getItem('apuntes-repaso')).tema27 || {}).m1, 'P29 pulsar otra vez debe quitar la nota');
-  ok(document.getElementById('lecProgreso').textContent.startsWith('Llevas 0 de 3'), 'P29 el progreso no baja al quitar la nota');
+  ok(cifra() === '0 de 3', 'P29 el progreso no baja al quitar la nota');
+  /* una nota guardada otro día cuenta en el total pero no en «Hoy» */
+  const alm = JSON.parse(localStorage.getItem('apuntes-repaso'));
+  alm.tema27 = { m2: { n: 's', d: '2020-01-01' } };
+  localStorage.setItem('apuntes-repaso', JSON.stringify(alm));
+  const c2 = cont.querySelectorAll('.card')[1];
+  c2.setAttribute('data-repaso', 's'); click(c1.querySelector('.lec-v[data-nota="r"]')); click(c1.querySelector('.lec-v[data-nota="r"]')); await esperar();
+  ok(cifra() === '1 de 3' && document.querySelector('#lecProgreso .lec-prog-det').textContent.includes('Hoy: 0'), 'P29 un punto de otro día cuenta en el total pero no en «Hoy»: ' + cifra() + ' / ' + document.querySelector('#lecProgreso .lec-prog-det').textContent);
   click(c1.querySelector('.lec-retapar')); await esperar();
   ok(!c1.classList.contains('revealed'), 'P29 «Volver a tapar» no tapa');
   ok(c1.querySelector('.lec-destapar').getAttribute('aria-expanded') === 'false', 'P29 «Volver a tapar» deja aria-expanded sin actualizar');

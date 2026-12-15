@@ -100,7 +100,6 @@ body.repaso .wrap.tema--lectura .band[data-lec-cuenta]::after{content:attr(data-
 .lec-switch[aria-checked="true"] .lec-carril::after{transform:translateX(20px);background:var(--paper)}
 @media (prefers-reduced-motion:reduce){.lec-carril::after{transition:none}}
 .lec-estado{margin:0;min-height:1.4em;font-size:15px;line-height:1.4;color:var(--ink-soft)}
-.lec-progreso{margin:2px 0 0;font-size:14px;line-height:1.4;color:var(--ink-soft)}
 .lec-reinicio{min-height:40px;padding:6px 0;border:0;background:none;cursor:pointer;font:inherit;font-size:15px;font-weight:700;
   color:var(--tema-accent);text-decoration:underline;text-underline-offset:4px;text-align:left}
 .lec-reinicio[hidden]{display:none}
@@ -519,3 +518,30 @@ body:has(.tema--lectura){--paper:#F9F4EE;--paper-2:#F0E7DF}
   .wrap.tema--lectura .card.card--lectura[data-mark-level="2"],
   .wrap.tema--lectura .card.card--lectura[data-mark-level="3"]{padding:34px 18px 32px;margin-left:-18px;margin-right:-18px}
 }
+
+/* ---------- 22 · Progreso: panel, índice y barra de rastro ---------- */
+.lec-prog{width:100%;box-sizing:border-box;margin:14px 0 4px;padding:14px 16px 15px;border:1px solid var(--rule);border-radius:3px;
+  background:color-mix(in srgb,var(--ok) 5%,#fff);font-family:var(--f-label)}
+.lec-prog:empty{display:none}
+.lec-prog p{margin:0}
+.lec-prog-t{font-size:12.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-soft)}
+.lec-prog-cifra{margin-top:4px !important;font:400 17px/1.2 var(--f-label);color:var(--ink-soft)}
+.lec-prog-cifra b{font:700 38px/1 var(--f-title);font-variant-numeric:lining-nums;color:var(--ink);margin-right:.18em}
+.lec-prog-barra{height:6px;margin:10px 0 0;border-radius:3px;background:color-mix(in srgb,var(--ink) 14%,var(--paper));overflow:hidden}
+.lec-prog-barra i{display:block;height:100%;width:calc(var(--p,0) * 100%);border-radius:3px;background:var(--ok);min-width:0;transition:width .25s ease}
+.lec-prog-det{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:10px !important;font-size:14.5px;line-height:1.35;color:var(--ink-soft)}
+.lec-prog-det span:first-child{font-weight:700;color:var(--ink)}
+.lec-prog-det span + span{color:var(--warn);font-weight:600}
+@media (prefers-reduced-motion:reduce){.lec-prog-barra i{transition:none}}
+.lec-prog-pop{margin:10px 0 4px}
+/* índice: x de y sabidos por bloque, con una mini barra */
+.lec-ind .lec-i-banda .cuenta{display:flex;justify-content:space-between;gap:8px}
+.lec-ind .lec-i-banda .cuenta .bx{flex:none;font-weight:700;color:var(--ok);font-variant-numeric:tabular-nums}
+.lec-ind .lec-i-banda .bp{height:3px;margin:5px 0 0 38px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,var(--paper));overflow:hidden}
+.lec-ind .lec-i-banda .bp i{display:block;height:100%;width:calc(var(--p,0) * 100%);background:var(--ok)}
+/* barra de rastro: raya fina de progreso en el borde de abajo y «12/79» en compacto */
+.lec-rastro{position:sticky}
+.lec-rastro::after{content:"";position:absolute;left:0;bottom:-1px;height:3px;width:calc(var(--p,0) * 100%);background:var(--ok);pointer-events:none}
+.lec-rp{display:none;flex:none;font-size:13.5px;font-weight:700;color:var(--ok);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:1099px){.lec-rp{display:inline}}
+@media (min-width:1100px){body.panel-open .lec-rp,body.fulltext-open .lec-rp{display:inline}}

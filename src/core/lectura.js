@@ -124,17 +124,29 @@ export function mountLectura(root, tema, { signal } = {}){
     : plural(c.n, 'punto', 'puntos'))
     + (c.r ? ' · ' + c.r + ' a repasar' : '');
 
+  /* Progreso del tema: lo que sabes («La sabía»), lo de hoy y lo que toca repasar.
+     Sale en el panel, en la cabecera del desplegable «Índice» y, en compacto, en la
+     barra de rastro. «La sabía» y «A repasar» se cuentan de las tarjetas (así se
+     sigue cualquier cambio); «hoy» sale de las fechas guardadas. */
   function pintarProgreso(){
-    const el = root.querySelector('#lecProgreso');
-    if(!el) return;
     const mio = leer()[tema.id] || {}, dia = hoy();
     const ids = new Set(tarjetas.map((c) => c.getAttribute('data-mark-id')));
-    let hechos = 0, deHoy = 0;
-    for(const id in mio){
-      if(!ids.has(id) || !mio[id] || mio[id].n !== 's') continue;
-      hechos++; if(mio[id].d === dia) deHoy++;
-    }
-    el.textContent = 'Llevas ' + hechos + ' de ' + total + ' puntos de este tema' + (deHoy ? ' · hoy, ' + deHoy : '') + '.';
+    let hoyN = 0;
+    for(const id in mio) if(ids.has(id) && mio[id] && mio[id].n === 's' && mio[id].d === dia) hoyN++;
+    const hechos = tarjetas.filter((c) => c.getAttribute('data-repaso') === 's').length;
+    const repasar = tarjetas.filter((c) => c.getAttribute('data-repaso') === 'r').length;
+    const p = total ? hechos / total : 0;
+    const html = '<p class="lec-prog-t">Tu progreso</p>'
+      + '<p class="lec-prog-cifra"><b>' + hechos + '</b> de ' + total + '</p>'
+      + '<div class="lec-prog-barra" role="progressbar" aria-label="Puntos que sabes" aria-valuemin="0" aria-valuemax="' + total
+      + '" aria-valuenow="' + hechos + '" style="--p:' + p.toFixed(4) + '"><i></i></div>'
+      + '<p class="lec-prog-det">' + (hechos || repasar
+        ? '<span>Hoy: ' + hoyN + '</span><span>A repasar: ' + repasar + '</span>'
+        : 'Aún no has marcado ningún punto') + '</p>';
+    root.querySelectorAll('.lec-prog').forEach((el) => { el.innerHTML = html; });
+    const rp = root.querySelector('#lecRP');
+    if(rp) rp.textContent = hechos + '/' + total;
+    if(barra) barra.style.setProperty('--p', p.toFixed(4));
   }
 
   function pintar(){
@@ -333,7 +345,8 @@ export function mountLectura(root, tema, { signal } = {}){
         h += '<li class="lec-i-banda" data-banda="' + esc(p.id) + '" data-bloque="' + esc(p.getAttribute('data-bloque') || '0') + '"><a class="parte" href="' + esc(ruta(p.id)) + '" data-ir="' + esc(p.id) + '">'
           + '<span class="num">' + esc(texto(p.querySelector('.rom'))) + '</span>'
           + '<span class="nom">' + esc(texto(p.querySelector('h2'))) + '</span></a>'
-          + '<p class="cuenta"></p><ol class="sus-puntos">';
+          + '<p class="cuenta"><span class="ct"></span><span class="bx"></span></p>'
+          + '<div class="bp" aria-hidden="true"><i></i></div><ol class="sus-puntos">';
         abierta = true;
       } else {
         const id = p.getAttribute('data-mark-id');
@@ -345,6 +358,7 @@ export function mountLectura(root, tema, { signal } = {}){
     h += '</ol>';
     const copias = [lateral, pop];
     for(const caja of copias) caja.innerHTML = h;
+    pop.insertAdjacentHTML('afterbegin', '<div class="lec-prog lec-prog-pop" aria-label="Tu progreso"></div>');
     wrap.classList.add('lec-con-indice');
 
     /* Un punto se abre por su data-mark-id, sin pasar por la dirección: el
@@ -412,8 +426,14 @@ export function mountLectura(root, tema, { signal } = {}){
         });
         caja.querySelectorAll('li[data-banda]').forEach((li) => {
           const b = bandas.find((x) => x.el.id === li.getAttribute('data-banda'));
-          const p = li.querySelector('.cuenta');
-          if(b && p) p.textContent = fraseCuenta(cuenta(b.cards), tapa);
+          const ct = li.querySelector('.cuenta .ct');
+          if(b && ct){
+            ct.textContent = fraseCuenta(cuenta(b.cards), tapa);
+            const sabidos = b.cards.filter((c) => c.getAttribute('data-repaso') === 's').length;
+            const bx = li.querySelector('.cuenta .bx');
+            if(bx) bx.textContent = sabidos + '/' + b.cards.length + ' sabidos';
+            li.style.setProperty('--p', b.cards.length ? (sabidos / b.cards.length).toFixed(4) : '0');
+          }
         });
       }
     }
@@ -424,10 +444,21 @@ export function mountLectura(root, tema, { signal } = {}){
   const indice = montarIndice();
   /* La prioridad cambia desde fuera (marks.js): el índice la sigue. */
   if(indice && typeof MutationObserver !== 'undefined'){
-    const vigia = new MutationObserver(() => indice.reflejar(tapando()));
-    vigia.observe(content, { attributes: true, attributeFilter: ['data-mark-level'], subtree: true });
+    const vigia = new MutationObserver(() => pintar());
+    vigia.observe(content, { attributes: true, attributeFilter: ['data-mark-level', 'data-repaso'], subtree: true });
     if(signal) signal.addEventListener('abort', () => vigia.disconnect());
   }
+
+  /* Otra pestaña (o cualquier otro sitio) cambia las notas: se releen y se repinta. */
+  window.addEventListener('storage', (e) => {
+    if(e.key && e.key !== CLAVE) return;
+    const nuevas = leer()[tema.id] || {};
+    for(const c of tarjetas){
+      const g = nuevas[c.getAttribute('data-mark-id')];
+      aplicar(c, g && g.n ? g.n : '');
+    }
+    pintar();
+  }, { signal });
 
   /* Teclado: J siguiente, K anterior (como en un lector de texto). */
   document.addEventListener('keydown', (e) => {

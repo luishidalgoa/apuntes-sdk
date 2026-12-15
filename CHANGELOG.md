@@ -8,6 +8,8 @@ Cómo consume una app una versión (en su `package.json`):
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
 ## Sin publicar (vista de lectura)
+
+- Progreso evidente: bloque «Tu progreso» en el panel (cifra grande «12 de 79», barra fina, «Hoy» y «A repasar», y «Aún no has marcado ningún punto» a cero), la misma cabecera en el desplegable «Índice», «12/79» y una raya fina en la barra de rastro (visibles en móvil sin abrir nada) y «x/y sabidos» con mini barra por bloque en el índice. Todo fuera de `#temaContent`; se actualiza al marcar «La sabía» / «A repasar» desde cualquier sitio, incluso desde otra pestaña, y persiste en `apuntes-repaso`.
 - **Nuevo (tarjeta y página)**: variante **`lectura`** (`card: { variante: 'lectura' }`
   en el engine): el mismo contenido que `texto-unico` pintado como un capítulo de
   libro. Número del epígrafe colgado a la izquierda, título por nivel (`data-nivel`),
