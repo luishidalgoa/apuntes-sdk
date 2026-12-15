@@ -449,6 +449,16 @@ function revisarDom(t, box, idsGlobales){
   if(sinSecciones.length) add(id, 'warn', 'texto-unico-sin-secciones',
     `${sinSecciones.length} tarjeta(s) de texto unico tienen \`artNums\` pero ninguna clave existe en \`sections\`${muestra(sinSecciones)}`,
     'Se pintan como respaldo (con su resumen). Casi seguro es una clave mal escrita en `artNums`.');
+  const parciales = [...box.querySelectorAll('.card[data-variante-claves-ausentes]')]
+    .map(c => (txt(c.querySelector('.card-head .name')) || '?') + ' → ' + c.getAttribute('data-variante-claves-ausentes'));
+  if(parciales.length) add(id, 'warn', 'texto-unico-claves-ausentes',
+    `${parciales.length} tarjeta(s) de texto unico citan claves de \`artNums\` que no existen en \`sections\`${muestra(parciales)}`,
+    'Esa parte de la tarjeta no se pinta y, en texto unico, no hay resumen de respaldo. Casi seguro es una clave mal escrita.');
+  const cardRara = [...new Set([...box.querySelectorAll('.card[data-card-clave-desconocida]')]
+    .flatMap(c => c.getAttribute('data-card-clave-desconocida').split(' ')))];
+  if(cardRara.length) add(id, 'error', 'card-clave-desconocida',
+    `\`engine.card\` lleva claves que no existen${muestra(cardRara)}`,
+    'Solo se leen `variante` e `illus`. Una clave mal escrita (`variant`…) no hace nada y el tema se pinta con el modelo base.');
   const sinArtNums = box.querySelectorAll('.card[data-variante-respaldo="sin-artnums"]').length;
   if(sinArtNums) add(id, 'info', 'texto-unico-respaldo',
     `${sinArtNums} tarjeta(s) sin \`artNums\` se pintan con el modelo base (su resumen es su unico texto)`,
@@ -467,7 +477,7 @@ function revisarDom(t, box, idsGlobales){
   }).map(c => txt(c.querySelector('.card-head .name')) || c.getAttribute('data-mark-id') || '?');
   if(undef.length) add(id, 'error', 'card-undefined',
     `${undef.length} tarjeta(s) pintan la palabra «undefined» como resumen o truco${muestra(undef)}`,
-    'Falta `desc` o `truco` en la tarjeta (o se le paso un valor undefined).');
+    'El resumen o el truco valen la cadena \'undefined\' (p. ej. `${x}` con x sin definir). Un campo ausente ya no se pinta: si falta `desc`, la tarjeta se queda sin resumen.');
 
   /* cabeceras sin id: no agrupan en el plan de estudio */
   for(const sel of ['.band', '.apartado-head']){

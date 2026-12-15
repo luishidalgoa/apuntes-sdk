@@ -120,7 +120,26 @@ export function renderArtRow(ctx, key, opts){
    DOM con `hidden`, porque los subrayados guardados son posiciones de carácter
    y dependen de que el texto de la tarjeta no cambie. */
 const VARIANTES = ['resumen-detalle', 'texto-unico'];
-const RE_PREGUNTA = /^(\s*<span class="crit-q">[\s\S]*?<\/span>)([\s\S]*)$/;
+const RE_CRITQ_ABRE = /^\s*<span\s+class\s*=\s*["'][^"']*\bcrit-q\b[^"']*["'][^>]*>/i;
+/* Parte el resumen en [pregunta, resto]. La pregunta es el `<span class="crit-q">`
+   inicial, con sus <span> anidados bien cerrados (se cuenta la profundidad en vez
+   de cortar en el primer `</span>`). null si no empieza por una pregunta o si no
+   cierra. */
+function partePregunta(desc){
+  const m = RE_CRITQ_ABRE.exec(desc);
+  if(!m) return null;
+  const re = /<(\/?)span\b[^>]*>/gi;
+  re.lastIndex = m[0].length;
+  let prof = 1, t;
+  while((t = re.exec(desc))){
+    prof += t[1] ? -1 : 1;
+    if(prof === 0){
+      const fin = t.index + t[0].length;
+      return [desc.slice(0, fin), desc.slice(fin)];
+    }
+  }
+  return null;
+}
 
 export function renderCard(ctx, card, cls){
   const hasDetail = card.artNums && card.artNums.length;
@@ -134,7 +153,12 @@ export function renderCard(ctx, card, cls){
   let variante = 'resumen-detalle', varianteInvalida = '';
   if(pedida != null){
     if(VARIANTES.includes(pedida)) variante = pedida;
-    else varianteInvalida = ' data-variante-invalida="' + String(pedida).toLowerCase().replace(/[^a-z0-9_-]/g, '') + '"';
+    else {
+      /* Se enseña el valor TAL CUAL lo escribió el autor (escapado), no uno
+         saneado que podría coincidir con uno válido («Texto-Unico»). */
+      const crudo = typeof pedida === 'string' ? pedida : JSON.stringify(pedida);
+      varianteInvalida = ' data-variante-invalida="' + String(crudo).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '"';
+    }
   }
   /* Tarjeta de respaldo: si el tema pide texto único pero la tarjeta no tiene
      con qué (sin artNums, o ninguna clave existe), su `desc` es su único texto y
@@ -146,6 +170,14 @@ export function renderCard(ctx, card, cls){
     if(respaldo) variante = 'resumen-detalle';
   }
   const unico = variante === 'texto-unico';
+  /* Rastros inertes para `verify` (fallos sin síntoma): una clave mal escrita en
+     `engine.card` (`variant`…) y claves de `artNums` que no existen en `sections`. */
+  const cardCfg = ctx.card && typeof ctx.card === 'object' ? ctx.card : {};
+  const clavesRaras = Object.keys(cardCfg).filter(k => k !== 'variante' && k !== 'illus')
+    .map(k => k.replace(/[^A-Za-z0-9_-]/g, '')).join(' ');
+  const ausentes = unico ? card.artNums.filter(k => !ctx.sections[k]).map(k => String(k).replace(/[^A-Za-z0-9_.\-]/g, '')) : [];
+  const rastros = (clavesRaras ? ' data-card-clave-desconocida="' + clavesRaras + '"' : '')
+    + (ausentes.length ? ' data-variante-claves-ausentes="' + ausentes.join(' ') + '"' : '');
   const detail = unico
     ? '<span class="u-compat" hidden><span class="chev">▸</span> ' + discLabel + '</span>'
       + '<div class="puntos"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k, {
@@ -177,9 +209,9 @@ export function renderCard(ctx, card, cls){
   /* `desc` y `truco` solo se pintan si existen (antes salía «undefined»). */
   let descHtml = '';
   if(card.desc != null){
-    const q = unico ? RE_PREGUNTA.exec(String(card.desc)) : null;
+    const q = unico ? partePregunta(String(card.desc)) : null;
     if(!unico) descHtml = '<p class="desc">' + card.desc + '</p>';
-    else if(q) descHtml = '<p class="desc">' + q[1] + (q[2] ? '<span class="desc-resto" hidden>' + q[2] + '</span>' : '') + '</p>';
+    else if(q) descHtml = '<p class="desc">' + q[0] + (q[1] ? '<span class="desc-resto" hidden>' + q[1] + '</span>' : '') + '</p>';
     else descHtml = '<p class="desc" hidden>' + card.desc + '</p>';
   }
   const trucoHtml = card.truco != null
@@ -196,9 +228,10 @@ export function renderCard(ctx, card, cls){
   const illusHtml = card.illus
     ? '<div class="illus"' + (illusOculto ? ' hidden' : '') + ' aria-hidden="true">' + card.illus + '</div>'
     : '';
+  const markIdAttr = String(markId).replace(/"/g, '&quot;');
   const marca = unico
-    ? ' card--unico" data-mark-id="' + markId + '" data-variante="texto-unico"' + prio
-    : '" data-mark-id="' + markId + '"' + prio + varianteInvalida + (respaldo ? ' data-variante-respaldo="' + respaldo + '"' : '');
+    ? ' card--unico" data-mark-id="' + markIdAttr + '" data-variante="texto-unico"' + prio + rastros
+    : '" data-mark-id="' + markIdAttr + '"' + prio + rastros + varianteInvalida + (respaldo ? ' data-variante-respaldo="' + respaldo + '"' : '');
   return '<div class="node reveal"><div class="card ' + cls + marca + '>'
     + '<div class="card-head"><div class="body">'
     + '<div class="row1"><span class="sig">' + card.sig + '</span><span class="name">' + card.name + '</span>'

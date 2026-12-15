@@ -224,7 +224,14 @@ const engine = { sections, source, labelFor, keySplit,
   contenido va en las secciones. `illus` deja de recomendarse (no se ve).
   `engine.card.illus === false` oculta el dibujo también en el modelo base.
 - Una tarjeta sin `artNums` (o cuyas claves no existen en `sections`) se pinta
-  con el modelo base: su `desc` es su único texto. `verify` lo anota.
+  con el modelo base: su `desc` es su único texto. `verify` lo anota. Si solo
+  **algunas** claves faltan, esa parte no se pinta: `verify` avisa
+  (`texto-unico-claves-ausentes`).
+- Solo se leen `variante` e `illus` en `engine.card`; otra clave (`variant`…) es
+  un **error** de `verify` (`card-clave-desconocida`).
+- La pregunta `crit-q` admite `<span>` anidados bien cerrados y clases extra
+  (`class="crit-q big"`).
+- Un subrayado guardado que caiga dentro de lo oculto no se ve.
 - **Nada se borra del DOM**: lo que deja de verse queda con `hidden`, porque los
   subrayados guardados son posiciones de carácter. Por eso adoptar la variante en
   un tema ya publicado es seguro para los subrayados; **cambiar `detailLabel` no
@@ -659,7 +666,9 @@ dos?» no tiene respuesta y sobra una.
 - Dos comprobaciones que han encontrado agujeros reales cada vez que se han
   hecho: **¿el repaso final cubre todos los apartados?** (dos temas lo tenían a
   medias) y **¿el `desc` nombra lo que luego se pregunta?** — si no, es un hueco
-  de contenido disfrazado de problema de diseño.
+  de contenido disfrazado de problema de diseño. En un tema de **texto único**
+  el `desc` no se ve (salvo la pregunta `crit-q`): la comprobación pasa a ser
+  si **los apartados** nombran lo que se pregunta.
 
 #### Busca las asimetrías, no solo los huecos
 
@@ -892,7 +901,7 @@ Si metes el `<button>` DENTRO de `.det`, queda **invisible** (el SDK colapsa
 | El plan de estudio muestra el punto sin número | número fuera de `.sig`/`.secn` | número en `.sig`, hermano de `.name` |
 | Las secciones no agrupan en el plan | `.band` **sin `id`** | pon `id` a cada banda |
 | El desplegable no se ve ni se puede pulsar | `<button class="disclosure">` dentro de `.det` | sácalo fuera de `.det` |
-| Una tarjeta pinta «undefined» | le falta `desc` o `truco` (el SDK ya no pinta el hueco, pero `verify` cuida el literal) | pon el campo o quítalo del todo |
+| Una tarjeta pinta «undefined» | el `desc` o el `truco` valen la cadena `undefined` (p. ej. `${x}` sin definir); un campo ausente ya no se pinta, la tarjeta se queda sin él y `verify` no avisa | define el valor, o quita el campo del todo |
 | La variante de tarjeta no se aplica | valor desconocido en `engine.card.variante` / `card.variante` | `'resumen-detalle'` o `'texto-unico'` (`verify`: `variante-invalida`) |
 | Los scripts de línea de comandos petan | `localStorage`/`window` en el cuerpo del módulo | accede solo dentro de funciones |
 | Un artículo no aparece en su tarjeta | la clave no está en `engine.sections` | revisa `artNums` ↔ `sections` |

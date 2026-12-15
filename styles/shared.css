@@ -361,10 +361,10 @@ body.bookmark-placing #temaContent .art-block:hover{
 .art-hd-num:hover{text-decoration-color:var(--accent);}
 .art-hd-title{font-weight:700;font-size:13.5px;color:var(--ink);letter-spacing:-.01em;}
 /* Variante «texto único» (renderCard): lo oculto sigue en el DOM con `hidden`
-   para no descolocar los subrayados guardados; si el usuario tenía un subrayado
-   dentro, se ve. */
+   para no descolocar los subrayados guardados. Un subrayado que cae dentro de lo
+   oculto no se ve (y no hace reaparecer la cabecera redundante). */
 .crit-q{display:block;font-weight:700;color:var(--accent);margin-bottom:.3rem;}
-.card--unico [hidden]:not(:has(mark.hl)){display:none !important}
+.card--unico [hidden]{display:none !important}
 .card--unico .u-compat{display:none !important}
 .illus[hidden]{display:none !important}
 .card--unico .puntos{margin-top:12px}

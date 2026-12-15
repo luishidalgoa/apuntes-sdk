@@ -7,6 +7,11 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## Sin publicar (variante de tarjeta `texto-unico`)
+- Excepción a «el camino por defecto no cambia»: una tarjeta sin `desc` o sin `truco`
+  (o con `null`) ya no pinta «undefined»/«null», así que su `textContent` pierde esos
+  caracteres. Ninguna tarjeta de los 29 temas reales cae en ese caso.
+
 ## v0.13.2
 - **Nuevo (guía)**: `docs/SKILL-ejemplos-pulsables.md`, la regla de trabajo para los
   temas técnicos: todo código nombrado en una tarjeta tiene su ejemplo pulsable. Recoge

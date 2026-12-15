@@ -199,7 +199,7 @@ seccion('P7 · sin desc o sin truco no se pinta «undefined»');
 seccion('P8 · variante desconocida');
 {
   const r = pintar(motor('B', { card: { variante: 'Raro<>!' } }), TARJETAS.sinIllusSinPregunta);
-  ok(r.card.getAttribute('data-variante-invalida') === 'raro', 'P8 falta data-variante-invalida saneado');
+  ok(r.card.getAttribute('data-variante-invalida') === 'Raro<>!', 'P8 data-variante-invalida debe mostrar el valor escrito');
   ok(r.card.querySelector('.disclosure') && !r.card.classList.contains('card--unico'), 'P8 debe pintar el modelo base');
   const e = pintar(motor('B', UNICO), { ...TARJETAS.sinIllusSinPregunta, variante: 'resumen-detalle' });
   ok(e.card.querySelector('.disclosure') && !e.card.hasAttribute('data-variante'), 'P8 card.variante debe poder volver al modelo base');
@@ -255,6 +255,57 @@ seccion('P11 · el clic en un número sin data-ref no abre panel');
   caja.innerHTML = '<span class="anum" id="s">1</span><button class="anum" data-ref="K.1" id="b">1</button>';
   ok(!caja.querySelector('#s').closest(SEL), 'P11 el span.anum no debe casar');
   ok(!!caja.querySelector('#b').closest(SEL), 'P11 el botón .anum con data-ref debe casar');
+}
+
+seccion('P12 · hallazgos de revisión');
+{
+  /* colisión: «K.2» es a la vez sección y apartado 2 de K → manda el apartado */
+  const colis = { ...motor('B'), sections: { ...SECCIONES, 'K.2': { title: 'Sección K.2', text: 'Texto de la sección homónima.' } } };
+  colis.source = colis.sections;
+  const { buildFullTextContent } = await import('../../src/core/panels.js');
+  const b = buildFullTextContent(colis, 'K.2').body;
+  ok(b.includes('Segundo apartado') && !b.includes('sección homónima'), 'P12 K.2 debe resolver el apartado, no la sección homónima');
+  ok(buildFullTextContent(colis, 'X.1').body.includes('Apartado de la clave con punto'), 'P12 X.1 sigue resolviendo por clave entera');
+  /* título sin duplicar */
+  const igual = { ...motor('B'), labelFor: k => (SECCIONES[k] || {}).title || k };
+  const t = buildFullTextContent(igual, 'X.1').title;
+  ok(t === 'Título de X.1', 'P12 título duplicado: ' + t);
+  /* pregunta con span anidado y con clases extra */
+  const U = motor('B', UNICO);
+  const n = pintar(U, { sig: '1', name: 'N', artNums: ['K'], desc: '<span class="crit-q">¿Q <span class="k">k</span> fin?</span> RESTO-OCULTO', truco: 'T' });
+  const dq = n.card.querySelector('.desc');
+  ok(dq.querySelector('.crit-q').textContent === '¿Q k fin?' && dq.querySelector('.desc-resto[hidden]') && dq.querySelector('.desc-resto').textContent.trim() === 'RESTO-OCULTO', 'P12 crit-q con span anidado mal partido');
+  const x = pintar(U, { sig: '1', name: 'N', artNums: ['K'], desc: '<span class="crit-q big">¿Q?</span> resto', truco: 'T' });
+  ok(!x.card.querySelector('.desc').hasAttribute('hidden') && x.card.querySelector('.crit-q'), 'P12 crit-q con clase extra pierde la pregunta');
+  /* claves ausentes parciales */
+  const p = pintar(U, { sig: '1', name: 'N', artNums: ['K', 'zz'], desc: '<span class="crit-q">¿Q?</span>' });
+  ok(p.card.getAttribute('data-variante-claves-ausentes') === 'zz', 'P12 falta rastro de clave parcial ausente');
+  /* clave de engine.card mal escrita */
+  const v = pintar(motor('B', { card: { variant: 'texto-unico' } }), TARJETAS.sinIllusSinPregunta);
+  ok(v.card.getAttribute('data-card-clave-desconocida') === 'variant', 'P12 falta rastro de engine.card.variant');
+  ok(!pintar(U, TARJETAS.conIllusYPregunta).card.hasAttribute('data-card-clave-desconocida'), 'P12 falso positivo en engine.card válido');
+  /* valor inválido mostrado tal cual */
+  for(const val of ['Texto-Unico', 'texto-unico ']){
+    const w = pintar(motor('B', { card: { variante: val } }), TARJETAS.sinIllusSinPregunta);
+    ok(w.card.getAttribute('data-variante-invalida') === val, 'P12 valor inválido alterado: ' + val);
+  }
+  /* markId con comillas */
+  const mk = pintar(motor('B'), { sig: '1', name: 'n', desc: 'd', truco: 't', artNums: ['K'], markId: 'a"b' });
+  ok(mk.card.getAttribute('data-mark-id') === 'a"b', 'P12 markId con comillas rompe el atributo');
+  /* buscador: el camino por defecto no filtra lo hidden */
+  const { setRegistry } = await import('../../src/registry.js');
+  const { buildIndex, invalidateIndex } = await import('../../src/core/content-index.js');
+  setRegistry([{ id: 't2', titulo: 'T', k: 'Tema 2', renderContent: (el) => {
+    el.innerHTML = '<div id="g2"></div>';
+    renderCardTreesInto(el, motor('B'), [{ containerId: 'g2', cls: 'c-test', cards: [{ sig: '1', name: 'Con widget', artNums: ['L'], desc: 'Resumen <button hidden>PalabraOculta</button> fin', truco: 'T' }] }]);
+  } }]);
+  invalidateIndex();
+  const e = buildIndex().find(z => z.title.includes('Con widget'));
+  ok(e && e.text.includes('PalabraOculta'), 'P12 el índice por defecto no debe quitar lo hidden');
+  invalidateIndex();
+  /* CSS: lo oculto lo es siempre */
+  const css = readFileSync(join(AQUI, '../../styles/shared.css'), 'utf8');
+  ok(!/card--unico \[hidden\]:not\(:has/.test(css), 'P12 el CSS de texto único no debe tener la excepción :has(mark.hl)');
 }
 
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);

@@ -108,10 +108,10 @@ function indexTema(tema, ti){
     const numEl = nameEl.querySelector('.secn') || el.querySelector('.sig') || el.querySelector('.anum');
     const secn = clean(numEl && numEl.textContent);
     const title = clean(nameEl.textContent).replace(/^\s*\d+(?:\.\d+)*\s*/, '').trim() || clean(nameEl.textContent);
-    /* Se clona el nodo y se quita lo `hidden`: en la variante de texto único el
+    /* Se clona el nodo y, SOLO en la variante de texto único, se quita lo `hidden`: ahí de texto único el
        resumen y el dibujo siguen en el DOM pero no se ven, y no deben buscarse. */
     const c = el.cloneNode(true);
-    c.querySelectorAll('[hidden]').forEach(x => x.remove());
+    if(c.matches('.card--unico') || c.querySelector('.card--unico')) c.querySelectorAll('[hidden]').forEach(x => x.remove());
     const text = clean(['.desc', '.det', '.puntos']
       .map(s => (c.querySelector(s) || {}).textContent)
       .filter(Boolean).join(' ')).slice(0, 700);
