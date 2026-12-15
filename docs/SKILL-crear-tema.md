@@ -196,6 +196,43 @@ tarjeta no es priorizable, ni buscable, ni sale en el plan):
 > obligatorio**. No uses `.label` (el buscador la ignoraba) ni metas el número
 > dentro de `.name`.
 
+#### Las dos formas de la tarjeta (`variante`)
+
+La tarjeta de arriba es el modelo **`resumen-detalle`** (el de siempre y el
+valor por defecto): resumen visible → botón «Ver el artículo» → apartados. Nació
+para Legislación, donde hay tres capas distintas (resumen, artículo condensado,
+texto literal). Hay una segunda forma, **`texto-unico`**: el contenido se ve
+**una sola vez**, los apartados de `artNums` quedan a la vista, **sin botón**, y
+del `desc` solo se deja la pregunta inicial (`<span class="crit-q">…</span>`),
+si la hay. El `truco` se conserva (es otro texto: la pista de examen) y el dibujo
+`illus` no se ve.
+
+**Regla de uso.** Si `source` es el mismo texto que `sections` (el tema lo
+redactas tú desde un PDF y no hay norma literal aparte), el tema es de **texto
+único**: el resumen y el «artículo» dirían lo mismo dos veces. Si hay norma
+literal, **`resumen-detalle`**.
+
+```js
+const engine = { sections, source, labelFor, keySplit,
+                 card: { variante: 'texto-unico' } };   // todo el tema
+// una tarjeta concreta puede volver al modelo base:  { …, variante: 'resumen-detalle' }
+```
+
+- Se declara en el **engine** (no en `appConfig`). Vocabulario cerrado: un valor
+  desconocido no se aplica y `verify` lo da por **error** (`variante-invalida`).
+- En un tema NUEVO de texto único, `desc` puede ser solo la pregunta `crit-q`; el
+  contenido va en las secciones. `illus` deja de recomendarse (no se ve).
+  `engine.card.illus === false` oculta el dibujo también en el modelo base.
+- Una tarjeta sin `artNums` (o cuyas claves no existen en `sections`) se pinta
+  con el modelo base: su `desc` es su único texto. `verify` lo anota.
+- **Nada se borra del DOM**: lo que deja de verse queda con `hidden`, porque los
+  subrayados guardados son posiciones de carácter. Por eso adoptar la variante en
+  un tema ya publicado es seguro para los subrayados; **cambiar `detailLabel` no
+  lo es** (cambia la longitud del texto del botón oculto).
+- Sin `paragraphs` en `source`, el número del apartado no es un botón (no hay
+  texto literal al que llevar) y «Desplegar todo» desaparece de Opciones.
+- Las anclas (`art-<clave>`, `art-<clave>-<n>`) y `data-mark-id` no cambian.
+
 #### La clave (`data-mark-id`) es la IDENTIDAD de la tarjeta
 
 Bajo esa clave el navegador del usuario guarda **su importancia, su prioridad en
@@ -337,7 +374,7 @@ Tu plantilla debe declarar el hueco donde el helper inyecta:
 ## 4. `engine` — el contenido citable
 
 ```js
-const SECTIONS = {                       // lo que se ve al desplegar una tarjeta
+const SECTIONS = {                       // lo que se ve al desplegar una tarjeta (a la vista, en `texto-unico`)
   membrana: { title: 'Membrana plasmática', apartados: [
     { n: 1, text: 'Bicapa lipídica con proteínas embebidas.' },
     { n: 2, text: 'Regula el intercambio con el medio.', refs: [{ t: 'ósmosis', r: 'transporte' }] }
@@ -718,7 +755,8 @@ primera figura**. Lo que no se puede perder:
 - Pasa dos revisiones (maquetación y contenido) y **se mira** antes de entregar.
 
 Lo de §9.2 y el `illus` de las tarjetas siguen valiendo, pero **un icono `illus`
-no cuenta como ilustración del tema**.
+no cuenta como ilustración del tema**. En los temas de texto único (§3.3) `illus`
+ni siquiera se ve: no lo dibujes.
 
 ---
 
@@ -854,6 +892,8 @@ Si metes el `<button>` DENTRO de `.det`, queda **invisible** (el SDK colapsa
 | El plan de estudio muestra el punto sin número | número fuera de `.sig`/`.secn` | número en `.sig`, hermano de `.name` |
 | Las secciones no agrupan en el plan | `.band` **sin `id`** | pon `id` a cada banda |
 | El desplegable no se ve ni se puede pulsar | `<button class="disclosure">` dentro de `.det` | sácalo fuera de `.det` |
+| Una tarjeta pinta «undefined» | le falta `desc` o `truco` (el SDK ya no pinta el hueco, pero `verify` cuida el literal) | pon el campo o quítalo del todo |
+| La variante de tarjeta no se aplica | valor desconocido en `engine.card.variante` / `card.variante` | `'resumen-detalle'` o `'texto-unico'` (`verify`: `variante-invalida`) |
 | Los scripts de línea de comandos petan | `localStorage`/`window` en el cuerpo del módulo | accede solo dentro de funciones |
 | Un artículo no aparece en su tarjeta | la clave no está en `engine.sections` | revisa `artNums` ↔ `sections` |
 | Renombras una tarjeta y **pierde la marca del usuario** | la clave salía del título | clávale la clave vieja: `data-mark-id="<clave vieja>"` (§3.3) |
@@ -914,6 +954,9 @@ Detecta, entre otros:
 | tarjetas sin `data-mark-id` | invisibles al marcador, al buscador y al plan |
 | tarjetas sin `.name`/`.label` | el indexador las ignora |
 | `.disclosure` dentro de `.det` | el botón queda invisible |
+| **variante de tarjeta desconocida** (error) / sin secciones (aviso) | cae al modelo base sin avisar |
+| notas de texto único: tarjetas de respaldo y resúmenes que dejan de verse | deja a la vista lo que ya no se enseña |
+| tarjeta que pinta «undefined» como resumen o truco (error) | campo ausente pintado |
 | `.band`/`.apartado-head` sin `id` | no agrupan en el plan de estudio |
 | **APIs de navegador al importar** | rompen los scripts de línea de comandos |
 | **dos tarjetas con la misma clave** | comparten marca, prioridad y subrayados |

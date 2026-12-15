@@ -205,6 +205,7 @@ etiqueta: agrupa por lo que declaren los manifiestos (helpers `bloqueOf`,
 ```js
 const engine = {
   sections,             // mapa de "secciones" (el esquema condensado que se muestra en tarjetas)
+  card: { variante: 'texto-unico' },   // (opcional) forma de la tarjeta; ver más abajo
   source,               // (opcional) el "texto fuente" literal, que se abre al pulsar el número
   labelFor: (k) => …,   // clave → etiqueta ('Art. 97', 'El Sol', …)
   keySplit: 'first',    // 'first' | 'last': por qué punto se parte la clave 'X.Y' en artículo/apartado
@@ -287,6 +288,14 @@ const CARDS = [
     illus: '<svg viewBox="0 0 60 60">…</svg>' }   // ilustración propia (SVG inline)
 ];
 ```
+
+**Dos formas de tarjeta.** Por defecto `resumen-detalle`: resumen visible y botón
+que despliega el artículo (pensada para normas con texto literal). Si `source` es el
+mismo texto que `sections` (tema redactado por ti, sin norma literal), declara
+`card: { variante: 'texto-unico' }` en el `engine`: los apartados se ven a la vista,
+sin botón, y del `desc` solo queda la pregunta inicial. Una tarjeta concreta puede
+volver al modelo base con `variante: 'resumen-detalle'`. Detalles y avisos de
+`verify` en `docs/SKILL-crear-tema.md` §3.3.
 
 Helpers de render disponibles: `renderCardTreesInto` (tarjetas curadas, el patrón
 recomendado), `renderSectionsInto` (secciones en plantilla estática),

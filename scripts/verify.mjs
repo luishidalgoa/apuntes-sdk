@@ -438,6 +438,37 @@ function revisarDom(t, box, idsGlobales){
     '`.det` se colapsa con max-height:0/overflow:hidden → el botón queda invisible e\n' +
     '     inpulsable. Sácalo fuera: <button class="disclosure">…</button><div class="det">…');
 
+  /* Variante de tarjeta (renderCard, `engine.card.variante` / `card.variante`). */
+  const varInvalida = [...box.querySelectorAll('.card[data-variante-invalida]')];
+  if(varInvalida.length) add(id, 'error', 'variante-invalida',
+    `${varInvalida.length} tarjeta(s) piden una variante que no existe${muestra([...new Set(varInvalida.map(c => c.getAttribute('data-variante-invalida')))])}`,
+    'Los valores validos son \'resumen-detalle\' (por defecto) y \'texto-unico\'. Con otro valor la\n' +
+    '     tarjeta se pinta como resumen-detalle y nadie se entera.');
+  const sinSecciones = [...box.querySelectorAll('.card[data-variante-respaldo="sin-secciones"]')]
+    .map(c => txt(c.querySelector('.card-head .name')) || c.getAttribute('data-mark-id') || '?');
+  if(sinSecciones.length) add(id, 'warn', 'texto-unico-sin-secciones',
+    `${sinSecciones.length} tarjeta(s) de texto unico tienen \`artNums\` pero ninguna clave existe en \`sections\`${muestra(sinSecciones)}`,
+    'Se pintan como respaldo (con su resumen). Casi seguro es una clave mal escrita en `artNums`.');
+  const sinArtNums = box.querySelectorAll('.card[data-variante-respaldo="sin-artnums"]').length;
+  if(sinArtNums) add(id, 'info', 'texto-unico-respaldo',
+    `${sinArtNums} tarjeta(s) sin \`artNums\` se pintan con el modelo base (su resumen es su unico texto)`,
+    'Es normal en tarjetas de introduccion o de sintesis. Nada que hacer.');
+  const descOculto = box.querySelectorAll('.card--unico .desc-resto, .card--unico .desc[hidden]').length;
+  if(descOculto) add(id, 'info', 'desc-oculto',
+    `${descOculto} tarjeta(s) de texto unico ya no ensenan su resumen (queda en los datos, oculto)`,
+    'Si alguna frase del resumen no esta en el articulo, pasala al articulo o deja esa tarjeta\n' +
+    '     con `variante: \'resumen-detalle\'`.');
+  /* `undefined` EXACTO como texto del resumen o del truco: es un campo ausente
+     pintado. No se busca la subcadena: «undefined» es contenido legitimo de JS. */
+  const undef = [...box.querySelectorAll('.card')].filter(c => {
+    const d = c.querySelector('.card-head .desc');
+    const t = c.querySelector('.card-head .truco > span:last-child');
+    return (d && d.textContent.trim() === 'undefined') || (t && t.textContent.trim() === 'undefined');
+  }).map(c => txt(c.querySelector('.card-head .name')) || c.getAttribute('data-mark-id') || '?');
+  if(undef.length) add(id, 'error', 'card-undefined',
+    `${undef.length} tarjeta(s) pintan la palabra «undefined» como resumen o truco${muestra(undef)}`,
+    'Falta `desc` o `truco` en la tarjeta (o se le paso un valor undefined).');
+
   /* cabeceras sin id: no agrupan en el plan de estudio */
   for(const sel of ['.band', '.apartado-head']){
     const sinId = [...box.querySelectorAll(sel)].filter(e => !e.id);
