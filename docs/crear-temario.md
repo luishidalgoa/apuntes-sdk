@@ -296,7 +296,8 @@ mismo texto que `sections` (tema redactado por ti, sin norma literal), declara
 sin botón, y del `desc` solo queda la pregunta inicial. Una tarjeta concreta puede
 volver al modelo base con `variante: 'resumen-detalle'`. La tercera,
 `card: { variante: 'lectura' }`, pinta ese mismo contenido como un capítulo de libro
-(sin cajas, con interruptor «Tapar las respuestas»). Detalles y avisos de
+(sin cajas, con un panel fijo —«Tapar las respuestas», progreso e índice—, una barra
+de «dónde estás» y las teclas J y K). Detalles y avisos de
 `verify` en `docs/SKILL-crear-tema.md` §3.3.
 
 Helpers de render disponibles: `renderCardTreesInto` (tarjetas curadas, el patrón

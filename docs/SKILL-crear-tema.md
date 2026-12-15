@@ -244,10 +244,25 @@ const engine = { sections, source, labelFor, keySplit,
 
 La tercera forma es **`lectura`**: el mismo contenido que `texto-unico` (mismos
 datos: `sig`, `name`, `desc` con `crit-q`, `truco`, `extra`, `sections`), pero la
-página se lee como un capítulo de libro: sin cajas ni línea de árbol, título por
-nivel, la pregunta en cursiva, apartados numerados, la pista de examen aparte y
-las tablas y láminas como figuras. En pantallas de 1180 px o más la pista va al
-margen derecho y las figuras ocupan todo el ancho.
+página se lee como un capítulo de libro: sin cajas ni línea de árbol, el número
+del epígrafe colgado a la izquierda, título por nivel, la pregunta en cursiva,
+apartados con su número en el color del tema, la pista de examen en un recuadro
+suave dentro de la columna de texto (con una bombilla dibujada por CSS) y las
+tablas y láminas como figuras (las tablas, sobre una superficie propia con la
+cabecera del color del tema).
+
+Desde 1100 px hay además un **panel fijo a la izquierda** con el interruptor
+«Tapar las respuestas», cuántos puntos quedan por destapar, el progreso del tema
+y el **índice** (partes, bloques y puntos; el punto actual va resaltado con una
+barra de color y cada punto lleva un cuadrado: vacío = tapado, lleno = destapado,
+con punto dentro = a repasar). Por encima de la columna hay una **barra fija de
+«dónde estás»** («Pruebas › Bloque 1 › Sección 4.2 › 4.2.2 Título», con los tramos
+enlazados) con Anterior, «n de M» y Siguiente; las teclas **J** (siguiente) y
+**K** (anterior) hacen lo mismo. En pantallas más estrechas el índice es un
+desplegable «Índice» de la barra de abajo y la barra de arriba solo enseña el
+título actual con Anterior y Siguiente. Todo esto lo monta la vista
+(`src/views/tema.js` + `src/core/lectura.js`) cuando el engine declara la
+variante: el tema no tiene que escribir nada.
 
 ```js
 const engine = { ...TAI_ENGINE_BASE, sections, source, labelFor, keySplit,
@@ -266,22 +281,35 @@ const engine = { ...TAI_ENGINE_BASE, sections, source, labelFor, keySplit,
   del `sig` (menos puntos = nivel 1; un punto más, nivel 2; dos o más, nivel 3).
   Una tarjeta puede fijarlo con `card.nivel: 1 | 2 | 3`; otro valor no se aplica
   y es un **error** de `verify` (`lectura-nivel-invalido`).
-- **«Tapar las respuestas»**: un interruptor en la página (y un botón «Tapar» en
-  la barra) que deja a la vista título y pregunta; lo demás se oculta de verdad
-  (no se difumina) y se abre con «Destapar la respuesta». Reutiliza el repaso que
-  ya existía (`body.repaso` y `.revealed`). Con «Tapar» puesto, llegar a una
-  tarjeta desde el buscador o el examen NO la destapa; ir a un apartado concreto sí.
+- **«Tapar las respuestas»**: un interruptor en el panel (y un botón «Tapar» en
+  la barra de abajo) que deja a la vista título y pregunta; lo demás se oculta de
+  verdad (no se difumina) y se abre con «Destapar la respuesta». Reutiliza el
+  repaso que ya existía (`body.repaso` y `.revealed`). Con «Tapar» puesto, llegar
+  a una tarjeta desde el buscador, el índice o el examen NO la destapa; ir a un
+  apartado concreto sí.
+- **«¿Cómo te ha ido?»**: al pie de cada punto destapado, «La sabía» y «A repasar»
+  (se guardan en `localStorage`, clave `apuntes-repaso`, por tema y punto, con la
+  fecha) y «Volver a tapar». El panel cuenta lo que llevas y lo de hoy, y
+  «Empezar de nuevo» vuelve a tapar todo sin borrar las notas.
 - El prefijo de letras del `sig` («PR» de «PR4.3») se oculta. Para volver a
   enseñarlo en un tema donde la numeración se repite (AW1, HT1…), una línea de CSS
   en la app: `.view-<tema> .card--lectura .sig-pref{display:inline}`.
 - **No metas texto en `.lec-destapar`**: el botón sale vacío a propósito (su
   rótulo y la frase «Debajo hay…» los pinta el CSS desde `data-debajo`). Un texto
   ahí descoloca los subrayados guardados (`verify`: `lectura-boton-con-texto`).
+  Por la misma razón, los botones que la vista añade dentro de la tarjeta
+  (`.lec-v`, `.lec-retapar`) van vacíos con `aria-label`; todo lo que lleva texto
+  real (panel, rastro, índice) vive fuera de `#temaContent`.
 - Las anclas y `data-mark-id` no cambian, y el `textContent` de la tarjeta es el
   mismo que en `texto-unico`: adoptar la variante en un tema publicado es seguro
   para los subrayados.
 - La lámina vertical u horizontal la decide el `media` que escribe la app en cada
-  tema, no el SDK: por debajo de 1180 px la columna mide 660 px como mucho.
+  tema, no el SDK. En lectura la columna de texto mide unos 640 px y las figuras
+  pueden salir de ella hacia la izquierda, así que conviene que la versión vertical
+  solo se use en móvil (`(max-width:640px)`) y no por debajo de 1180 px.
+- **Las tablas** se pintan solas (no hace falta clase): rótulo «Tabla» + `caption`,
+  cabecera con el color del tema, primera columna marcada y filas cebradas. Si no
+  caben, se desplazan por dentro, sin ensanchar la página.
 
 #### La clave (`data-mark-id`) es la IDENTIDAD de la tarjeta
 

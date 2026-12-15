@@ -538,6 +538,210 @@ seccion('P26 · hoja de estilos de lectura');
   const iS = idx.indexOf("@import './shared.css'"), iL = idx.indexOf("@import './lectura.css'"), iN = idx.indexOf("@import './navbar.css'");
   ok(iS >= 0 && iL > iS && iN > iL, 'P26 index.css debe importar lectura.css tras shared.css y antes de navbar.css');
   ok(!/border-radius:\s*999px/.test(css) && !/border-radius:\s*50%/.test(css), 'P26 lectura.css lleva píldoras');
+  const regla = (sel) => { const i = css.indexOf(sel + '{'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
+  ok(/\.truco::before\{content:"Pista de examen"/.test(css), 'P26 la pista lleva su rótulo por content');
+  ok(/\.truco::after\{content:""[^}]*mask/.test(css), 'P26 la bombilla de la pista se dibuja por CSS (máscara), no con texto');
+  ok(!/border-left/.test(regla('.card.card--lectura .truco')), 'P26 la pista ya no es un filete a la izquierda');
+  ok(/\.tema--lectura \.bm-chip\{[^}]*border-radius:3px/.test(css), 'P26 el chip del marcador debe ser sobrio, no una píldora');
+  ok(/\.card\.card--lectura table\{display:block;width:fit-content;max-width:100%;overflow-x:auto/.test(css), 'P26 las tablas se desplazan por dentro y no desbordan la página');
+  ok(/thead th\{[^}]*background:var\(--accent\)/.test(css), 'P26 la cabecera de las tablas lleva el color del tema');
+}
+
+/* ---------- Vista de lectura: panel, rastro, índice y valoración (P27-P31) ---------- */
+/* Monta la página mínima que pinta tema.js y la vista con tres puntos. La
+   geometría se simula: cada pieza ocupa 1000 px y «scrollIntoView» mueve el
+   desplazamiento hasta ella, lo justo para que «dónde estás» tenga qué medir. */
+let Y27 = 0;
+const ORDEN27 = '.apartado-head, .band, .card';
+function montarLectura(tema){
+  document.body.innerHTML =
+    '<div class="wrap tema--lectura"><div class="lec-cuerpo"><aside id="lecPanel"><div class="lec-barra">'
+    + '<button id="lecSwitch" type="button" aria-checked="false"></button><p id="lecEstado"></p>'
+    + '<button id="lecReinicio" type="button" hidden></button><p id="lecProgreso"></p></div>'
+    + '<nav id="lecIndice"></nav></aside><div class="lec-columna">'
+    + '<div id="lecRastro"><ol id="lecMigas"></ol><button id="lecAnterior" type="button"></button><span id="lecDonde"></span>'
+    + '<button id="lecSiguiente" type="button"></button></div>'
+    + '<div id="temaContent"><div class="apartado-head" id="ap1"><h2>Parte uno</h2></div>'
+    + '<div class="band" id="b1"><span class="rom">1</span><h2>Bloque uno</h2></div><div id="g27"></div></div></div></div></div>'
+    + '<button id="lecTaparBtn" type="button"></button><div id="lecIndicePop"></div>';
+  renderCardTreesInto(document, motor('B', LEC), [{ containerId: 'g27', cls: 'c', cards: [
+    { sig: 'PR4.3', name: 'Primero', desc: '<span class="crit-q">¿Uno?</span> r', truco: 't', artNums: ['K'], markId: 'm1' },
+    { sig: 'PR4.3.1', name: 'Segundo', desc: '<span class="crit-q">¿Dos?</span> r', truco: 't', artNums: ['L'], markId: 'm2' },
+    { sig: 'PR4.3.2', name: 'Tercero', desc: '<span class="crit-q">¿Tres?</span> r', truco: 't', artNums: ['M'], markId: 'm3' }
+  ] }]);
+  return document.getElementById('temaContent');
+}
+function simularGeometria(){
+  const pos = (el) => [...document.querySelectorAll(ORDEN27)].indexOf(el);
+  window.HTMLElement.prototype.getBoundingClientRect = function(){
+    const i = this.matches && this.matches(ORDEN27) ? pos(this) : -1;
+    if(i < 0) return { top: 0, bottom: 0, height: 0, width: 0 };
+    return { top: i * 1000 - Y27, bottom: i * 1000 - Y27 + 900, height: 900, width: 600 };
+  };
+  window.HTMLElement.prototype.scrollIntoView = function(){ const i = pos(this); if(i >= 0) Y27 = i * 1000; };
+  window.scrollBy = () => {};
+}
+const esperar = (ms = 5) => new Promise(r => setTimeout(r, ms));
+const ID27 = { id: 'tema27' };
+
+seccion('P27 · rastro: tramos, «n de M» y Anterior / Siguiente');
+{
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  const { bindCardInteractions } = await import('../../src/core/render-tema.js');
+  simularGeometria(); Y27 = 0;
+  const antes = montarLectura(ID27);
+  const textos = [...antes.querySelectorAll('.card')].map(c => c.textContent);
+  const ac = new AbortController();
+  mountLectura(document, ID27, { signal: ac.signal });
+  bindCardInteractions(antes);
+  const migas = () => document.getElementById('lecMigas');
+  ok(document.getElementById('lecDonde').textContent === '1 de 3', 'P27 «1 de 3», salió ' + document.getElementById('lecDonde').textContent);
+  ok(document.getElementById('lecAnterior').disabled && !document.getElementById('lecSiguiente').disabled, 'P27 Anterior debe estar apagado al principio');
+  ok(migas().textContent.includes('Parte uno') && migas().textContent.includes('Bloque 1'), 'P27 faltan los tramos de parte y bloque: ' + migas().textContent);
+  const aqui = migas().querySelector('li.lec-aqui');
+  ok(aqui && aqui.querySelector('.n').textContent === '4.3' && aqui.textContent.includes('Primero'), 'P27 el último tramo no es «4.3 Primero»');
+  ok(aqui && aqui.getAttribute('aria-current') === 'location', 'P27 el tramo actual no marca aria-current');
+  click(document.getElementById('lecSiguiente')); await esperar();
+  ok(document.getElementById('lecDonde').textContent === '2 de 3', 'P27 Siguiente no avanza: ' + document.getElementById('lecDonde').textContent);
+  ok(migas().querySelector('a[data-mark="m1"]'), 'P27 el punto 4.3 cuelga de su sección y debe ser un tramo enlazado');
+  click(document.getElementById('lecSiguiente')); await esperar();
+  ok(document.getElementById('lecSiguiente').disabled, 'P27 Siguiente debe apagarse en el último punto');
+  click(document.getElementById('lecAnterior')); await esperar();
+  ok(document.getElementById('lecDonde').textContent === '2 de 3', 'P27 Anterior no retrocede');
+  const despues = [...antes.querySelectorAll('.card')].map(c => c.textContent);
+  ok(despues.every((t, i) => t === textos[i]), 'P27 montar la vista cambia el textContent de una tarjeta');
+  ac.abort();
+}
+
+seccion('P28 · índice: puntos, estado y saltos');
+{
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  const { bindCardInteractions } = await import('../../src/core/render-tema.js');
+  simularGeometria(); Y27 = 0;
+  const cont = montarLectura(ID27);
+  const ac = new AbortController();
+  mountLectura(document, ID27, { signal: ac.signal });
+  bindCardInteractions(cont);
+  for(const id of ['lecIndice', 'lecIndicePop']){
+    const caja = document.getElementById(id);
+    ok(caja.querySelectorAll('a[data-mark]').length === 3, `P28 ${id}: debe haber un enlace por punto`);
+    ok(caja.querySelector('li[data-banda="b1"] .num').textContent === '1', `P28 ${id}: falta el número del bloque`);
+    ok(caja.querySelector('a[data-mark="m1"] .n').textContent === '4.3', `P28 ${id}: el número de «PR4.3» debe ser «4.3»`);
+    ok([...caja.querySelectorAll('a[data-mark]')].every(a => a.getAttribute('data-est') === 'tapado'), `P28 ${id}: todos los puntos empiezan tapados`);
+  }
+  ok(document.querySelector('.wrap').classList.contains('lec-con-indice'), 'P28 el wrap no recibe lec-con-indice');
+  ok(document.querySelector('#lecIndice a[aria-current]').getAttribute('data-mark') === 'm1', 'P28 el punto actual no está marcado');
+  ok(document.querySelector('#lecIndice li[data-banda="b1"]').classList.contains('actual'), 'P28 el bloque actual no está abierto');
+  /* ir a un punto desde el índice con «Tapar» puesto NO lo destapa */
+  click(document.getElementById('lecSwitch')); await esperar();
+  click(document.querySelector('#lecIndice a[data-mark="m3"]')); await esperar();
+  const c3 = cont.querySelectorAll('.card')[2];
+  ok(!c3.classList.contains('revealed'), 'P28 ir a un punto desde el índice no debe destaparlo');
+  ok(document.getElementById('lecDonde').textContent === '3 de 3', 'P28 el salto no mueve «dónde estás»: ' + document.getElementById('lecDonde').textContent);
+  /* el estado de cada punto se refleja en el índice */
+  click(c3.querySelector('.lec-destapar')); await esperar();
+  ok(document.querySelector('#lecIndice a[data-mark="m3"]').getAttribute('data-est') === 'destapado', 'P28 un punto destapado debe verse relleno en el índice');
+  click(c3.querySelector('.lec-v[data-nota="r"]')); await esperar();
+  ok(document.querySelector('#lecIndice a[data-mark="m3"]').getAttribute('data-est') === 'repasar', 'P28 un punto «a repasar» debe verse marcado en el índice');
+  ok(document.querySelector('#lecIndice li[data-banda="b1"] .cuenta').textContent.includes('1 a repasar'), 'P28 el recuento del bloque no cuenta lo que hay que repasar');
+  ac.abort();
+  document.body.classList.remove('repaso');
+}
+
+seccion('P28b · el índice y la barra no dependen de #temaContent');
+{
+  const cont = document.getElementById('temaContent');
+  ok(!cont || (!cont.querySelector('#lecIndice') && !cont.querySelector('#lecRastro') && !cont.querySelector('#lecPanel')), 'P28b el panel y el rastro viven fuera de #temaContent');
+  const c = cont && cont.querySelector('.card');
+  ok(!c || c.querySelector('.lec-valora').textContent === '', 'P28b dentro de la tarjeta solo van botones vacíos');
+  ok(!c || [...c.querySelectorAll('.lec-v, .lec-retapar')].every(b => b.textContent === '' && b.getAttribute('aria-label')), 'P28b cada botón vacío necesita aria-label');
+}
+
+seccion('P29 · «¿Cómo te ha ido?», volver a tapar y progreso');
+{
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  const { bindCardInteractions } = await import('../../src/core/render-tema.js');
+  simularGeometria(); Y27 = 0;
+  localStorage._d.clear();
+  const cont = montarLectura(ID27);
+  const ac = new AbortController();
+  mountLectura(document, ID27, { signal: ac.signal });
+  bindCardInteractions(cont);
+  const c1 = cont.querySelector('.card');
+  document.body.classList.add('repaso');
+  click(c1.querySelector('.lec-destapar')); await esperar();
+  ok(c1.classList.contains('revealed'), 'P29 no destapa');
+  click(c1.querySelector('.lec-v[data-nota="s"]')); await esperar();
+  const guardado = JSON.parse(localStorage.getItem('apuntes-repaso') || '{}');
+  ok(guardado.tema27 && guardado.tema27.m1 && guardado.tema27.m1.n === 's', 'P29 «La sabía» no se guarda por tema y punto');
+  ok(c1.getAttribute('data-repaso') === 's' && c1.querySelector('.lec-v[data-nota="s"]').getAttribute('aria-pressed') === 'true', 'P29 el botón no queda pulsado');
+  ok(document.getElementById('lecProgreso').textContent.startsWith('Llevas 1 de 3'), 'P29 el progreso no cuenta el punto: ' + document.getElementById('lecProgreso').textContent);
+  click(c1.querySelector('.lec-v[data-nota="s"]')); await esperar();
+  ok(!c1.hasAttribute('data-repaso') && !(JSON.parse(localStorage.getItem('apuntes-repaso')).tema27 || {}).m1, 'P29 pulsar otra vez debe quitar la nota');
+  ok(document.getElementById('lecProgreso').textContent.startsWith('Llevas 0 de 3'), 'P29 el progreso no baja al quitar la nota');
+  click(c1.querySelector('.lec-retapar')); await esperar();
+  ok(!c1.classList.contains('revealed'), 'P29 «Volver a tapar» no tapa');
+  ok(c1.querySelector('.lec-destapar').getAttribute('aria-expanded') === 'false', 'P29 «Volver a tapar» deja aria-expanded sin actualizar');
+  ac.abort();
+  document.body.classList.remove('repaso');
+}
+
+seccion('P30 · interruptor, estado y «Empezar de nuevo»');
+{
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  const { bindCardInteractions } = await import('../../src/core/render-tema.js');
+  simularGeometria(); Y27 = 0;
+  localStorage._d.clear();
+  const cont = montarLectura(ID27);
+  const ac = new AbortController();
+  mountLectura(document, ID27, { signal: ac.signal });
+  bindCardInteractions(cont);
+  const sw = document.getElementById('lecSwitch'), est = document.getElementById('lecEstado');
+  ok(est.textContent === 'Ahora se lee todo seguido.' && sw.getAttribute('aria-checked') === 'false', 'P30 el estado inicial no es «se lee todo seguido»');
+  ok(document.getElementById('lecReinicio').hidden, 'P30 «Empezar de nuevo» no debe verse si no se ha tapado nada');
+  click(sw); await esperar();
+  ok(document.body.classList.contains('repaso') && sw.getAttribute('aria-checked') === 'true', 'P30 el interruptor no tapa');
+  ok(est.textContent === 'Quedan 3 de 3 por destapar.', 'P30 estado al tapar: ' + est.textContent);
+  ok(document.getElementById('lecTaparBtn').getAttribute('aria-pressed') === 'true', 'P30 el botón de la barra inferior no refleja el estado');
+  click(cont.querySelector('.lec-destapar')); await esperar();
+  ok(est.textContent === 'Quedan 2 de 3 por destapar.', 'P30 estado tras destapar uno: ' + est.textContent);
+  ok(!document.getElementById('lecReinicio').hidden, 'P30 «Empezar de nuevo» debe verse al destapar algo');
+  click(document.getElementById('lecReinicio')); await esperar();
+  ok(![...cont.querySelectorAll('.card')].some(c => c.classList.contains('revealed')), 'P30 «Empezar de nuevo» no vuelve a tapar');
+  ok(est.textContent === 'Quedan 3 de 3 por destapar.', 'P30 estado tras empezar de nuevo: ' + est.textContent);
+  click(document.getElementById('lecTaparBtn')); await esperar();
+  ok(!document.body.classList.contains('repaso'), 'P30 el botón de la barra inferior no destapa todo');
+  ac.abort();
+}
+
+seccion('P31 · teclas J y K');
+{
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  simularGeometria(); Y27 = 0;
+  montarLectura(ID27);
+  const ac = new AbortController();
+  mountLectura(document, ID27, { signal: ac.signal });
+  const tecla = (k, destino = document.body, extra = {}) => {
+    const e = new window.Event('keydown', { bubbles: true, cancelable: true });
+    e.key = k; Object.assign(e, extra);
+    destino.dispatchEvent(e);
+  };
+  const donde = () => document.getElementById('lecDonde').textContent;
+  tecla('j'); await esperar();
+  ok(donde() === '2 de 3', 'P31 J no avanza: ' + donde());
+  tecla('k'); await esperar();
+  ok(donde() === '1 de 3', 'P31 K no retrocede: ' + donde());
+  const campo = document.createElement('input');
+  document.body.appendChild(campo);
+  tecla('j', campo); await esperar();
+  ok(donde() === '1 de 3', 'P31 J no debe saltar si se escribe en un campo');
+  tecla('j', document.body, { ctrlKey: true }); await esperar();
+  ok(donde() === '1 de 3', 'P31 Ctrl+J no debe saltar');
+  document.body.classList.add('search-open');
+  tecla('j'); await esperar();
+  ok(donde() === '1 de 3', 'P31 J no debe saltar con el buscador abierto');
+  document.body.classList.remove('search-open');
+  ac.abort();   // linkedom ignora `signal` en addEventListener: el desmontaje se comprueba en el navegador
 }
 
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);
