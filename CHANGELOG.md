@@ -7,7 +7,7 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar
+## v0.19.2 — el reloj del examen sigue al cerrar y volver a abrir
 
 - Examen con temporizador: cerrar el examen y volver a abrirlo sin recargar dejaba el reloj
   parado para siempre. Ahora sigue desde donde estaba (cerrado no corre) y se agota a su
