@@ -918,6 +918,43 @@ Un tema técnico no está terminado hasta que cada término de código de sus ta
 tiene su muestra pulsable (etiqueta, propiedad, método, cláusula…). La regla, el formato
 del diccionario y los comportamientos de la ventana están en docs/SKILL-ejemplos-pulsables.md.
 
+### 9.5 Portada en la estantería
+
+Si la app pinta sus materias como estantería (`appConfig.estanteria`), **todo tema nuevo
+lleva su portada** en `src/portadas/<id>.svg`, con el mismo `id` que el manifiesto. Sin
+ella el tema sale con su numeral en grande y `verify` avisa (`sin-portada`).
+
+La app junta esos ficheros en el mapa que pasa al SDK:
+
+```js
+const svgs = import.meta.glob('./portadas/*.svg', { query: '?raw', import: 'default', eager: true });
+const portadas = Object.fromEntries(
+  Object.entries(svgs).map(([ruta, svg]) => [ruta.match(/([^/]+)\.svg$/)[1], svg]));
+createApp({ /* … */ estanteria: { portadas } }, TEMAS);
+```
+
+(Un tema también puede traerla en su manifiesto, en `portada`, que manda sobre el mapa.)
+
+Contrato del SVG:
+
+- `viewBox="0 0 120 100"`, sin `width` ni `height`: el tamaño lo pone la vista.
+- Solo trazo: `fill="none"` y `stroke="currentColor"`. `fill="currentColor"` únicamente
+  para puntos y letras. Ningún color fijo: la tinta la pone la tapa.
+- Sin `id`, sin `<style>`, sin `<script>` y sin recursos externos (imágenes, fuentes,
+  `href`): el SVG se incrusta tal cual, junto a otros veinte, en la misma página.
+
+Cómo dibujarla:
+
+- **Un objeto reconocible** del tema, o dos que formen uno: un chip para informática
+  básica, un sobre con arroba para correo, una tabla con lupa para SQL. No un esquema
+  del temario ni el título escrito.
+- **Trazo uniforme**, de 2 unidades (es el que pone la vista), con extremos y uniones
+  redondos. Como mucho un detalle secundario más fino.
+- Que llene la caja dejando unas 6 unidades de margen, centrado. Debe entenderse a
+  90 px de ancho, que es como se ve en el móvil: pocas piezas y grandes. Si lleva
+  letras, tres como máximo y de 17 unidades o más.
+- Mírala junto a las que ya hay antes de darla por buena: mismo peso, mismo tamaño.
+
 ## 10. Escape hatch — cuando los helpers no llegan
 
 Para lo verdaderamente a medida (un simulador, un diagrama interactivo, un

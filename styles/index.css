@@ -14,6 +14,7 @@
 @import './search.css';
 @import './exam.css';
 @import './hub.css';
+@import './estanteria.css';
 @import './studyplan.css';
 @import './stepper.css';
 @import './navbar.css';   /* el último: sus modos responsive pisan a shared/search */
