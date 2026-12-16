@@ -444,9 +444,11 @@ function nuevoExamen(){
   caja.innerHTML = '<p>Llevas <b>' + hechas + ' de ' + total + '</b> ' + (hechas === 1 ? 'contestada' : 'contestadas') + '. Si empiezas otro examen, este se pierde.</p>'
     + '<div><button class="btn small on" type="button" data-conf="seguir">Seguir con este</button>'
     + '<button class="btn small" type="button" data-conf="tirar">Empezar otro</button></div>';
+  const desde = Date.now();
   caja.addEventListener('click', (e) => {
     const b = e.target.closest('[data-conf]');
     if(!b) return;
+    if(b.getAttribute('data-conf') === 'tirar' && (e.detail > 1 || Date.now() - desde < 700)) return;   // un doble clic no tira el examen
     quitarConfirmacion();
     if(b.getAttribute('data-conf') === 'tirar'){ clearExamTimer(); examState = null; showExamSetup(null); }
   });

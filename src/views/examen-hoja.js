@@ -130,9 +130,12 @@ export function mountExamenHoja(host, examen, opts = {}){
     confirma.innerHTML = '<p>' + texto + '</p><div><button class="btn small on" type="button" data-conf="no">Seguir con el examen</button>'
       + '<button class="btn small" type="button" data-conf="si">' + si + '</button></div>';
     confirma.hidden = false;
+    const desde = Date.now();
     confirma.onclick = (e) => {
       const b = e.target.closest('[data-conf]');
       if(!b) return;
+      /* La caja puede aparecer bajo el puntero: un doble clic no confirma nada. */
+      if(b.getAttribute('data-conf') === 'si' && (e.detail > 1 || Date.now() - desde < 700)) return;
       confirma.hidden = true;
       if(b.getAttribute('data-conf') === 'si') hacer();
     };

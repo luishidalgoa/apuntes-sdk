@@ -19,7 +19,7 @@ import { resolveRef, resolveVerbatim, buildPanelContent, buildFullTextContent, e
          splitKey, ftParagraph, tagRows } from './panels.js';
 import { linkify } from './render-tema.js';
 import { temaById } from '../registry.js';
-import { config } from '../config.js';
+import { config, anchorId } from '../config.js';
 
 let ctx = null;            // engine del tema activo
 let root, hoja, rastro, atras, accSub, apsMovil, margen, texto, pliego, pie;
@@ -60,6 +60,12 @@ function enSuTema(ext, k){
   return null;
 }
 
+/* Ancla, dentro de su tema, del artículo o apartado al que apunta una clave externa. */
+function anclaExterna(ext, k){
+  const num = k.slice(ext.prefix.length), dot = num.indexOf('.');
+  return anchorId(dot === -1 ? num : num.slice(0, dot), dot === -1 ? null : num.slice(dot + 1));
+}
+
 /* Parte una apertura en piezas: artículos con texto literal (`lit`) y contenido
    de referencia sin literal (`ref`). Dos claves del mismo artículo se funden. */
 export function partesDe(c0, kind, key){
@@ -81,7 +87,7 @@ export function partesDe(c0, kind, key){
     if(!literal){ out.push({ t: kind === 'ft' ? 'nd' : 'ref', key: k }); continue; }
     let p = out.find(x => x.t === 'lit' && x.c === c && x.artNum === v.artNum);
     if(!p){
-      p = { t: 'lit', c, temaId, ext: etiqueta, artNum: v.artNum, art: v.art,
+      p = { t: 'lit', c, temaId, ext: etiqueta, ancla: etiqueta ? anclaExterna(etiqueta, k) : null, artNum: v.artNum, art: v.art,
             paras: v.art.paragraphs || v.art.apartados || [{ text: v.art.text }], focos: [], claves: [] };
       out.push(p);
     }
@@ -205,7 +211,9 @@ function empujar(){
 function viajar(delta, despues){
   viajando = despues || (() => {});
   clearTimeout(tViaje);
-  tViaje = setTimeout(llegar, 900);
+  /* Red por si el popstate no llega. Larga a propósito: con la página ocupada puede
+     tardar, y dar el viaje por acabado antes de tiempo dejaría pasar otro go(). */
+  tViaje = setTimeout(llegar, 4000);
   window.history.go(delta);
 }
 function llegar(){
@@ -248,14 +256,16 @@ export function abrirLector(kind, key, trigger){
 
 /* Vuelve al nivel `n` del rastro (1 = el primero abierto). */
 function irANivel(n){
-  if(n >= pila.length) return;
+  if(viajando || n >= pila.length) return;   // un go() en curso: otro retrocedería de más
   if(n <= 0){ cerrarLector(); return; }
-  if(empujadas === pila.length) window.history.go(n - pila.length);
-  else { pila.length = n; pintar(true); }
+  const fin = () => { if(!abierto) return; pila.length = n; if(empujadas) empujadas = n; pintar(true); };
+  if(empujadas === pila.length) viajar(n - pila.length, fin);
+  else fin();
 }
 
 export function cerrarLector(despues){
   if(!abierto){ if(typeof despues === 'function') despues(); return; }
+  if(viajando){ enCola = () => cerrarLector(despues); return; }
   const n = empujadas;
   ocultar();
   empujadas = 0;
@@ -333,7 +343,7 @@ function pintar(restaurar){
       const s = resolveRef(p.c, p.claves[0]);
       const tags = s ? (s.ap && s.ap.tags ? s.ap : (!s.ap && s.art.tags ? s.art : null)) : null;
       if(tags && p.c.specialTags) h += '<div id="infoPanel" class="lx-tags sp-body">' + tagRows(p.c, tags) + '</div>';
-      if(p.ext) h += '<p class="lx-ir"><a href="#/tema/' + esc(p.ext.temaId) + '">Abrir en ' + esc(p.ext.label) + ' →</a></p>';
+      if(p.ext) h += '<p class="lx-ir"><a href="#/tema/' + esc(p.ext.temaId) + '/' + esc(p.ancla) + '">Abrir en ' + esc(p.ext.label) + ' →</a></p>';
       h += '</article>';
     } else if(p.t === 'nd'){
       h += '<article class="lx-art">' + buildFullTextContent(ctx, p.key).body + '</article>';
@@ -514,6 +524,8 @@ export function mountLector(shell){
     if(t.closest('.lx-cerrar, .lx-volver')){ cerrarLector(); return; }
     if(t.closest('.lx-sub')){ toggleHighlight(); sincronizarSubrayar(); return; }
     if(t.closest('.lx-linea')){ volverALaLinea(); return; }
+    /* El segundo clic de un doble clic cae sobre un rastro ya repintado. */
+    if(ev.detail > 1 && t.closest('.lx-atras, [data-paso]')) return;
     if(t.closest('.lx-atras')){ if(pila.length > 1) irANivel(pila.length - 1); else if(origen) volverALaLinea(); else cerrarLector(); return; }
     const paso = t.closest('[data-paso]');
     if(paso){
@@ -540,6 +552,7 @@ export function mountLector(shell){
     }
     const v = t.closest('[data-vecino]');
     if(v){
+      if(viajando) return;
       pila[pila.length - 1] = { kind: 'ft', key: (v.getAttribute('data-prefijo') || '') + v.getAttribute('data-vecino'), scroll: 0 };
       if(v.hasAttribute('data-prefijo')) pila[pila.length - 1].kind = 'ref';
       pintar(false);
@@ -572,6 +585,25 @@ export function mountLector(shell){
     if((k === 'k' && (ev.ctrlKey || ev.metaKey)) || k === '/'){ ev.stopPropagation(); if(k === 'k') ev.preventDefault(); }
   }, true);
 
+  /* El foco no sale del lector mientras está abierto. La paleta del subrayador y sus
+     ajustes viven fuera de él y forman parte del recorrido cuando están a la vista. */
+  document.addEventListener('keydown', (ev) => {
+    if(!abierto || ev.key !== 'Tab' || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    const zonas = [root, shell.querySelector('#hlSettings.open'), shell.querySelector('#hlPalette:not([hidden])')].filter(Boolean);
+    const lista = zonas.flatMap(z => [...z.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')])
+      .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length && window.getComputedStyle(el).visibility !== 'hidden');
+    if(!lista.length) return;
+    const a = document.activeElement, atrasT = ev.shiftKey;
+    let i = lista.indexOf(a);
+    if(i >= 0) i = (i + (atrasT ? -1 : 1) + lista.length) % lista.length;
+    else if(a && root.contains(a)){
+      const sig = lista.findIndex(el => a.compareDocumentPosition(el) & 4);
+      i = atrasT ? ((sig < 0 ? lista.length : sig) - 1 + lista.length) % lista.length : Math.max(sig, 0);
+    } else i = atrasT ? lista.length - 1 : 0;
+    ev.preventDefault();
+    lista[i].focus();
+  }, true);
+
   window.addEventListener('popstate', alPop);
   /* Cambio de ruta por fuera del lector: se cierra sin tocar el historial. */
   window.addEventListener('hashchange', () => {
@@ -585,5 +617,5 @@ export function mountLector(shell){
     if(st && st.__lector > 0) window.history.go(-st.__lector);
   } catch(e){}
 
-  registerLayer({ isOpen: () => abierto, close: () => cerrarLector(), priority: 15 });
+  registerLayer({ isOpen: () => abierto, close: () => cerrarLector(), priority: 22 });   // por encima del modo subrayar (20): «Cerrar Esc» cierra
 }

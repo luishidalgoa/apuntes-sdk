@@ -40,6 +40,9 @@ Arreglos:
   con preguntas en blanco pide confirmación. En móvil, «Corregir» ya no queda debajo de la
   barra de navegación fija.
 - Notas: «Borrar nota» ofrece **Deshacer**.
+- Lector: «Abrir en …» conserva el ancla del artículo; el foco no sale del lector; Esc lo cierra aunque
+  esté activado Subrayar; pulsar dos veces un paso del rastro no retrocede de más.
+- Confirmaciones del examen: un doble clic no confirma.
 
 ## v0.18.0 — «Ver el desarrollo» en temas sin ley literal aparte
 
