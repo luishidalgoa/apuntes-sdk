@@ -280,11 +280,12 @@ export function mountExamenHoja(host, examen, opts = {}){
     if(e.target.closest('#exhDeCero')){
       const aviso = host.querySelector('.exh-retomado');
       preguntar('Se borra lo que llevas contestado en este examen.', 'Empezar de cero', () => {
-        if(!alDia()) return;   // se confirmó sobre otra cosa de la que hay ahora
+        if(corregido || !alDia()) return;   // se confirmó sobre otra cosa de la que hay ahora
         for(const n of Object.keys(marcadas)) delete marcadas[n];
         dudosas.clear(); seg = 0; frac = 0;
         guardar();
-        if(agotado){ parar(); timer = relojDe(tick); cron.textContent = mmss(examen.minutos * 60); }
+        /* Agotado, ya al montar o después, no queda reloj: el de cero es nuevo. */
+        if(examen.minutos){ parar(); timer = relojDe(tick); cron.textContent = mmss(examen.minutos * 60); }
         host.querySelectorAll('input[type=radio]').forEach(i => { i.checked = false; });
         host.querySelectorAll('.exh-op.on').forEach(l => l.classList.remove('on'));
         host.querySelectorAll('.exh-q.dudosa').forEach(a => a.classList.remove('dudosa'));
