@@ -105,20 +105,35 @@ function findAnchor(root, t, a){
                       : root.querySelector('[data-mark-id="' + CSS.escape(a) + '"]');
   } catch (_) { return null; }
 }
+/* Texto que NO cuenta para las posiciones: lo que la interfaz intercala dentro de
+   una superficie subrayable (p. ej. «Comparar con mi resumen» en el lector). */
+const SKIP = '[data-hl-skip]';
+function textLen(el){
+  if(!el.querySelector || !el.querySelector(SKIP)) return el.textContent.length;
+  let n = el.textContent.length;
+  el.querySelectorAll(SKIP).forEach(x => { if(!x.parentElement.closest(SKIP)) n -= x.textContent.length; });
+  return n;
+}
+function rangeLen(r){
+  const f = r.cloneContents();
+  if(f.querySelectorAll) f.querySelectorAll(SKIP).forEach(x => x.remove());
+  return f.textContent.length;
+}
 function offsetTo(anchor, node, off){
   const r = document.createRange();
   r.selectNodeContents(anchor);
   try { r.setEnd(node, off); } catch (_) { return 0; }
-  return r.toString().length;
+  return rangeLen(r);
 }
 
 /* Envuelve [s,e) del texto de `anchor` en <mark.hl data-c>. Trocea por nodo de
    texto; salta el texto ya dentro de un mark. */
-function wrapRange(anchor, s, e, colorKey){
-  if(e <= s) return;
+function wrapRange(anchor, s, e, colorKey, store){
+  if(e <= s) return 0;
   const walker = document.createTreeWalker(anchor, NodeFilter.SHOW_TEXT, null);
   let pos = 0, node; const pieces = [];
   while((node = walker.nextNode())){
+    if(node.parentElement && node.parentElement.closest(SKIP)) continue;
     const len = node.nodeValue.length;
     const start = pos, end = pos + len;
     const inMark = node.parentElement && node.parentElement.closest('mark.hl');
@@ -135,8 +150,10 @@ function wrapRange(anchor, s, e, colorKey){
     range.setStart(node, from); range.setEnd(node, to);
     const mark = document.createElement('mark');
     mark.className = 'hl'; mark.dataset.c = colorKey;
+    if(store != null) mark.dataset.st = store;
     try { range.surroundContents(mark); } catch (_) {}
   }
+  return pieces.length;
 }
 
 /* ---------------- reaplicar / serializar ---------------- */
@@ -152,6 +169,7 @@ export function applyHighlightsInto(root, temaId){
    fuente de escritura tras cualquier cambio (añadir, quitar, recolorear). */
 function serialize(root, storeId){
   if(!root || !storeId) return;
+  if(litMeta.has(root)){ serializeLiteral(root); return; }
   const list = [];
   root.querySelectorAll('mark.hl').forEach(mark => {
     const anch = anchorFor(mark, root);
@@ -223,14 +241,92 @@ export function bindHighlighting(root, tId, { signal } = {}){
   root.addEventListener('click', (e) => doClick(e, root, tId), { capture: true, signal });
 }
 
-/* Superficie secundaria: el panel de "texto literal". Se liga una sola vez (el
-   panel es estable); su storeId cambia con el artículo mostrado (lo fija
-   applyFullTextHighlights). Persiste bajo `<temaId>::ft::<ref>`. */
-let ftStoreId = null;
-const ftStoreFor = (refKey) => (temaId && refKey != null) ? (temaId + '::ft::' + refKey) : null;
-/* Un panel con varios artículos trae uno por `[data-ft-key]`: cada uno es su propia
-   superficie, con el MISMO almacén que el panel de ese artículo suelto. */
-const ftSecciones = (ftRoot) => [...ftRoot.querySelectorAll('[data-ft-key]')];
+/* Superficie secundaria: el texto literal en el lector. Cada artículo es su propia
+   superficie (`[data-ft-key]`, con el cuerpo ENTERO del artículo) y lee varios
+   almacenes a la vez, todos con el formato de siempre:
+     `<temaId>::ft::<artículo>`      posiciones sobre el artículo entero
+     `<temaId>::ft::<art.apartado>`  posiciones sobre el apartado suelto (lo que se
+                                     guardó cuando un apartado se abría solo)
+   Así se ven los mismos subrayados se abra por donde se abra. Cada marca recuerda
+   de qué almacén vino (`data-st`) y vuelve a él, con sus posiciones de origen; lo
+   nuevo se guarda bajo la clave del artículo. */
+const litMeta = new WeakMap();
+const TAG_ENTERO = 'Texto literal completo'.length;
+const TAG_APARTADO = 'Texto literal'.length;
+
+/* Almacenes que caen sobre un artículo: [{ id, delta, lo }]. `delta` suma para pasar
+   de posición guardada a posición en el cuerpo entero. `resolver(clave)` es
+   resolveVerbatim sobre el tema dueño; `inicios[i]` = dónde empieza el apartado i. */
+export function almacenesDe(claves, tId, artKey, resolver, paras, inicios){
+  const pref = tId + '::ft::';
+  const out = [{ id: pref + artKey, delta: 0, lo: 0 }];
+  for(const id of claves){
+    if(id.indexOf(pref) !== 0) continue;
+    const k = id.slice(pref.length);
+    if(k === String(artKey) || k.indexOf('multi:') === 0) continue;
+    const v = resolver(k);
+    if(!v || String(v.artNum) !== String(artKey)) continue;
+    if(!v.para){ out.push({ id, delta: 0, lo: 0 }); continue; }
+    let i = paras.indexOf(v.para);
+    if(i < 0) i = paras.findIndex(p => p.n != null && String(p.n) === String(v.para.n));
+    if(i < 0) continue;
+    out.push({ id, delta: inicios[i] - TAG_APARTADO, lo: TAG_APARTADO });
+  }
+  return out;
+}
+
+export function applyLiteralHighlights(sec, artKey, { temaId: tId, resolver } = {}){
+  const tid = tId || temaId;
+  if(!sec || !tid) return;
+  const aps = [...sec.querySelectorAll('.lx-ap')];
+  const inicios = []; let pos = TAG_ENTERO;
+  for(const ap of aps){ inicios.push(pos); pos += textLen(ap); }
+  const r = resolver(String(artKey));
+  const art = r && r.art;
+  const paras = (art && (art.paragraphs || art.apartados)) || [];
+  const stores = almacenesDe(Object.keys(allMarks()), tid, artKey, resolver, paras, inicios);
+  for(const st of stores){
+    st.fuera = []; st.tapadas = [];
+    for(const m of marksFor(st.id)){
+      if(m.t !== 'root' || m.s < st.lo){ st.fuera.push(m); continue; }
+      if(!wrapRange(sec, m.s + st.delta, m.e + st.delta, m.c, st.id)) st.tapadas.push(m);
+    }
+  }
+  litMeta.set(sec, { stores, full: stores[0].id });
+  const por = marcasPorAlmacen(sec);
+  for(const st of stores) st.foto = JSON.stringify(por.get(st.id) || []);
+}
+
+/* Marcas de la superficie agrupadas por almacén, en posiciones del cuerpo entero. */
+function marcasPorAlmacen(sec){
+  const meta = litMeta.get(sec), por = new Map();
+  sec.querySelectorAll('mark.hl').forEach(mark => {
+    const r = document.createRange();
+    r.selectNodeContents(sec);
+    try { r.setEndBefore(mark); } catch (_) { return; }
+    const s = rangeLen(r);
+    const id = mark.dataset.st || meta.full;
+    if(!por.has(id)) por.set(id, []);
+    por.get(id).push({ s, e: s + mark.textContent.length, c: mark.dataset.c });
+  });
+  return por;
+}
+
+function serializeLiteral(sec){
+  const meta = litMeta.get(sec);
+  const por = marcasPorAlmacen(sec);
+  const todas = [].concat(...por.values());
+  for(const st of meta.stores){
+    const ahora = por.get(st.id) || [];
+    const foto = JSON.stringify(ahora);
+    /* Un subrayado que quedaba tapado por otro de otro almacén se borra con él. */
+    const tapadas = st.tapadas.filter(m => todas.some(x => x.e > m.s + st.delta && x.s < m.e + st.delta));
+    if(foto === st.foto && tapadas.length === st.tapadas.length) continue;
+    st.tapadas = tapadas; st.foto = foto;
+    saveMarks(st.id, st.fuera.concat(tapadas, ahora.map(m => ({ t: 'root', a: '', s: m.s - st.delta, e: m.e - st.delta, c: m.c }))));
+  }
+}
+
 function mouseUpSecciones(secs){
   if(!on) return;
   const sel = window.getSelection();
@@ -238,16 +334,15 @@ function mouseUpSecciones(secs){
   const range = sel.getRangeAt(0);
   let hecho = false;
   for(const sec of secs){
-    if(!range.intersectsNode(sec)) continue;
-    const id = ftStoreFor(sec.getAttribute('data-ft-key'));
-    if(!id) continue;
-    if(eraseMode){ eraseInRange(sec, range); serialize(sec, id); hecho = true; continue; }
+    if(!litMeta.has(sec) || !range.intersectsNode(sec)) continue;
+    if(eraseMode){ eraseInRange(sec, range); serializeLiteral(sec); hecho = true; continue; }
     /* la parte de la selección que cae dentro de esta sección */
-    const s = sec.contains(range.startContainer) ? offsetTo(sec, range.startContainer, range.startOffset) : 0;
-    const e = sec.contains(range.endContainer) ? offsetTo(sec, range.endContainer, range.endOffset) : sec.textContent.length;
-    if(e <= s || !sec.textContent.slice(s, e).replace(/\s+/g, '')) continue;
-    wrapRange(sec, s, e, activeColor);
-    serialize(sec, id);
+    const s = sec.contains(range.startContainer) ? offsetTo(sec, range.startContainer, range.startOffset)
+      : (range.comparePoint(sec, 0) < 0 ? textLen(sec) : 0);
+    const e = sec.contains(range.endContainer) ? offsetTo(sec, range.endContainer, range.endOffset) : textLen(sec);
+    if(e <= s) continue;
+    if(!wrapRange(sec, s, e, activeColor)) continue;
+    serializeLiteral(sec);
     hecho = true;
   }
   if(hecho){ sel.removeAllRanges(); suppressClick = true; }
@@ -255,23 +350,11 @@ function mouseUpSecciones(secs){
 export function bindFullTextHighlighting(ftRoot){
   if(!ftRoot) return;
   ftRoot.addEventListener('mousedown', onMouseDown);
-  ftRoot.addEventListener('mouseup', () => {
-    const secs = ftSecciones(ftRoot);
-    if(secs.length) mouseUpSecciones(secs);
-    else doMouseUp(ftRoot, ftStoreId);
-  });
+  ftRoot.addEventListener('mouseup', () => mouseUpSecciones([...ftRoot.querySelectorAll('[data-ft-key]')]));
   ftRoot.addEventListener('click', (e) => {
     const sec = e.target.closest && e.target.closest('[data-ft-key]');
-    if(sec) doClick(e, sec, ftStoreFor(sec.getAttribute('data-ft-key')));
-    else doClick(e, ftRoot, ftStoreId);
+    if(sec && litMeta.has(sec)) doClick(e, sec, litMeta.get(sec).full);
   }, { capture: true });
-}
-export function applyFullTextHighlights(ftRoot, refKey){
-  ftStoreId = ftStoreFor(refKey);
-  if(!ftRoot || !ftStoreId) return;
-  const secs = ftSecciones(ftRoot);
-  if(!secs.length){ applyHighlightsInto(ftRoot, ftStoreId); return; }
-  for(const sec of secs) applyHighlightsInto(sec, ftStoreFor(sec.getAttribute('data-ft-key')));
 }
 
 /* ---------------- activar / desactivar ---------------- */
