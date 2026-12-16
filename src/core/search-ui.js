@@ -5,6 +5,7 @@
    Si la consulta parece una PREGUNTA en lenguaje natural, ofrece responder con
    IA (mini-RAG: recupera los puntos relevantes y la IA responde citándolos). */
 import { registerLayer } from './modal-stack.js';
+import { closeExam } from '../views/examen.js';
 import { searchContent, normalize, warmIndex, anclaDeResultado } from './content-index.js';
 import { isQuestion, keyTerms, askTemario } from './search-ask.js';
 import { esc } from './dom.js';
@@ -121,7 +122,8 @@ function paintActive(scroll){
 function goto(e){
   if(!e) return;
   closeSearch();
-  navigate({ name: 'tema', temaId: e.temaId, anchor: anclaDeResultado(e, lastQuery) });
+  const destino = { name: 'tema', temaId: e.temaId, anchor: anclaDeResultado(e, lastQuery) };
+  closeExam(() => navigate(destino));   // con el examen abierto, antes se retira su entrada de historial
 }
 function select(i){ goto(results[i]); }
 function gotoRef(i){ goto(citedRefs[i]); }

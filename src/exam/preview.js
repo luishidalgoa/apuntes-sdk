@@ -121,6 +121,7 @@ export function openRefPreview(q, i){
 
 let cardEl = null;
 export function closeRefPreview(){
+  if(!overlay) return;
   overlay.classList.remove('open');
   if(cardEl){ cardEl.style.transform = ''; }
   bodyEl.innerHTML = '';

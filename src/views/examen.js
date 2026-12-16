@@ -3,11 +3,16 @@
    MATERIA cuando se abre desde una materia (o un tema suyo); global desde la
    portada. Reanuda donde lo dejaste mientras no cambie la materia ("Nuevo
    examen" reinicia). Temporizador opcional, asistente IA y vista previa del
-   temario (drawer/sheet) sin salir del examen. */
+   temario (drawer/sheet) sin salir del examen.
+
+   Historial, como en el lector (core/lector.js): abrirlo es una entrada
+   `history.pushState` con la MISMA URL y `{__examen: 1}`, así que Atrás lo cierra
+   sin que el router se entere. Al cerrarlo por cualquier otro medio se retrocede
+   esa entrada. */
 import { allTemas, temasOfMateria, bloqueOf, hasBloques, materiaOf, hasMaterias } from '../registry.js';
 import { config } from '../config.js';
 import { renderAiPanel } from '../exam/ai.js';
-import { openRefPreview, questionRefs, refLabel, resolveQuestionRef } from '../exam/preview.js';
+import { openRefPreview, closeRefPreview, questionRefs, refLabel, resolveQuestionRef } from '../exam/preview.js';
 import { markLevel, precargarDeclaradas, NIVEL_OMITIR, TEMA_MARK_KEY } from '../core/marks.js';
 import { anchorId } from '../config.js';
 import { registerLayer } from '../core/modal-stack.js';
@@ -317,10 +322,7 @@ function showExamSetup(initialTema){
     + '</div>';
 
   const verOfi = examBody.querySelector('#examVerOficiales');
-  if(verOfi) verOfi.addEventListener('click', () => {
-    closeExam();                         // el overlay no debe quedar detrás de la ruta
-    location.hash = '#/examenes';
-  });
+  if(verOfi) verOfi.addEventListener('click', () => irA('#/examenes'));
 
   const allCb = examBody.querySelector('#examTemaAll');
   const temaCbs = [...examBody.querySelectorAll('.exam-tema-cb')];
@@ -587,6 +589,59 @@ function syncNewBtn(){
   if(btn) btn.hidden = !examState;
 }
 
+/* ---------- historial ---------- */
+let empujada = false;              // hay una entrada nuestra por encima de la página
+let hashAlAbrir = '', yDetras = 0;
+let viajando = null, tViaje = null;   // history.go(-1) propio en curso: qué hacer al llegar
+let enCola = null;                    // lo pedido mientras tanto
+
+const estaAbierto = () => !!overlay && overlay.classList.contains('open');
+function empujar(){
+  empujada = false;
+  try {
+    window.history.pushState(Object.assign({}, window.history.state || {}, { __examen: 1 }), '');
+    empujada = true;
+  } catch(e){ /* sin historial: se cierra con los botones */ }
+}
+function viajar(despues){
+  viajando = despues || (() => {});
+  clearTimeout(tViaje);
+  tViaje = setTimeout(llegar, 4000);   // red por si el popstate no llega
+  window.history.go(-1);
+}
+function llegar(){
+  clearTimeout(tViaje);
+  const f = viajando; viajando = null;
+  if(f) f();
+  if(enCola){ const c = enCola; enCola = null; c(); }
+}
+function alPop(ev){
+  const marcada = !!(ev.state && ev.state.__examen);
+  if(viajando){ llegar(); return; }
+  if(estaAbierto()){
+    if(empujada && !marcada){ empujada = false; ocultar(); }
+    return;
+  }
+  /* Adelante hacia un examen ya cerrado, o Atrás hasta la entrada que dejó debajo
+     un cambio de ruta hecho con el examen abierto. */
+  if(marcada) viajar();
+}
+/* Salir del examen hacia una ruta: primero se retira su entrada, luego se navega. */
+function irA(destino){
+  closeExam(() => {
+    if(location.hash === destino) window.dispatchEvent(new window.Event('hashchange'));
+    else location.hash = destino;
+  });
+}
+function alPulsarEnlace(e){
+  if(!estaAbierto() || e.defaultPrevented || e.button > 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const a = e.target && e.target.closest && e.target.closest('a[href^="#/"]');
+  if(!a || !a.closest('#examOverlay, #refPreviewOverlay') || (a.target && a.target !== '_self')) return;
+  e.preventDefault();
+  closeRefPreview();
+  irA(a.getAttribute('href'));
+}
+
 /* ---------- overlay: montaje, apertura (con ámbito) y cierre ---------- */
 export function mountExamOverlay(shell){
   shell.insertAdjacentHTML('beforeend', `
@@ -605,19 +660,34 @@ export function mountExamOverlay(shell){
   sheet = overlay.querySelector('.exam-sheet');
   examBody = overlay.querySelector('#examBody');
   titleEl = overlay.querySelector('#examSheetTitle');
-  overlay.querySelector('.exam-sheet-close').addEventListener('click', closeExam);
+  overlay.querySelector('.exam-sheet-close').addEventListener('click', () => closeExam());
   overlay.addEventListener('click', (e) => { if(e.target === overlay) closeExam(); });
+  empujada = false; viajando = enCola = null;
+  document.addEventListener('click', alPulsarEnlace, true);
+  if(window.addEventListener){
+    window.addEventListener('popstate', alPop);
+    /* Cambio de ruta por fuera del examen: se cierra sin tocar el historial. */
+    window.addEventListener('hashchange', () => {
+      if(estaAbierto() && location.hash !== hashAlAbrir){ empujada = false; ocultar(); }
+    });
+  }
+  try {
+    const st = window.history && window.history.state;
+    if(st && st.__examen) viajar();   // recarga con el examen abierto
+  } catch(e){}
   overlay.querySelector('#examNewBtn').addEventListener('click', nuevoExamen);
   installSheetDrag(overlay.querySelector('.exam-sheet-grip'), sheet);
   /* La página se va: se apunta la fracción de segundo que llevaba corrida. */
   if(window.addEventListener) window.addEventListener('pagehide', guardarReloj);
-  registerLayer({ isOpen: () => overlay.classList.contains('open'), close: closeExam, priority: 30 });
+  registerLayer({ isOpen: estaAbierto, close: () => closeExam(), priority: 30 });
 }
 
 /* context: { materiaId?, temaId? }. Reanuda si la materia no cambia y hay
    examen en curso; si cambia el ámbito (o es la 1ª vez), arranca en setup. */
 export function openExam(context = {}){
   if(!overlay) return;
+  if(viajando){ enCola = () => openExam(context); return; }
+  const estaba = estaAbierto();
   const materiaId = context.materiaId || null;
   if(currentScope === undefined || materiaId !== currentScope){
     if(currentScope !== undefined){
@@ -640,13 +710,33 @@ export function openExam(context = {}){
   syncNewBtn();
   sheet.style.transform = '';
   overlay.classList.add('open');
+  if(!estaba){
+    hashAlAbrir = location.hash;
+    yDetras = window.scrollY || 0;
+    empujar();
+  }
 }
 
-export function closeExam(){
+function ocultar(){
   guardarReloj();
   clearExamTimer();   // pausa el temporizador mientras está oculto
+  if(!estaAbierto()) return;
   overlay.classList.remove('open');
   sheet.style.transform = '';
+  closeRefPreview();
+  if(location.hash === hashAlAbrir && Math.abs((window.scrollY || 0) - yDetras) > 1) window.scrollTo({ top: yDetras, behavior: 'instant' });
+}
+
+/* `despues` (opcional) se ejecuta con el examen ya cerrado y su entrada de historial retirada. */
+export function closeExam(despues){
+  const f = typeof despues === 'function' ? despues : null;
+  if(viajando){ enCola = f; return; }
+  if(!estaAbierto()){ if(f) f(); return; }
+  const volver = empujada;
+  empujada = false;
+  ocultar();
+  if(volver) viajar(f);
+  else if(f) f();
 }
 
 /* Bottom-sheet arrastrable en móvil (en escritorio el grip está oculto): tirar
