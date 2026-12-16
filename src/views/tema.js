@@ -233,11 +233,16 @@ export const temaViewFactory = {
 
         /* Nav responsive: dock móvil (Temas·Buscar·Examen·Más) + hoja "Más"
            con Volver/Marcapáginas/Subrayar/Opciones; isla en tablet. */
+        /* antes de mountResponsiveNav, que en móvil se los lleva a la hoja «Más» */
+        const rotulables = {
+          opciones: root.querySelector('#optsBtn'),
+          volver: root.querySelector('nav.controls .nav-left > a.btn.ghost'),
+        };
         const respNav = mountResponsiveNav(root.querySelector('nav.controls'), {
           sheetSelectors: ['.nav-left > a.btn.ghost', '#bookmarkBtn', '#highlightBtn', '.nav-right .opts-wrap:not(.lec-ind-wrap)']
         });
         /* En lectura y desde 1100 px, la barra y el «dónde estás» son una sola cabecera. */
-        const cabecera = lectura ? mountCabecera(root.querySelector('nav.controls'), root.querySelector('#lecRastro')) : null;
+        const cabecera = lectura ? mountCabecera(root.querySelector('nav.controls'), root.querySelector('#lecRastro'), rotulables) : null;
 
         root.querySelector('#startGamesBtn').addEventListener('click', () => {
           opts.close();

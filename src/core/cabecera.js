@@ -8,7 +8,9 @@
 
 const MQ = '(min-width: 1100px)';
 
-export function mountCabecera(nav, rastro){
+/* `opciones` y `volver` los pasa quien monta, cogidos ANTES de mountResponsiveNav: a
+   760 px o menos están en la hoja «Más», fuera del nav, y buscándolos aquí saldrían null. */
+export function mountCabecera(nav, rastro, { opciones, volver } = {}){
   if(!nav || !rastro || !window.matchMedia) return null;
   const izq = nav.querySelector('.nav-left');
   if(!izq) return null;
@@ -16,11 +18,10 @@ export function mountCabecera(nav, rastro){
   /* Botones que en la cabecera se quedan solo con icono (o con el texto acortado):
      llevan title y aria-label mientras dura, y al salir se deja todo como estaba. */
   const rotulos = [
-    [nav.querySelector('#optsBtn'), 'Opciones'],
+    [opciones, 'Opciones'],
     [rastro.querySelector('#lecAnterior'), 'Anterior'],
     [rastro.querySelector('#lecSiguiente'), 'Siguiente'],
   ].filter(([el]) => el);
-  const volver = izq.querySelector('a.btn.ghost');
   const nombreVolver = volver ? volver.textContent.replace(/\s+/g, ' ').trim() : '';
 
   let hueco = null;   // marca el sitio del rastro en la página
