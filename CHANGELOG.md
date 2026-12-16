@@ -7,6 +7,19 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.19.3 — Atrás cierra el examen
+
+- **Atrás cierra el examen por temas.** Con el examen abierto, Atrás cambiaba de página y
+  el examen se quedaba encima con el reloj corriendo. Ahora se comporta como el lector de
+  la ley: abrirlo es una entrada de historial con la misma URL, Atrás lo cierra y te deja
+  en la misma página y el mismo scroll, y cerrarlo con la X, Esc, fuera o arrastrando retira
+  esa entrada. Si la ruta cambia por otro lado, el examen se cierra; lo que navega desde
+  dentro (convocatorias, «Ir al tema», el buscador) retira antes la entrada.
+- Con el examen abierto, la página de detrás queda inerte. Con el buscador o la vista previa
+  del temario encima, Atrás los cierra a ellos y el examen sigue.
+- `closeExam(despues)` admite una función que se ejecuta con el examen cerrado y el
+  historial ya asentado.
+
 ## v0.19.2 — el reloj del examen sigue al cerrar y volver a abrir
 
 - Examen con temporizador: cerrar el examen y volver a abrirlo sin recargar dejaba el reloj
