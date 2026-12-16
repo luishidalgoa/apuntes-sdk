@@ -1298,5 +1298,208 @@ seccion('P52 · resumen: rótulo de las referencias del pie');
   ok(/\.card\.card--lectura\.card--lec-resumen > table\{max-width:100%\}/.test(css), 'P52 una tabla suelta no se sale de su columna');
 }
 
+/* ====================== Lectura con cuerpo de resumen y desarrollo ====================== */
+const DES = { card: { variante: 'lectura', cuerpo: 'resumen-desarrollo' } };
+const conArt = Object.entries(TARJETAS).filter(([, c]) => c.artNums && c.artNums.some(k => SECCIONES[k]));
+
+seccion('P53 · desarrollo: texto, id e identidad iguales a lectura y al modelo base');
+for(const m of ['A', 'B']){
+  for(const [nombre, c] of Object.entries(TARJETAS)){
+    const lec = pintar(motor(m, LEC), c), des = pintar(motor(m, DES), c), clave = `${m}:${nombre}`;
+    ok(des.text === SNAP[clave].text, `P53 ${clave} textContent distinto del de la v0.13.2 (subrayados)`);
+    ok(ids(des.card) === ids(lec.card), `P53 ${clave} conjunto de id distinto`);
+    ok(des.card.getAttribute('data-mark-id') === lec.card.getAttribute('data-mark-id'), `P53 ${clave} data-mark-id distinto`);
+  }
+}
+
+seccion('P54 · desarrollo: lo que se ve, lo que queda oculto y el pie');
+for(const [nombre, c] of conLiteral){
+  const r = pintar(motor('B', DES), c);
+  const x = r.card;
+  ok(x.classList.contains('card--lectura') && x.classList.contains('card--lec-resumen') && x.classList.contains('card--lec-desarrollo') && x.getAttribute('data-cuerpo') === 'resumen-desarrollo', `P54 ${nombre}: clases`);
+  ok(!x.hasAttribute('data-cuerpo-respaldo'), `P54 ${nombre}: ya no cae en sin-literal`);
+  const d = x.querySelector('.desc');
+  ok(d && !d.hasAttribute('hidden') && !d.querySelector('.desc-resto'), `P54 ${nombre}: el desc se ve entero`);
+  ok(x.querySelector('.puntos').hasAttribute('hidden'), `P54 ${nombre}: los apartados van ocultos`);
+  ok(!x.querySelector('.lec-lit') && !x.querySelector('.lec-ap'), `P54 ${nombre}: sin acceso al literal (no lo hay)`);
+  const pie = x.querySelector('.lec-pie');
+  ok(pie && pie === x.lastElementChild && pie.textContent === '' && [...pie.querySelectorAll('button')].every(b => b.getAttribute('aria-label')), `P54 ${nombre}: el pie cierra la tarjeta, sin texto y con aria-label`);
+  const abre = pie.querySelector(':scope > .lec-des') || [...pie.children].find(h => h.classList.contains('lec-des'));
+  ok(abre && abre.getAttribute('aria-expanded') === 'false' && abre.getAttribute('aria-label') === 'Ver el desarrollo', `P54 ${nombre}: «Ver el desarrollo» cerrado`);
+  const cierra = x.querySelector('.puntos .lec-des-fin .lec-des');
+  ok(cierra && cierra.getAttribute('aria-label') === 'Cerrar el desarrollo' && cierra.textContent === '', `P54 ${nombre}: cierre al final del desarrollo`);
+  ok(x.querySelectorAll('.puntos button:not(.lec-des):not(.anum):not(.art-hd-num):not(.ref-tag)').length === 0, `P54 ${nombre}: el desarrollo no mete más botones`);
+  for(const b of x.querySelectorAll('.lec-des-ap')) ok(!!x.querySelector('[id="' + b.getAttribute('data-ir') + '"]'), `P54 ${nombre}: ${b.getAttribute('data-ir')} existe en la tarjeta`);
+}
+{
+  const E = motor('B', DES);
+  const uno = pintar(E, TARJETAS.conIllusYPregunta).card;
+  ok([...uno.querySelectorAll('.lec-des-ap')].map(b => b.getAttribute('data-ir') + '/' + b.getAttribute('data-lab')).join('|') === 'art-K-1/1|art-K-2/2', 'P54 un acceso por apartado con el id del apartado');
+  ok(uno.querySelector('.lec-aps').getAttribute('data-lab') === 'Por apartado', 'P54 rótulo de la fila');
+  const dos = pintar(E, TARJETAS.dosClaves).card;
+  ok([...dos.querySelectorAll('.lec-aps')].map(f => f.getAttribute('data-lab')).join('|') === 'Art. K|Art. M', 'P54 varias claves: una fila por artículo (también el de un solo apartado)');
+  ok(!pintar(E, TARJETAS.sinIllusSinPregunta).card.querySelector('.lec-aps'), 'P54 un solo artículo de texto corrido: sin fila');
+  ok(pintar(E, { sig: '1', name: 'n', artNums: ['K', 'L'], desc: 'Desc dos.' }).card.querySelectorAll('.lec-des-ap[data-ir="art-L"]').length === 1, 'P54 artículo sin apartados entre varios: tiene su acceso');
+  const ex = pintar(E, TARJETAS.conExtra).card;
+  ok(ex.querySelector('table.tb') && !ex.querySelector('table.tb').closest('[hidden]'), 'P54 el extra se ve');
+  /* el desarrollo contiene lo que vivía en los apartados: tablas, listas y refs */
+  const secs = { ...SECCIONES, T: { title: 'T', apartados: [
+    { n: '1', text: 'Tabla: <table class="tt"><tr><td>celda interna</td></tr></table>' },
+    { n: '2', text: 'Remite al artículo 5 de otra.', refs: [{ t: 'artículo 5', r: 'T9-5' }] } ] } };
+  const E2 = { ...motor('B', DES), sections: secs, source: secs };
+  const r = pintar(E2, { sig: '1', name: 'n', artNums: ['T'], desc: 'Desc con texto.' });
+  ok(r.card.querySelector('.puntos table.tt') && r.card.querySelector('.puntos').hasAttribute('hidden'), 'P54 la tabla de un apartado vive en el desarrollo');
+  ok([...r.card.querySelectorAll('.lec-refs .ref-tag')].map(b => b.getAttribute('data-ref')).join() === 'T9-5', 'P54 la referencia saliente sale en el pie');
+  ok(r.card.querySelectorAll('.puntos .ref-tag').length === 1, 'P54 y sigue en su frase');
+}
+
+seccion('P55 · desarrollo: con literal para todo, igual que el resumen; mezclado, desarrollo');
+for(const [nombre, c] of conLiteral){
+  const d = pintar(motor('A', DES), c), r = pintar(motor('A', RES), c);
+  ok(d.html === r.html, `P55 A:${nombre}: con literal es idéntico a cuerpo resumen`);
+  ok(!d.card.classList.contains('card--lec-desarrollo'), `P55 A:${nombre}: sin clase de desarrollo`);
+}
+{
+  const E = { ...motor('A', DES), source: { K: SOURCE_A.K } };
+  const r = pintar(E, TARJETAS.dosClaves).card;
+  ok(r.classList.contains('card--lec-desarrollo') && !r.hasAttribute('data-cuerpo-respaldo'), 'P55 una clave con literal y otra sin él: desarrollo');
+  ok(!!r.querySelector('.puntos button.anum[data-ref="K.1"]') && !r.querySelector('.puntos button.anum[data-ref="M.1"]'), 'P55 dentro, el número de K sigue llevando a su literal y el de M no');
+  const ap = pintar(motor('A', DES), { ...TARJETAS.conIllusYPregunta, cuerpo: 'apartados' });
+  ok(ap.html === pintar(motor('A', LEC), { ...TARJETAS.conIllusYPregunta, cuerpo: 'apartados' }).html, 'P55 card.cuerpo apartados vuelve a la lectura de siempre');
+  ok(pintar(motor('B', LEC), { ...TARJETAS.conIllusYPregunta, cuerpo: 'resumen-desarrollo' }).html === pintar(motor('B', DES), TARJETAS.conIllusYPregunta).html, 'P55 una sola tarjeta puede pedir desarrollo');
+}
+
+seccion('P56 · desarrollo: respaldos y valores inválidos');
+{
+  const lecDe = (m, c) => pintar(motor(m, LEC), c);
+  for(const c of [{ sig: '1', name: 'n', artNums: ['K'], truco: 't' }, { sig: '1', name: 'n', artNums: ['K'], desc: '  ' }, TARJETAS.soloPregunta]){
+    const r = pintar(motor('B', DES), c);
+    ok(r.card.getAttribute('data-cuerpo-respaldo') === 'sin-desc' && r.html.replace(' data-cuerpo-respaldo="sin-desc"', '') === lecDe('B', c).html, 'P56 sin desc: lectura de siempre y rastro sin-desc');
+  }
+  for(const c of [TARJETAS.sinArtNums, TARJETAS.claveInexistente]){
+    const r = pintar(motor('B', DES), c), l = lecDe('B', c);
+    ok(r.html === l.html, 'P56 ' + c.name + ': igual que la lectura (respaldo)');
+  }
+  const r = pintar(motor('B', { card: { variante: 'lectura', cuerpo: 'Resumen-Desarrollo' } }), TARJETAS.conIllusYPregunta);
+  ok(r.card.getAttribute('data-cuerpo-invalido') === 'Resumen-Desarrollo' && !r.card.querySelector('.lec-pie'), 'P56 valor inválido: rastro y lectura de siempre');
+  /* lo que ya estaba publicado no cambia: 'resumen' sin literal sigue cayendo a sin-literal */
+  for(const [nombre, c] of conLiteral){
+    const x = pintar(motor('B', RES), c);
+    ok(x.card.getAttribute('data-cuerpo-respaldo') === 'sin-literal' && !x.card.querySelector('.lec-des'), `P56 B:${nombre} cuerpo resumen sigue igual`);
+  }
+}
+for(const m of ['A', 'B']){
+  for(const [nombre, c] of Object.entries(TARJETAS)){
+    ok(!/lec-des|lec-pie/.test(pintar(motor(m, LEC), c).html), `P56 ${m}:${nombre} lectura sin opción lleva restos de desarrollo`);
+    ok(!/lec-des/.test(pintar(motor(m, RES), c).html), `P56 ${m}:${nombre} cuerpo resumen lleva restos de desarrollo`);
+    ok(pintar(motor(m, { card: { cuerpo: 'resumen-desarrollo' } }), c).html === SNAP[m + ':' + nombre].html, `P56 ${m}:${nombre} desarrollo sin lectura debe ser el modelo base`);
+    ok(pintar(motor(m, { card: { variante: 'texto-unico', cuerpo: 'resumen-desarrollo' } }), c).html === SNAP_U[m + ':' + nombre].html, `P56 ${m}:${nombre} desarrollo en texto-unico no hace nada`);
+  }
+}
+
+seccion('P57 · desarrollo: abrir, cerrar y anclas');
+{
+  const { revealAnchor, setDesarrollo } = await import('../../src/core/panels.js');
+  let destino = null;
+  window.HTMLElement.prototype.scrollIntoView = function(o){ destino = [this, o && o.block]; };
+  document.body.innerHTML = '';
+  const l = pintar(motor('B', DES), TARJETAS.dosClaves);
+  document.body.appendChild(l.caja);
+  const x = l.card, pu = x.querySelector('.puntos');
+  const botones = () => [...x.querySelectorAll('.lec-des')].map(b => b.getAttribute('aria-expanded')).join();
+  const antes = x.textContent;
+  ok(setDesarrollo(x, true) && !pu.hasAttribute('hidden') && botones() === 'true,true', 'P57 abrir quita hidden y marca los botones');
+  ok(x.querySelector('.lec-pie > .lec-des').getAttribute('aria-label') === 'Cerrar el desarrollo', 'P57 abierto, el botón del pie ofrece cerrar');
+  ok(setDesarrollo(x, false) && pu.hasAttribute('hidden') && botones() === 'false,false' && x.querySelector('.lec-pie > .lec-des').getAttribute('aria-label') === 'Ver el desarrollo', 'P57 cerrar lo deja como estaba');
+  ok(x.textContent === antes, 'P57 abrir y cerrar no cambia el textContent');
+  ok(setDesarrollo(pintar(motor('A', RES), TARJETAS.conIllusYPregunta).card, true) === false, 'P57 una tarjeta sin desarrollo no hace nada');
+  /* un apartado abre el desarrollo y se centra; el primer bloque lleva a la tarjeta sin abrir */
+  for(const a of ['art-K', 'K']){
+    destino = null; setDesarrollo(x, false);
+    ok(revealAnchor(a, { flash: false }) === true && destino && destino[0] === x && destino[1] === 'start' && pu.hasAttribute('hidden'), 'P57 ' + a + ': lleva a la tarjeta y no abre');
+  }
+  for(const a of ['art-K-2', 'art-M', 'art-M-1']){
+    destino = null; setDesarrollo(x, false);
+    ok(revealAnchor(a, { flash: false }) === true && !pu.hasAttribute('hidden') && botones() === 'true,true', 'P57 ' + a + ': abre el desarrollo');
+    ok(destino && destino[0].id === a && destino[1] === 'center', 'P57 ' + a + ': va al apartado, que ya se ve');
+  }
+  document.body.innerHTML = '';
+  const SEL = readFileSync(join(AQUI, '../../src/core/panels.js'), 'utf8');
+  ok(/closest\('\.lec-des, \.lec-des-ap'\)/.test(SEL), 'P57 la delegación de clics atiende .lec-des y .lec-des-ap');
+}
+
+seccion('P58 · desarrollo: subrayados guardados, buscador y glosario');
+{
+  const c = TARJETAS.conIllusYPregunta;
+  /* lo que pintaba la v0.16.0 para esta tarjeta (respaldo sin-literal) */
+  const v16 = pintar(motor('B', RES), c), des = pintar(motor('B', DES), c);
+  ok(v16.text === des.text && ids(v16.card) === ids(des.card), 'P58 mismo texto e id que lo que pintaba la v0.16.0');
+  /* los subrayados son posiciones de carácter dentro de la tarjeta (desc) o de un id (apartado) */
+  for(const frase of ['frase única gamma', 'Truco de K']){
+    const i = v16.text.indexOf(frase);
+    ok(i >= 0 && des.text.slice(i, i + frase.length) === frase, `P58 «${frase}» conserva su posición dentro de la tarjeta`);
+  }
+  const av = v16.card.querySelector('#art-K-1'), ad = des.card.querySelector('#art-K-1');
+  ok(ad && ad.textContent === av.textContent && ad.closest('.puntos[hidden]'), 'P58 el apartado conserva su id y su texto, dentro del desarrollo');
+  const css = readFileSync(join(AQUI, '../../styles/lectura.css'), 'utf8');
+  ok(/\.card--lec-desarrollo:has\(> \.puntos\[hidden\] mark\.hl\) > \.lec-pie > \.lec-des::after\{content:" · con subrayados"/.test(css), 'P58 un desarrollo cerrado con subrayados lo avisa en su botón');
+}
+{
+  const { setRegistry } = await import('../../src/registry.js');
+  const { buildIndex, invalidateIndex } = await import('../../src/core/content-index.js');
+  setRegistry([{ id: 'tp58', titulo: 'T', k: 'Tema 1', renderContent: (el) => {
+    el.innerHTML = '<div id="g58"></div>';
+    renderCardTreesInto(el, motor('B', DES), [{ containerId: 'g58', cls: 'c-test', cards: [TARJETAS.conIllusYPregunta] }]);
+  } }]);
+  invalidateIndex();
+  const e = buildIndex().find(z => z.title.includes('Con dibujo y pregunta'));
+  ok(e && e.text.includes('frase única gamma') && e.text.includes('frase única alfa') && e.text.indexOf('frase única gamma') < e.text.indexOf('frase única alfa'), 'P58 el buscador indexa el desc y, tras él, los apartados');
+  ok(e && e.anchor === 'art-K' && !e.text.includes('AB'), 'P58 ancla del resultado intacta y dibujo oculto sin indexar');
+  invalidateIndex();
+}
+{
+  const walkerReal = document.createTreeWalker;
+  document.createTreeWalker = (raiz, _que, filtro) => {
+    const nodos = [];
+    (function rec(n){ for(const h of n.childNodes){ if(h.nodeType === 3){ if(!filtro || filtro.acceptNode(h) === 1) nodos.push(h); } else rec(h); } })(raiz);
+    let i = 0;
+    return { nextNode: () => nodos[i++] || null };
+  };
+  const { wrapGlossary } = await import('../../src/core/glossary.js');
+  const secs = { Q: { title: 'Q', apartados: [{ n: '1', text: 'El RGPD en el apartado.' }] } };
+  const r = pintar({ ...motor('B', DES), sections: secs, source: secs }, { sig: '1', name: 'n', artNums: ['Q'], desc: 'El RGPD manda aquí.' });
+  const antes = r.card.textContent;
+  wrapGlossary(r.caja, { glossary: { RGPD: 'Reglamento general de protección de datos' } });
+  ok(!!r.caja.querySelector('.desc .acro') && !!r.caja.querySelector('.puntos .acro'), 'P58 el glosario envuelve el desc y el desarrollo');
+  ok(r.card.textContent === antes && r.card.querySelector('.lec-pie').textContent === '', 'P58 el glosario no mete texto ni toca el pie');
+  document.createTreeWalker = walkerReal;
+}
+
+seccion('P59 · desarrollo: la vista y la hoja de estilos');
+{
+  localStorage._d.clear();
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  simularGeometria(); Y27 = 0;
+  montarLectura(ID27);
+  renderCardTreesInto(document, motor('B', DES), [{ containerId: 'g27', cls: 'c', cards: [
+    { ...TARJETAS.conIllusYPregunta, markId: 'd1' }, { ...TARJETAS.dosClaves, markId: 'd2' }, { ...TARJETAS.sinIllusSinPregunta, markId: 'd3' }
+  ] }]);
+  const textos = [...document.querySelectorAll('#temaContent .card')].map(c => c.textContent);
+  const ac = new AbortController();
+  mountLectura(document, ID27, { signal: ac.signal });
+  ok(document.getElementById('lecDonde').textContent === '1 de 3', 'P59 «1 de 3»');
+  ok(document.querySelectorAll('#lecIndice li.lec-i-ep').length === 3, 'P59 los tres puntos salen en el índice');
+  ok([...document.querySelectorAll('#temaContent .card')].every((c, i) => c.textContent === textos[i]), 'P59 montar la vista no cambia el textContent');
+  ac.abort();
+  document.body.innerHTML = '';
+  localStorage._d.clear();
+}
+{
+  const css = readFileSync(join(AQUI, '../../styles/lectura.css'), 'utf8');
+  ok(/\.card\.card--lectura\.card--lec-desarrollo > \.puntos\{order:8/.test(css), 'P59 el desarrollo va después del pie');
+  ok(/\.lec-des::before\{content:"Ver el desarrollo"/.test(css) && /\.lec-des\[aria-expanded="true"\]::before\{content:"Cerrar el desarrollo"\}/.test(css), 'P59 rótulos por content');
+  ok(/@media print\{\s*\.card--lec-desarrollo > \.puntos\[hidden\]\{display:block !important\}/.test(css), 'P59 al imprimir el desarrollo sale');
+}
+
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);
 process.exit(fallos ? 1 : 0);
