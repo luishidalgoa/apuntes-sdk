@@ -7,7 +7,7 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar
+## v0.17.0 — página de materia en estantería
 
 Vista de materia **«Estantería»**: la página `#/materia/<id>` con los temas como librillos
 sobre baldas, una por bloque, y una barra lateral con buscador, Plan de estudio, Exámenes
