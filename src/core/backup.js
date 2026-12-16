@@ -2,7 +2,10 @@
    marcapáginas, notas…) — export / import de un fichero JSON. Como no hay
    backend, es la red de seguridad para no perder el trabajo: el usuario exporta
    un JSON (lo guarda donde quiera) y lo importa para restaurar, en cualquier
-   navegador o dispositivo. Respalda TODAS las claves de localStorage de la app. */
+   navegador o dispositivo. Respalda TODAS las claves de localStorage de la app,
+   salvo los exámenes a medias (examen-guardado.js). */
+
+import { PREFIJO_EXAMEN } from './examen-guardado.js';
 
 const FORMAT = 'apuntes-backup';
 const VERSION = 1;
@@ -12,6 +15,7 @@ export function buildBackup(appName){
   const data = {};
   for(let i = 0; i < localStorage.length; i++){
     const k = localStorage.key(i);
+    if(k.startsWith(PREFIJO_EXAMEN)) continue;
     data[k] = localStorage.getItem(k);
   }
   return { format: FORMAT, version: VERSION, app: appName || 'apuntes', exportedAt: new Date().toISOString(), data };
@@ -23,6 +27,7 @@ export function applyBackup(payload){
   if(!data || typeof data !== 'object') return 0;
   let n = 0;
   for(const k of Object.keys(data)){
+    if(k.startsWith(PREFIJO_EXAMEN)) continue;
     try { localStorage.setItem(k, data[k]); n++; } catch (_) {}
   }
   return n;

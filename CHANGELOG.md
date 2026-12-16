@@ -7,6 +7,21 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.19.1 — el examen a medias aguanta recargar la página
+
+**Un examen a medias aguanta recargar la página** y cerrar la pestaña.
+
+- Examen por temas: vuelven las mismas preguntas en el mismo orden, con sus opciones en el
+  mismo orden, lo contestado, la pregunta actual y los aciertos. Con temporizador, cada
+  pregunta conserva los segundos que le quedaban (también al ir a Anterior y volver).
+- Exámenes oficiales y simulacros: vuelven lo marcado, las dudosas y el reloj.
+- Con el mismo examen abierto en dos pestañas, la que se ha quedado atrás se pone al día
+  antes de escribir o borrar: no pisa lo contestado ni resucita un examen terminado.
+- Se guarda en `localStorage`, una clave por examen (`apuntes-examen:banco:<materia>`,
+  `apuntes-examen:hoja:<id>`), y se borra al terminar, corregir o descartar. No entra en la
+  copia de seguridad. Si lo guardado está corrupto, es de otra versión o sus preguntas han
+  cambiado, o no se puede escribir, se empieza de cero.
+
 ## v0.19.0 — lector ancho para la ley y las referencias
 
 **El texto literal y las referencias se abren en un lector ancho**, por encima de la página.
