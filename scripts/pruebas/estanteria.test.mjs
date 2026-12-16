@@ -40,6 +40,7 @@ const { materiaView, temarioView } = await import('../../src/views/temario.js');
 const tema = (id, extra) => ({
   id, numeral: 'I', k: 'Tema 1 · ' + id, titulo: 'Título de ' + id, descripcion: 'Descripción de ' + id,
   accent: '#2c6e7a', materia: 'tec',
+  engine: { sections: {}, labelFor: k => k },
   renderContent(el){
     el.innerHTML = '<div class="card" data-mark-id="m"><div class="card-head"><span class="sig"><span class="sig-pref">SQ</span>2.4</span>'
       + '<span class="name">P</span></div><div id="art-' + id + '-x">texto</div></div>';
@@ -164,6 +165,37 @@ seccion('E6 · marcapáginas: seguir, cinta y «Estás aquí», solo de esta mat
   localStorage._d.clear();
 }
 
+seccion('E6b \u00b7 marcapaginas cuyo ancla ya no existe: nada de identificadores internos');
+{
+  bookmarks({ a: { anchor: 'art-no-existe', ts: Date.now() - 5 * 864e5 } });
+  const { root, limpia } = materia('tec');
+  await esperar();
+  const txt = root.querySelector('.es-donde').textContent;
+  ok(txt === 'Bloque 2, Tema I. Lo dejaste hace 5 d\u00edas.', 'E6b texto: ' + txt);
+  ok(!root.querySelector('.es-cinta').textContent, 'E6b la cinta se queda sin numero');
+  limpia();
+  localStorage._d.clear();
+}
+
+seccion('E6c \u00b7 descartar no pierde el foco');
+{
+  let foco = null;
+  const antes = window.HTMLElement.prototype.focus;
+  window.HTMLElement.prototype.focus = function(){ foco = this; };
+  bookmarks({ a: { anchor: 'art-a-x', ts: Date.now() - 2 * 864e5 }, c: { anchor: 'art-c-x', ts: Date.now() - 9 * 864e5 } });
+  const { root, limpia } = materia('tec');
+  await esperar();
+  click(root.querySelector('.es-descartar'));
+  ok(foco && foco.isConnected && foco === root.querySelector('.es-seguir .es-seguir-btn') && foco.getAttribute('href') === '#/tema/c/art-c-x', 'E6c con otro marcapaginas, el foco va a su \u00abSeguir leyendo\u00bb');
+  foco = null;
+  click(root.querySelector('.es-descartar'));
+  ok(foco && foco === root.querySelector('#hubSearchBtn'), 'E6c sin mas marcapaginas, el foco va al buscador');
+  await esperar();
+  limpia();
+  window.HTMLElement.prototype.focus = antes;
+  localStorage._d.clear();
+}
+
 seccion('E7 · la hoja con la descripción (táctil)');
 {
   const { root, limpia } = materia('tec');
@@ -185,6 +217,9 @@ seccion('E8 · hoja de estilos');
   ok(/prefers-reduced-motion/.test(css) && /:focus-visible/.test(css), 'E8 foco visible y movimiento reducido');
   ok(!/border-radius:\s*999px/.test(css), 'E8 nada con forma de píldora');
   ok(!/https?:\/\//.test(css), 'E8 nada externo');
+  const contra = (css.match(/^\.es-contra\{([^}]*)\}/m) || [])[1] || '';
+  ok(/(^|;)height:100%/.test(contra) && /overflow:hidden/.test(contra) && !/min-height/.test(contra), 'E8 la contra no puede salirse del librillo');
+  ok(/\.es-contra span\{[^}]*line-clamp/.test(css), 'E8 la descripcion de la contra se recorta por lineas');
 }
 
 seccion('E9 · verify avisa de los temas sin portada');
@@ -205,6 +240,11 @@ seccion('E9 · verify avisa de los temas sin portada');
   ok(!con.includes('portadas/confichero.svg') && !con.includes('portadas/conpropia.svg'), 'E9 no debe avisar de los que la tienen');
   ok(!/\[sin-portada\]/.test(corre('createApp({ title: "x" }, TEMAS);\n')), 'E9 sin la opción no avisa');
   ok(!/\[sin-portada\]/.test(corre('// estanteria: { portadas: {} }\n/* estanteria: {} */\ncreateApp({}, TEMAS);\n')), 'E9 la opción en un comentario no cuenta');
+  /* El main.js que manda la guia: el glob lleva un «/*» dentro de una cadena. */
+  const guia = readFileSync(join(AQUI, '../../docs/SKILL-crear-tema.md'), 'utf8').split('### 9.5 ')[1].match(/```js\r?\n([\s\S]*?)```/)[1].replace('/* \u2026 */', '');
+  ok(guia.includes('/*.svg'), 'E9 el ejemplo de la guia deberia llevar el glob');
+  ok(/\[sin-portada\]/.test(corre(guia + '\n/* Materias */\n')), 'E9 debe avisar con el main.js de la guia (glob antes de createApp)');
+  ok(/\[sin-portada\]/.test(corre('const g = ["./a/*.svg", `./b/*.svg`];\ncreateApp({ estanteria: {} }, TEMAS);\n/* fin */\n')), 'E9 debe avisar con /* en comillas dobles o plantilla');
   rmSync(dir, { recursive: true, force: true });
 }
 

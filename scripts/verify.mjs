@@ -1026,7 +1026,9 @@ function revisarPortadas(TEMAS, registryPath, mod){
   if(!activa){
     try {
       const main = readFileSync(join(src, 'main.js'), 'utf8')
-        .replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, ' ');
+        /* Las cadenas se saltan enteras: el glob de las portadas lleva un «/*»
+           dentro ('./portadas/*.svg') que no abre ningún comentario. */
+        .replace(/('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m, s) => s || ' ');
       activa = /\bestanteria\s*:/.test(main);
     } catch { /* app sin main.js junto al registro */ }
   }

@@ -96,11 +96,14 @@ html:has(.es-pag),body:has(.es-pag){background:#F9F4EE;}
   clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);display:flex;justify-content:center;font-weight:800;font-size:14px;line-height:1.2;}
 
 /* la contra: la descripción del tema, encima del librillo al pasar o enfocar */
-.es-contra{position:absolute;z-index:5;left:0;right:0;top:0;min-height:100%;background:var(--es-papel);color:var(--es-tinta);padding:14px 12px 14px 21px;border-radius:3px 9px 9px 3px;
+.es-contra{position:absolute;z-index:5;left:0;right:0;top:0;height:100%;box-sizing:border-box;overflow:hidden;background:var(--es-papel);color:var(--es-tinta);padding:14px 12px 14px 21px;border-radius:3px 9px 9px 3px;
   box-shadow:inset 10px 0 0 var(--es-fondo,var(--es-c,#5A2146)),inset 0 0 0 1.5px var(--es-fondo,var(--es-c,#5A2146)),0 10px 22px rgba(60,35,25,.25);
   opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s,visibility 0s linear .22s;}
-.es-contra b{display:block;font-family:"Spectral",Georgia,serif;font-weight:700;font-size:15px;line-height:1.15;color:var(--es-fondo,var(--es-c,#5A2146));margin-bottom:6px;}
-.es-contra span{display:block;font-family:"Lora",Georgia,serif;font-size:14px;line-height:1.4;overflow-wrap:break-word;hyphens:auto;}
+/* Acotada al alto del librillo: con descripciones largas taparía la balda de abajo
+   y dejaría scroll en blanco (oculta también cuenta). Se recorta por líneas; el
+   texto entero sigue ahí para el lector de pantalla (aria-describedby). */
+.es-contra b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;font-family:"Spectral",Georgia,serif;font-weight:700;font-size:15px;line-height:1.15;color:var(--es-fondo,var(--es-c,#5A2146));margin-bottom:6px;}
+.es-contra span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;line-clamp:8;overflow:hidden;font-family:"Lora",Georgia,serif;font-size:14px;line-height:1.4;overflow-wrap:break-word;hyphens:auto;}
 .es-libro:has(.es-enlace:focus-visible){z-index:6;}
 .es-enlace:focus-visible + .es-contra{opacity:1;visibility:visible;transition:opacity .22s .2s,visibility 0s linear .2s;}
 @media (hover:hover){

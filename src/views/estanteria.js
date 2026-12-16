@@ -56,7 +56,13 @@ function puntoDe(t, anchor){
       punto = punto.replace(/\s+/g, ' ').trim();
     }
   } catch(e){ /* un tema que no pinta aquí se queda con la etiqueta del ancla */ }
-  if(!punto) punto = anchorLabel(t.id, anchor);
+  if(!punto){
+    /* Sin número de tarjeta vale la etiqueta del ancla, pero solo si el tema la
+       reconoce: si no, anchorLabel devuelve el identificador interno (pasa con
+       marcapáginas de antes de reescribir el tema) y es mejor no decir punto. */
+    const etiqueta = anchorLabel(t.id, anchor);
+    if(etiqueta !== anchor.slice((config().anchorPrefix || '').length)) punto = etiqueta;
+  }
   puntos.set(clave, punto);
   return punto;
 }
@@ -270,6 +276,10 @@ export function mountEstanteria(root, m){
     if(espera !== null) clearTimeout(espera);
     if(ac) ac.abort();
     remonte = mountEstanteria(root, m);
+    /* el botón pulsado ya no existe: el foco va al siguiente «Seguir leyendo» o,
+       si no quedan marcapáginas, al principio de la barra */
+    const destino = root.querySelector('.es-seguir .es-seguir-btn') || root.querySelector('#hubSearchBtn');
+    if(destino && destino.focus) destino.focus();
   });
   return limpiar;
 }
