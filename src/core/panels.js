@@ -314,10 +314,11 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
      se sube el título. Otro destino (un apartado) se centra. */
   const lec = card && card.classList.contains('card--lectura') ? card : null;
   /* Con cuerpo de resumen los apartados están ocultos: un ancla suya lleva a la tarjeta. Con
-     desarrollo, el ancla de un apartado abre el desarrollo y lleva al apartado (el primer
-     bloque sigue siendo «la tarjeta»). */
+     desarrollo, toda ancla de dentro (buscador, enlace o referencia a la sección o a un
+     apartado, marcapáginas) lo abre; el primer bloque se enseña desde el título y el resto,
+     centrado. Llegar a la tarjeta por su `data-mark-id` (índice, rastro) no lo abre. */
   const desarrollo = !!lec && lec.classList.contains('card--lec-desarrollo');
-  if(desarrollo && el.closest('.puntos[hidden]') && el !== lec.querySelector('.puntos [id]')) setDesarrollo(lec, true);
+  if(desarrollo && el.closest('.puntos[hidden]')) setDesarrollo(lec, true);
   const tapado = !desarrollo && !!lec && lec.classList.contains('card--lec-resumen') && !!el.closest('.puntos[hidden]');
   const aTarjeta = !!lec && (el === lec || tapado || el === lec.querySelector('.puntos [id]'));
   const destino = aTarjeta ? lec : el;
@@ -416,8 +417,16 @@ export function mountPanels(shell){
       } else if(card){
         const abre = des.getAttribute('aria-expanded') !== 'true';
         setDesarrollo(card, abre);
-        /* al cerrar desde el final, el pie vuelve a quedar a la vista */
-        if(!abre){ const pie = [...card.children].find(x => x.classList.contains('lec-pie')); if(pie) pie.scrollIntoView({ block: 'nearest' }); }
+        /* al cerrar desde el final, el pie vuelve a quedar a la vista y se lleva el foco
+           (el botón pulsado acaba de ocultarse con el desarrollo) */
+        if(!abre){
+          const pie = [...card.children].find(x => x.classList.contains('lec-pie'));
+          if(pie){
+            const b = des.closest('.lec-des-fin') && pie.querySelector('.lec-des');
+            if(b) b.focus({ preventScroll: true });
+            pie.scrollIntoView({ block: 'nearest' });
+          }
+        }
       }
       e.stopPropagation();
       if(panel.classList.contains('open')) closePanel();

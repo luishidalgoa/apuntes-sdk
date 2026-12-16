@@ -1413,10 +1413,15 @@ seccion('P57 · desarrollo: abrir, cerrar y anclas');
   ok(setDesarrollo(x, false) && pu.hasAttribute('hidden') && botones() === 'false,false' && x.querySelector('.lec-pie > .lec-des').getAttribute('aria-label') === 'Ver el desarrollo', 'P57 cerrar lo deja como estaba');
   ok(x.textContent === antes, 'P57 abrir y cerrar no cambia el textContent');
   ok(setDesarrollo(pintar(motor('A', RES), TARJETAS.conIllusYPregunta).card, true) === false, 'P57 una tarjeta sin desarrollo no hace nada');
-  /* un apartado abre el desarrollo y se centra; el primer bloque lleva a la tarjeta sin abrir */
-  for(const a of ['art-K', 'K']){
-    destino = null; setDesarrollo(x, false);
-    ok(revealAnchor(a, { flash: false }) === true && destino && destino[0] === x && destino[1] === 'start' && pu.hasAttribute('hidden'), 'P57 ' + a + ': lleva a la tarjeta y no abre');
+  /* la tarjeta por su data-mark-id (índice, rastro) no abre; la sección entera abre y se ve desde
+     el título; un apartado abre y se centra */
+  destino = null; setDesarrollo(x, false);
+  ok(revealAnchor('K', { flash: false }) === true && destino && destino[0] === x && destino[1] === 'start' && pu.hasAttribute('hidden'), 'P57 K (data-mark-id): lleva a la tarjeta y no abre');
+  destino = null;
+  ok(revealAnchor('art-K', { flash: false }) === true && destino && destino[0] === x && destino[1] === 'start' && !pu.hasAttribute('hidden') && botones() === 'true,true', 'P57 art-K (sección entera): abre y se ve desde el título');
+  {
+    const r = pintar(motor('B', RES), { sig: '1', name: 'n', artNums: ['K'], desc: 'Desc.' });
+    ok(!r.card.classList.contains('card--lec-desarrollo'), 'P57 la tarjeta de resumen no entra en esta regla');
   }
   for(const a of ['art-K-2', 'art-M', 'art-M-1']){
     destino = null; setDesarrollo(x, false);
@@ -1426,6 +1431,9 @@ seccion('P57 · desarrollo: abrir, cerrar y anclas');
   document.body.innerHTML = '';
   const SEL = readFileSync(join(AQUI, '../../src/core/panels.js'), 'utf8');
   ok(/closest\('\.lec-des, \.lec-des-ap'\)/.test(SEL), 'P57 la delegación de clics atiende .lec-des y .lec-des-ap');
+  ok(/des\.closest\('\.lec-des-fin'\) && pie\.querySelector\('\.lec-des'\);\s*if\(b\) b\.focus\(\{ preventScroll: true \}\)/.test(SEL), 'P57 cerrar desde el final devuelve el foco al botón del pie');
+  const VISTA = readFileSync(join(AQUI, '../../src/views/tema.js'), 'utf8');
+  ok(/if\(e\.target\.closest\('\.disclosure, \.lec-des, \.lec-des-ap'\)\) return;/.test(VISTA), 'P57 con el marcapáginas activo se puede abrir el desarrollo');
 }
 
 seccion('P58 · desarrollo: subrayados guardados, buscador y glosario');
@@ -1446,7 +1454,7 @@ seccion('P58 · desarrollo: subrayados guardados, buscador y glosario');
 }
 {
   const { setRegistry } = await import('../../src/registry.js');
-  const { buildIndex, invalidateIndex } = await import('../../src/core/content-index.js');
+  const { buildIndex, invalidateIndex, anclaDeResultado } = await import('../../src/core/content-index.js');
   setRegistry([{ id: 'tp58', titulo: 'T', k: 'Tema 1', renderContent: (el) => {
     el.innerHTML = '<div id="g58"></div>';
     renderCardTreesInto(el, motor('B', DES), [{ containerId: 'g58', cls: 'c-test', cards: [TARJETAS.conIllusYPregunta] }]);
@@ -1455,6 +1463,24 @@ seccion('P58 · desarrollo: subrayados guardados, buscador y glosario');
   const e = buildIndex().find(z => z.title.includes('Con dibujo y pregunta'));
   ok(e && e.text.includes('frase única gamma') && e.text.includes('frase única alfa') && e.text.indexOf('frase única gamma') < e.text.indexOf('frase única alfa'), 'P58 el buscador indexa el desc y, tras él, los apartados');
   ok(e && e.anchor === 'art-K' && !e.text.includes('AB'), 'P58 ancla del resultado intacta y dibujo oculto sin indexar');
+  invalidateIndex();
+  const secs = { S: { title: 'S', apartados: [{ n: '1', text: 'Primero, palabra común.' }, { n: '2', text: 'Segundo con ornitorrinco.' }, { n: '3', text: 'Tercero con ornitorrinco y murciélago.' }] },
+    W: { title: 'W', text: 'Texto corrido con axolote.' } };
+  setRegistry([{ id: 'tp58b', titulo: 'T', k: 'Tema 1', renderContent: (el) => {
+    el.innerHTML = '<div id="g58"></div><div id="g58r"></div>';
+    const E = { ...motor('B', DES), sections: secs, source: secs };
+    renderCardTreesInto(el, E, [{ containerId: 'g58', cls: 'c', cards: [{ sig: '1', name: 'Con desarrollo', artNums: ['S', 'W'], desc: 'Resumen con jirafa.' }] },
+      { containerId: 'g58r', cls: 'c', cards: [{ sig: '2', name: 'Lectura normal', artNums: ['S'], desc: 'Otro.', cuerpo: 'apartados' }] }]);
+  } }]);
+  invalidateIndex();
+  const idx = buildIndex();
+  const d = idx.find(z => z.title.includes('Con desarrollo')), n = idx.find(z => z.title.includes('Lectura normal'));
+  ok(anclaDeResultado(d, 'ornitorrinco') === 'art-S-2', 'P58 palabra que solo está en el desarrollo: al primer apartado que la tiene');
+  ok(anclaDeResultado(d, 'ornitorrinco murcielago') === 'art-S-3', 'P58 varios términos: al apartado que más tiene, sin acentos');
+  ok(anclaDeResultado(d, 'axolote') === 'art-W', 'P58 palabra en una sección sin apartados: a esa sección');
+  ok(anclaDeResultado(d, 'jirafa') === d.anchor && anclaDeResultado(d, '') === d.anchor && anclaDeResultado(d, 'zzzz') === d.anchor, 'P58 palabra del desc, consulta vacía o sin coincidencia: el ancla de siempre');
+  ok(n && !n._sub && anclaDeResultado(n, 'murciélago') === n.anchor, 'P58 sin desarrollo el resultado no cambia');
+  ok(anclaDeResultado(null, 'x') === null, 'P58 sin entrada, sin ancla');
   invalidateIndex();
 }
 {

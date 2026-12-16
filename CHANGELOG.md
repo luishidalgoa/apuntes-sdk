@@ -18,8 +18,8 @@ nuevo: `'resumen'`, `'apartados'` y los temas sin la opción no cambian.
   **«Ver el desarrollo»** que despliega los apartados ahí mismo y se cierra desde el pie o
   desde el final. Acceso por apartado y referencias en el pie.
 - Una tarjeta con texto literal para todos sus `artNums` se pinta igual que con `'resumen'`.
-- El ancla de un apartado abre el desarrollo y lleva a él; el buscador indexa `desc` y
-  apartados. No cambian `textContent`, `id` ni `data-mark-id`: los subrayados guardados
+- Un ancla de apartado o de la sección entera abre el desarrollo (el índice no). El buscador
+  indexa `desc` y apartados, y si lo buscado solo está en el desarrollo lleva a su apartado. No cambian `textContent`, `id` ni `data-mark-id`: los subrayados guardados
   siguen en su sitio, y un desarrollo cerrado con subrayados lo dice en su botón.
 - `verify` acepta el valor nuevo y no cuenta los botones del desarrollo como `escena-muda`.
 

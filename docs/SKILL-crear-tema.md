@@ -311,9 +311,11 @@ examen»), y el pie cambia:
 - **«Ver el desarrollo»** despliega ahí mismo, debajo del pie, los apartados tal como los
   pinta la lectura de siempre (tablas, listas, láminas y widgets incluidos). Se cierra con
   el mismo botón («Cerrar el desarrollo») o con el que hay al final.
-- **Acceso por apartado**: un botón por apartado, que abre el desarrollo y va a él. Un ancla
-  de apartado (enlace directo, referencia en modo «Saltar») también lo abre; la del primer
-  bloque lleva a la tarjeta, sin abrirla.
+- **Acceso por apartado**: un botón por apartado, que abre el desarrollo y va a él. Cualquier
+  ancla de dentro (enlace directo o referencia en modo «Saltar», a un apartado o a la sección
+  entera, y el marcapáginas) también lo abre. El índice y la barra de rastro llevan a la
+  tarjeta sin abrirla. Un resultado del buscador lleva al apartado donde está la palabra si
+  no se lee con la tarjeta cerrada.
 - Las **referencias** que viven en los apartados salen en el pie mientras está cerrado;
   abierto, están en su frase.
 - Un subrayado guardado dentro de un desarrollo cerrado se avisa en el botón («· con
