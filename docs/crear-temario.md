@@ -298,7 +298,9 @@ volver al modelo base con `variante: 'resumen-detalle'`. La tercera,
 `card: { variante: 'lectura' }`, pinta ese mismo contenido como un capítulo de libro
 (sin cajas, con un panel fijo —progreso del tramo de estudio e índice—, una barra
 de «dónde estás» y las teclas J y K). Detalles y avisos de
-`verify` en `docs/SKILL-crear-tema.md` §3.3.
+`verify` en `docs/SKILL-crear-tema.md` §3.3. Con la ley literal aparte,
+`card: { variante: 'lectura', cuerpo: 'resumen' }` hace que el cuerpo sea el `desc` y
+que la ley se abra desde un enlace «Ver el texto literal».
 
 Helpers de render disponibles: `renderCardTreesInto` (tarjetas curadas, el patrón
 recomendado), `renderSectionsInto` (secciones en plantilla estática),

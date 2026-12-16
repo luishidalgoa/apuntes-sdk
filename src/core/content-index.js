@@ -111,13 +111,18 @@ function indexTema(tema, ti){
     /* Se clona el nodo y, SOLO en la variante de texto único, se quita lo `hidden`: ahí de texto único el
        resumen y el dibujo siguen en el DOM pero no se ven, y no deben buscarse. */
     const c = el.cloneNode(true);
+    /* Con cuerpo de resumen se indexan el desc entero y, detrás, los apartados: con el tope de
+       siempre, un desc largo dejaría fuera sus últimas filas y todos los apartados. */
+    const tope = c.matches('.card--lec-resumen') || c.querySelector('.card--lec-resumen') ? 6000 : 700;
     if(c.matches('.card--unico') || c.querySelector('.card--unico')){
+      /* con cuerpo de resumen los apartados están ocultos pero siguen siendo del punto: se indexan tras el desc */
+      c.querySelectorAll('.card--lec-resumen > .puntos[hidden]').forEach(x => x.removeAttribute('hidden'));
       c.querySelectorAll('[hidden]').forEach(x => x.remove());
       c.querySelectorAll('.anum, .art-hd-num, .art-hd-title, .ap-intro, .ap-m, .ap-abc li, .art, .art-hd').forEach(x => x.after(' '));
     }
     const text = clean(['.desc', '.det', '.puntos']
       .map(s => (c.querySelector(s) || {}).textContent)
-      .filter(Boolean).join(' ')).slice(0, 700);
+      .filter(Boolean).join(' ')).slice(0, tope);
     const anchor = el.id || (el.querySelector('[id]') || {}).id || '';
     entries.push({
       temaId: tema.id, temaNum: num, temaK: tema.k, bloque: blLabel, kind: 'card',

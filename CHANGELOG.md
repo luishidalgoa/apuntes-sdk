@@ -7,6 +7,26 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.16.0 — vista de lectura con resumen y texto literal aparte
+
+Vista de lectura con **cuerpo de resumen**, para temas con la ley literal aparte. Se activa
+con `card: { variante: 'lectura', cuerpo: 'resumen' }` en el `engine`; sin `cuerpo` no cambia
+nada.
+
+- Cada punto se lee: número y título, el `desc` entero con su HTML, el `extra`, la «Pista de
+  examen» y, al final, **«Ver el texto literal»**. Los apartados de `sections` no se pintan:
+  siguen en el DOM con `hidden`, así que no cambian el `textContent`, los `id`,
+  `data-mark-id` ni los subrayados guardados.
+- Con varios `artNums`, el enlace abre todos los artículos en un mismo panel
+  (`openFullText('multi:K1|K2')`). El acceso por apartado se conserva en una fila al pie, y
+  las referencias (`.ref-tag`) que vivían en los apartados salen en otra.
+- Un ancla de un apartado oculto (enlace directo, buscador, referencia en modo «Saltar»,
+  marcapáginas) lleva a su tarjeta. El buscador sigue indexando los apartados, tras el `desc`.
+- Una tarjeta sin `desc`, o con algún `artNums` sin `source` con `paragraphs`, se pinta con
+  sus apartados (la lectura de siempre). `card.cuerpo: 'apartados'` lo fuerza en una tarjeta.
+- `verify`: `lectura-cuerpo-invalido` (error), `lectura-cuerpo-sin-lectura` (aviso) y
+  `lectura-resumen-respaldo` (nota).
+
 ## v0.15.2 — separación entre apartados
 
 La vista de lectura pone una línea tenue entre los apartados numerados de cada punto.

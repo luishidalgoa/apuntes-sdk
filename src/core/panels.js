@@ -196,6 +196,21 @@ function ftParagraph(p){
 }
 
 export function buildFullTextContent(c, key){
+  /* Varios artículos en un mismo panel («Ver el texto literal» de una tarjeta con
+     varias claves): cada uno con su título. Clave: `multi:K1|K2|…`. El cuerpo de cada
+     artículo va solo dentro de su `[data-ft-key]`, idéntico al de su panel suelto: así
+     los subrayados se leen y se guardan bajo la clave del artículo (highlight.js). */
+  if(String(key).indexOf('multi:') === 0){
+    const keys = String(key).slice(6).split('|');
+    return {
+      title: keys.map(k => c.labelFor(k)).join(' · '),
+      body: keys.map(k => {
+        const p = buildFullTextContent(c, k);
+        return '<h4 class="ft-h">' + p.title + '</h4><div class="ft-sec" data-ft-key="'
+          + String(k).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' + p.body + '</div>';
+      }).join('')
+    };
+  }
   const resolved = resolveVerbatim(c, key);
   if(!resolved){
     return { title: 'No disponible', body: '<p class="ft-p">No tengo el texto literal de este artículo cargado en el esquema.</p>' };
@@ -280,7 +295,9 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
      quien llega de fuera (buscador, «Ir al tema», marcapáginas de la cabecera):
      se sube el título. Otro destino (un apartado) se centra. */
   const lec = card && card.classList.contains('card--lectura') ? card : null;
-  const aTarjeta = !!lec && (el === lec || el === lec.querySelector('.puntos [id]'));
+  /* Con cuerpo de resumen los apartados están ocultos: un ancla suya lleva a la tarjeta. */
+  const tapado = !!lec && lec.classList.contains('card--lec-resumen') && !!el.closest('.puntos[hidden]');
+  const aTarjeta = !!lec && (el === lec || tapado || el === lec.querySelector('.puntos [id]'));
   const destino = aTarjeta ? lec : el;
   if(saveReturn) lastScrollY = window.scrollY;
   const doScroll = () => {
@@ -369,7 +386,7 @@ export function mountPanels(shell){
   /* Delegación global de clicks (una sola vez; los selectores de T1 y T2 no
      colisionan porque solo hay una vista montada a la vez). */
   document.addEventListener('click', (e) => {
-    const numEl = e.target.closest('.anum[data-ref], .art-num[data-ref], .art-hd-num[data-ref], .ap-n[data-ref]');
+    const numEl = e.target.closest('.anum[data-ref], .art-num[data-ref], .art-hd-num[data-ref], .ap-n[data-ref], .lec-lit[data-ref], .lec-ap[data-ref]');
     if(numEl){
       e.stopPropagation();
       openFullText(numEl.getAttribute('data-ref'));

@@ -268,6 +268,40 @@ const engine = { ...TAI_ENGINE_BASE, sections, source, labelFor, keySplit,
                  card: { variante: 'lectura' } };   // todo el tema
 ```
 
+##### Cuerpo de resumen (`cuerpo: 'resumen'`)
+
+Para temas con **ley literal aparte** (Legislación), donde lo que se estudia es el
+`desc` y los apartados de `sections` son el desarrollo. Es una opción de la lectura,
+no otra variante: índice, progreso, tramo, marcador y Anterior / Siguiente son los mismos.
+
+```js
+const engine = { sections, source, labelFor, keySplit,
+                 card: { variante: 'lectura', cuerpo: 'resumen' } };
+// una tarjeta concreta puede volver a enseñar sus apartados:  { …, cuerpo: 'apartados' }
+```
+
+Cada punto se ve, de arriba abajo: número y título; el `desc` entero (con su HTML) y el
+`extra`; el `truco` en «Pista de examen»; y un pie con **«Ver el texto literal»** (abre
+`source`; con varios `artNums`, todos en un panel), el acceso por apartado y las
+referencias `.ref-tag` que hubiera en los apartados y no estén ya en el `desc`, el
+`truco` o el `extra`.
+
+- Los apartados no se borran: van en `.puntos[hidden]`. Subrayados, anclas y
+  `data-mark-id` no cambian; un ancla de apartado lleva a la tarjeta. Los subrayados
+  hechos sobre un apartado se conservan, pero no se ven mientras el modo esté puesto.
+- El `desc` pasa a ser texto de estudio: tiene que leerse solo. Va dentro de un `<p>`,
+  así que la maquetación propia (rejillas, filas) se hace con `<span>`.
+- **Respaldo**: sin `desc` (o si es solo la `crit-q`) y cuando algún `artNums` no tiene
+  `source` con `paragraphs` (p. ej. `source === sections`), la tarjeta se pinta con sus
+  apartados. `verify` lo lista (`lectura-resumen-respaldo`). Sin `artNums`, el respaldo
+  de lectura de siempre.
+- Valores: `'apartados'` (por defecto) o `'resumen'`; otro no se aplica y es **error**
+  (`lectura-cuerpo-invalido`). Sin `variante: 'lectura'`, `cuerpo` no hace nada.
+- Los botones del pie van vacíos (rótulo por `data-lab` y CSS), como el resto de lo que
+  la vista mete en la tarjeta.
+
+##### Resto de la lectura
+
 - Se declara igual que `texto-unico`: en el **engine** (todo el tema) o en una
   tarjeta (`card.variante`). La **página** (ancho, interruptor, bandas sin caja)
   solo cambia si lo declara el **engine**: la vista pone la clase `tema--lectura`
