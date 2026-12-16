@@ -12,6 +12,7 @@ import { markLevel, precargarDeclaradas, NIVEL_OMITIR, TEMA_MARK_KEY } from '../
 import { anchorId } from '../config.js';
 import { registerLayer } from '../core/modal-stack.js';
 import { examenesPorTipo, normalizarExamen } from '../core/examen-oficial.js';
+import { claveBanco, huella, escritorDe, leerExamen } from '../core/examen-guardado.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -37,6 +38,51 @@ let currentScope;       // materiaId (string) | null (global) | undefined (nunca
 const aparcados = new Map();
 
 function clearExamTimer(){ if(examTimer){ clearInterval(examTimer); examTimer = null; } }
+
+/* El examen en curso se guarda en cada cambio para retomarlo tras recargar. De cada
+   pregunta va su huella; de cada pregunta vista, el orden de sus opciones, lo
+   contestado y los segundos que le quedan. Aciertos y fallos se recalculan. */
+const huellaDe = (q) => huella([q.temaId, apartadoDe(q), q.pregunta, q.respuestas, q.correcta]);
+function guardarEnCurso(soloReloj){
+  if(!examState || examState.terminado) return;
+  if(!examState.huellas) examState.huellas = examState.pool.map(huellaDe);
+  if(!examState.escritor) examState.escritor = escritorDe(claveBanco(currentScope));
+  examState.escritor[soloReloj ? 'latido' : 'guardar']({
+    t: examState.timed, i: examState.index, q: examState.huellas,
+    s: examState.qstate.map(st => st ? { p: st.perm, u: st.answered ? st.userIdx : null, r: st.rest } : null)
+  });
+}
+function descartarEnCurso(){
+  examState = null;
+  escritorDe(claveBanco(currentScope)).borrar();
+}
+/* Lo guardado del ámbito actual, contra el banco ya cargado. Si falta o ha cambiado
+   alguna de sus preguntas, no se retoma nada. */
+function recuperarEnCurso(materiaId){
+  return leerExamen(claveBanco(materiaId), (d) => {
+    const mal = () => { throw new Error('examen guardado no válido'); };
+    if(!Array.isArray(d.q) || !Array.isArray(d.s) || d.s.length > d.q.length
+      || !Number.isInteger(d.i) || d.i < 0 || d.i >= d.q.length) mal();
+    const porHuella = new Map(QUESTIONS.map(q => [huellaDe(q), q]));
+    const pool = d.q.map(h => porHuella.get(h) || mal());
+    const estado = { pool, index: d.i, score: 0, wrongList: [], timed: d.t === true, qstate: [], terminado: false };
+    d.s.forEach((x, k) => {
+      if(x == null) return;
+      const q = pool[k], n = q.respuestas.length;
+      if(!Array.isArray(x.p) || x.p.length !== n || new Set(x.p).size !== n
+        || !x.p.every(j => Number.isInteger(j) && j >= 0 && j < n)) mal();
+      const answered = x.u != null;
+      if(answered && !(Number.isInteger(x.u) && x.u >= -1 && x.u < n)) mal();
+      const st = { perm: x.p, opts: x.p.map(j => q.respuestas[j]), answered, userIdx: answered ? x.u : null };
+      if(Number.isInteger(x.r) && x.r > 0 && x.r <= EXAM_TIME_LIMIT) st.rest = x.r;
+      estado.qstate[k] = st;
+      if(!answered) return;
+      if(x.u === st.opts.indexOf(q.correcta)) estado.score++;
+      else estado.wrongList.push(q);
+    });
+    return estado;
+  });
+}
 
 /* ¿Esta pregunta cuelga de algo que has marcado para OMITIR?
 
@@ -305,11 +351,17 @@ function renderExamQuestion(){
   const { pool, index } = examState;
   const q = pool[index];
   let st = examState.qstate[index];
-  if(!st){ st = { opts: shuffled(q.respuestas), answered: false, userIdx: null }; examState.qstate[index] = st; }
+  if(!st){
+    const perm = shuffled(q.respuestas.map((_, i) => i));
+    st = { perm, opts: perm.map(i => q.respuestas[i]), answered: false, userIdx: null };
+    examState.qstate[index] = st;
+  }
+  guardarEnCurso();
   const timed = examState.timed && !st.answered;   // solo se cronometra lo aún sin responder
+  const resta = st.rest || EXAM_TIME_LIMIT;        // una pregunta retomada no recupera su tiempo
   examBody.innerHTML =
     '<div class="exam-progress"><span>Pregunta ' + (index + 1) + ' de ' + pool.length + ' · ' + apartadoDe(q) + '</span><span>Aciertos: ' + examState.score + '</span></div>'
-    + (timed ? '<div class="exam-timer"><div class="exam-timer-track"><div class="exam-timer-fill" id="examTimerBar"></div></div><span class="exam-timer-n" id="examTimerN">' + EXAM_TIME_LIMIT + 's</span></div>' : '')
+    + (timed ? '<div class="exam-timer"><div class="exam-timer-track"><div class="exam-timer-fill' + (resta <= 10 ? ' low' : '') + '" id="examTimerBar"' + (resta < EXAM_TIME_LIMIT ? ' style="width:' + (resta / EXAM_TIME_LIMIT * 100) + '%"' : '') + '></div></div><span class="exam-timer-n" id="examTimerN">' + resta + 's</span></div>' : '')
     + '<div class="exam-q">' + q.pregunta + '</div>'
     + '<div class="exam-opts">' + st.opts.map((r, i) => '<button class="exam-opt" data-i="' + i + '">' + r + '</button>').join('') + '</div>'
     + '<div class="exam-feedback" style="display:none"></div>'
@@ -329,11 +381,13 @@ function renderExamQuestion(){
       btn.addEventListener('click', () => onExamAnswer(parseInt(btn.getAttribute('data-i'), 10)));
     });
     if(timed){
-      let remaining = EXAM_TIME_LIMIT;
+      let remaining = resta;
       const bar = examBody.querySelector('#examTimerBar');
       const numEl = examBody.querySelector('#examTimerN');
       examTimer = setInterval(() => {
         remaining--;
+        st.rest = remaining;
+        if(remaining > 0) guardarEnCurso(true);
         numEl.textContent = remaining + 's';
         bar.style.width = (remaining / EXAM_TIME_LIMIT * 100) + '%';
         if(remaining <= 10) bar.classList.add('low');
@@ -404,6 +458,7 @@ function nextExamQuestion(){
 function renderExamResults(){
   clearExamTimer();
   examState.terminado = true;
+  escritorDe(claveBanco(currentScope)).borrar();
   const { score, pool, wrongList } = examState;
   examBody.innerHTML =
     '<div class="exam-results">'
@@ -416,7 +471,7 @@ function renderExamResults(){
     + '<div class="exam-results-actions">'
     + (pool.length ? '<button class="btn" id="examReviewBtn" type="button">← Revisar preguntas</button>' : '')
     + '<button class="btn on" id="examRestartBtn" type="button">Repetir examen</button></div></div>';
-  examBody.querySelector('#examRestartBtn').addEventListener('click', () => { examState = null; showExamSetup(null); });
+  examBody.querySelector('#examRestartBtn').addEventListener('click', () => { descartarEnCurso(); showExamSetup(null); });
   const reviewBtn = examBody.querySelector('#examReviewBtn');
   if(reviewBtn) reviewBtn.addEventListener('click', () => { examState.index = examState.pool.length - 1; renderExamQuestion(); });
   examBody.querySelectorAll('[data-wrong-idx]').forEach(btn => {
@@ -434,7 +489,7 @@ function quitarConfirmacion(){
 }
 function nuevoExamen(){
   const hechas = examState && !examState.terminado ? examState.qstate.filter(s => s && s.answered).length : 0;
-  if(!hechas){ clearExamTimer(); examState = null; showExamSetup(null); return; }
+  if(!hechas){ clearExamTimer(); descartarEnCurso(); showExamSetup(null); return; }
   if(overlay.querySelector('.exam-confirm')) return;
   const total = examState.pool.length;
   const caja = document.createElement('div');
@@ -450,7 +505,7 @@ function nuevoExamen(){
     if(!b) return;
     if(b.getAttribute('data-conf') === 'tirar' && (e.detail > 1 || Date.now() - desde < 700)) return;   // un doble clic no tira el examen
     quitarConfirmacion();
-    if(b.getAttribute('data-conf') === 'tirar'){ clearExamTimer(); examState = null; showExamSetup(null); }
+    if(b.getAttribute('data-conf') === 'tirar'){ clearExamTimer(); descartarEnCurso(); showExamSetup(null); }
   });
   sheet.insertBefore(caja, examBody);
   caja.querySelector('[data-conf="seguir"]').focus();
@@ -501,7 +556,7 @@ export function openExam(context = {}){
     }
     buildScope(materiaId);
     currentScope = materiaId;
-    examState = aparcados.get(materiaId) || null;
+    examState = aparcados.get(materiaId) || recuperarEnCurso(materiaId);
     aparcados.delete(materiaId);
     if(examState){ renderExamQuestion(); examBody.scrollTop = 0; }
     else showExamSetup(context.temaId || null);
