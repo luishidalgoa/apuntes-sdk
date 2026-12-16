@@ -124,11 +124,23 @@ function indexTema(tema, ti){
       .map(s => (c.querySelector(s) || {}).textContent)
       .filter(Boolean).join(' ')).slice(0, tope);
     const anchor = el.id || (el.querySelector('[id]') || {}).id || '';
-    entries.push({
+    const entrada = {
       temaId: tema.id, temaNum: num, temaK: tema.k, bloque: blLabel, kind: 'card',
       num: secn, title, text, anchor,
       path: crumb + 'Tema ' + num + (bandTitle ? ' › ' + bandTitle : '')
-    });
+    };
+    /* Tarjeta con desarrollo: se guarda qué se lee sin abrirla y qué hay en cada apartado,
+       para que el resultado lleve al apartado donde está lo buscado (`anclaDeResultado`). */
+    const des = el.matches('.card--lec-desarrollo') ? el : el.querySelector('.card--lec-desarrollo');
+    if(des){
+      const v = des.cloneNode(true);
+      v.querySelectorAll('[hidden], button').forEach(x => x.remove());
+      entrada._vis = normalize(clean(v.textContent));
+      entrada._sub = [...des.querySelectorAll('.puntos [id]')]
+        .filter(x => !x.querySelector('[id]'))
+        .map(x => ({ id: x.id, x: normalize(clean(x.textContent)) }));
+    }
+    entries.push(entrada);
   });
 
   entries.forEach(e => {
@@ -183,6 +195,23 @@ export function warmIndex(){
 }
 
 export function invalidateIndex(){ INDEX = null; warming = false; }
+
+/* Ancla a la que debe llevar un resultado para lo que se ha buscado. Es la de la entrada,
+   salvo en una tarjeta con desarrollo cuando algún término no está en lo que se ve cerrada:
+   entonces, el apartado que más de esos términos contiene. */
+export function anclaDeResultado(e, q){
+  if(!e) return null;
+  const base = e.anchor || null;
+  if(!e._sub || !e._sub.length || !q) return base;
+  const faltan = normalize(String(q)).split(/[^\p{L}\p{N}.]+/u)
+    .filter(t => t.length > 1 && !e._vis.includes(t));
+  let mejor = null, max = 0;
+  for(const s of e._sub){
+    const n = faltan.reduce((a, t) => a + (s.x.includes(t) ? t.length : 0), 0);
+    if(n > max){ max = n; mejor = s.id; }
+  }
+  return mejor || base;
+}
 
 /* ---------- scorer: substring + prefijo + fuzzy (Jaro-Winkler) + nº de punto ----------
    Jaro-Winkler tolera erratas y transposiciones (djistrak≈dijkstra ≈0.88) y

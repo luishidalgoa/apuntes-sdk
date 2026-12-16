@@ -281,6 +281,24 @@ function showBackBtn(){
   backBtnTimer = setTimeout(() => backBtn.classList.remove('show'), 8000);
 }
 
+/* ---------- desarrollo de una tarjeta de lectura (`cuerpo: 'resumen-desarrollo'`) ----------
+   Los apartados viven en el `.puntos` de la tarjeta, con `hidden` hasta que se piden. Abrir o
+   cerrar es solo quitar o poner ese atributo (el texto no cambia, así que los subrayados
+   guardados siguen en su sitio); el estado se refleja en `aria-expanded` de los botones. */
+export function setDesarrollo(card, abierto){
+  const puntos = card && [...card.children].find(x => x.classList.contains('puntos'));
+  if(!puntos || !card.classList.contains('card--lec-desarrollo')) return false;
+  puntos.toggleAttribute('hidden', !abierto);
+  card.querySelectorAll('.lec-des').forEach(b => {
+    b.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+    if(!b.closest('.lec-des-fin')){
+      const t = abierto ? 'Cerrar el desarrollo' : 'Ver el desarrollo';
+      b.setAttribute('aria-label', t); b.setAttribute('title', t);
+    }
+  });
+  return true;
+}
+
 /* ---------- salto a un ancla (modo Saltar, deep-links, preview) ---------- */
 export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
   // Por id de elemento (art-blocks, apartados, bandas) o, si no, por data-mark-id
@@ -295,8 +313,13 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
      quien llega de fuera (buscador, «Ir al tema», marcapáginas de la cabecera):
      se sube el título. Otro destino (un apartado) se centra. */
   const lec = card && card.classList.contains('card--lectura') ? card : null;
-  /* Con cuerpo de resumen los apartados están ocultos: un ancla suya lleva a la tarjeta. */
-  const tapado = !!lec && lec.classList.contains('card--lec-resumen') && !!el.closest('.puntos[hidden]');
+  /* Con cuerpo de resumen los apartados están ocultos: un ancla suya lleva a la tarjeta. Con
+     desarrollo, toda ancla de dentro (buscador, enlace o referencia a la sección o a un
+     apartado, marcapáginas) lo abre; el primer bloque se enseña desde el título y el resto,
+     centrado. Llegar a la tarjeta por su `data-mark-id` (índice, rastro) no lo abre. */
+  const desarrollo = !!lec && lec.classList.contains('card--lec-desarrollo');
+  if(desarrollo && el.closest('.puntos[hidden]')) setDesarrollo(lec, true);
+  const tapado = !desarrollo && !!lec && lec.classList.contains('card--lec-resumen') && !!el.closest('.puntos[hidden]');
   const aTarjeta = !!lec && (el === lec || tapado || el === lec.querySelector('.puntos [id]'));
   const destino = aTarjeta ? lec : el;
   if(saveReturn) lastScrollY = window.scrollY;
@@ -386,6 +409,30 @@ export function mountPanels(shell){
   /* Delegación global de clicks (una sola vez; los selectores de T1 y T2 no
      colisionan porque solo hay una vista montada a la vez). */
   document.addEventListener('click', (e) => {
+    const des = e.target.closest('.lec-des, .lec-des-ap');
+    if(des){
+      const card = des.closest('.card');
+      if(des.classList.contains('lec-des-ap')){
+        revealAnchor(des.getAttribute('data-ir'), { saveReturn: true });
+      } else if(card){
+        const abre = des.getAttribute('aria-expanded') !== 'true';
+        setDesarrollo(card, abre);
+        /* al cerrar desde el final, el pie vuelve a quedar a la vista y se lleva el foco
+           (el botón pulsado acaba de ocultarse con el desarrollo) */
+        if(!abre){
+          const pie = [...card.children].find(x => x.classList.contains('lec-pie'));
+          if(pie){
+            const b = des.closest('.lec-des-fin') && pie.querySelector('.lec-des');
+            if(b) b.focus({ preventScroll: true });
+            pie.scrollIntoView({ block: 'nearest' });
+          }
+        }
+      }
+      e.stopPropagation();
+      if(panel.classList.contains('open')) closePanel();
+      if(ftPanel.classList.contains('open')) closeFullText();
+      return;
+    }
     const numEl = e.target.closest('.anum[data-ref], .art-num[data-ref], .art-hd-num[data-ref], .ap-n[data-ref], .lec-lit[data-ref], .lec-ap[data-ref]');
     if(numEl){
       e.stopPropagation();
