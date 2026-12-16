@@ -39,11 +39,13 @@ globalThis.localStorage = {
 /* Relojes a mano: `pasan(n)` hace correr n segundos. */
 const relojes = new Map();
 let idReloj = 0;
-globalThis.setInterval = (fn) => { relojes.set(++idReloj, fn); return idReloj; };
+const plazos = [];
+globalThis.setInterval = (fn, ms) => { plazos.push(ms); relojes.set(++idReloj, fn); return idReloj; };
 globalThis.clearInterval = (id) => { relojes.delete(id); };
 const pasan = (n) => { for(let i = 0; i < n; i++) for(const fn of [...relojes.values()]) fn(); };
 let ahora = 1e12;
-Date.now = () => (ahora += 1000);   // las confirmaciones ignoran clics en los primeros 700 ms
+let parado = false;   // con el reloj parado, el tiempo se mueve a mano
+Date.now = () => (parado ? ahora : (ahora += 1000));   // las confirmaciones ignoran clics en los primeros 700 ms
 
 const { setConfig } = await import('../../src/config.js');
 const { setRegistry } = await import('../../src/registry.js');
@@ -473,7 +475,7 @@ seccion('R20 · otra pestaña con el mismo examen abierto: su reloj no resucita 
   const ajeno = JSON.stringify({ ...JSON.parse(datos.get(K) || '{}'), m: { 1: 1, 2: 2 } });
   datos.set(K, ajeno);   // la otra pestaña ha contestado otra
   pasan(3);
-  ok(datos.get(K) === ajeno, 'R20 hoja: el reloj no pisa lo contestado en otra pestaña');
+  ok(JSON.stringify(JSON.parse(datos.get(K)).m) === JSON.stringify(JSON.parse(ajeno).m) && marcadasDe() === '1:1,2:2', 'R20 hoja: el reloj no pisa lo contestado en otra pestaña, y se muestra aquí');
   marcar(3, 0);
   ok(JSON.parse(datos.get(K)).m[3] === 0, 'R20 hoja: contestar aquí sí se guarda');
   limpiar();
@@ -483,6 +485,244 @@ seccion('R20 · otra pestaña con el mismo examen abierto: su reloj no resucita 
   datos.delete('apuntes-examen:banco:');
   pasan(3);
   ok(!claves().length, 'R20 banco: el reloj no resucita un examen terminado en otra pestaña');
+}
+
+/* ---------- dos pestañas: dos instancias de la vista sobre el mismo localStorage ---------- */
+const pestanaBanco = async () => {
+  const caja = document.createElement('div');
+  document.body.appendChild(caja);
+  const m = await import('../../src/views/examen.js?recarga=' + (++n));
+  m.mountExamOverlay(caja);
+  return { m, caja, mira(){ ex = m; body = caja.querySelector('#examBody'); return this; },
+    pulsa(sel){ click(caja.querySelector(sel)); } };
+};
+const dosLimpias = () => { limpiar(); document.body.innerHTML = ''; };
+const KB = 'apuntes-examen:banco:';
+
+seccion('R21 · dos pestañas, banco: un examen terminado en la otra no reaparece al pulsar «Anterior»');
+{
+  dosLimpias();
+  const a = (await pestanaBanco()).mira();
+  abrir(null); empezar('10');
+  for(let i = 0; i < 3; i++){ contestar(true); siguiente(); }
+  const b = (await pestanaBanco()).mira();
+  abrir(null);
+  ok(/4 de 10/.test(foto().progreso), 'R21 la otra lo retoma');
+  a.mira();
+  for(let i = 3; i < 10; i++){ contestar(true); siguiente(); }
+  ok(!claves().length, 'R21 terminado allí');
+  b.mira();
+  b.pulsa('#examPrevBtn');
+  ok(!claves().length, 'R21 «Anterior» en la pestaña vieja no lo resucita');
+  ok(enSetup(), 'R21 la pestaña vieja pasa a la configuración');
+}
+
+seccion('R22 · dos pestañas, banco: la vieja no pisa un examen nuevo empezado en la otra');
+for(const accion of ['anterior', 'contestar', 'nuevo examen', 'reabrir']){
+  dosLimpias();
+  const a = (await pestanaBanco()).mira();
+  abrir(null); empezar('10');
+  for(let i = 0; i < 2; i++){ contestar(true); siguiente(); }
+  const b = (await pestanaBanco()).mira();
+  abrir(null);
+  a.mira();
+  a.pulsa('#examNewBtn'); a.pulsa('[data-conf="tirar"]');
+  empezar('20');
+  for(let i = 0; i < 6; i++){ contestar(true); siguiente(); }
+  const nuevo = datos.get(KB);
+  b.mira();
+  if(accion === 'anterior') b.pulsa('#examPrevBtn');
+  if(accion === 'contestar') contestar(true);
+  if(accion === 'nuevo examen') b.pulsa('#examNewBtn');
+  if(accion === 'reabrir') abrir(null);
+  ok(datos.get(KB) === nuevo, 'R22 ' + accion + ': lo guardado sigue siendo el examen nuevo');
+  ok(!enSetup() && /7 de 20/.test(foto().progreso), 'R22 ' + accion + ': la pestaña vieja muestra el examen nuevo');
+}
+
+seccion('R23 · dos pestañas, banco: «Empezar otro» confirmado tarde, «Repetir examen» y empezar desde una configuración vieja');
+{
+  dosLimpias();
+  const a = (await pestanaBanco()).mira();
+  abrir(null); empezar('10'); contestar(true);
+  a.pulsa('#examNewBtn');                      // confirmación abierta aquí
+  const b = (await pestanaBanco()).mira();
+  abrir(null); siguiente(); contestar(true);   // la otra sigue avanzando
+  const suyo = datos.get(KB);
+  a.mira(); a.pulsa('[data-conf="tirar"]');
+  ok(datos.get(KB) === suyo, 'R23 confirmar sobre un estado viejo no borra lo de la otra');
+  dosLimpias();
+  const c = (await pestanaBanco()).mira();
+  abrir(null); empezar('10');
+  for(let i = 0; i < 10; i++){ contestar(true); siguiente(); }
+  const d = (await pestanaBanco()).mira();
+  abrir(null); empezar('20'); contestar(true);
+  const otro = datos.get(KB);
+  c.mira(); c.pulsa('#examRestartBtn');
+  ok(datos.get(KB) === otro, 'R23 «Repetir examen» no borra el que ha empezado la otra');
+  empezar('10');
+  ok(datos.get(KB) === otro && /de 20/.test(foto().progreso), 'R23 empezar desde una configuración vieja retoma el de la otra');
+}
+
+seccion('R24 · dos pestañas, banco con temporizador: terminado allí, el reloj de aquí no lo resucita');
+{
+  dosLimpias();
+  const a = (await pestanaBanco()).mira();
+  abrir(null); empezar('10', true);
+  const relojA = new Map(relojes);
+  relojes.clear();
+  const b = (await pestanaBanco()).mira();
+  abrir(null);
+  for(let i = 0; i < 10; i++){ contestar(true); siguiente(); }
+  ok(!claves().length, 'R24 terminado allí');
+  relojes.clear();
+  for(const [k, f] of relojA) relojes.set(k, f);
+  a.mira();
+  pasan(50);
+  ok(!claves().length, 'R24 pasados 50 s aquí sigue sin haber nada guardado');
+  ok(enSetup() && !relojes.size, 'R24 y esta pestaña está en la configuración, sin reloj');
+}
+
+seccion('R25 · dos pestañas, banco con temporizador: tras escribir la otra, esta sigue guardando su reloj');
+{
+  dosLimpias();
+  const a = (await pestanaBanco()).mira();
+  abrir(null); empezar('10', true); pasan(3);
+  const d = JSON.parse(datos.get(KB));
+  d.s[0].r = 30; datos.set(KB, JSON.stringify(d));   // la otra lleva 15 s corridos
+  pasan(1);
+  ok(JSON.parse(datos.get(KB)).s[0].r === 30, 'R25 manda el reloj que va más gastado');
+  pasan(10);
+  ok(JSON.parse(datos.get(KB)).s[0].r === 20, 'R25 y sigue persistiéndose');
+}
+
+/* Hoja: cada pestaña es su módulo, su host y su controlador. */
+const pestanaHoja = async (examen) => {
+  const m = await import('../../src/views/examen-hoja.js?recarga=' + (++n));
+  const p = { m, mira(){ mod = m; hoja = p.host; ctl = p.ctl; return this; },
+    monta(){ p.host = document.createElement('div'); document.body.appendChild(p.host);
+      p.ctl = m.mountExamenHoja(p.host, examen, {}); return p.mira(); },
+    sale(){ p.ctl.destroy(); p.host.remove(); },
+    cierra(){ p.host.remove(); } };          // se cierra la pestaña: sin destroy()
+  return p.monta();
+};
+const KS = 'apuntes-examen:hoja:sim';
+const guardadoSim = () => JSON.parse(datos.get(KS) || 'null');
+
+seccion('R26 · dos pestañas, hoja: salir de la que no se ha tocado no borra lo contestado en la otra');
+{
+  dosLimpias();
+  const b = await pestanaHoja(SIM);
+  const a = await pestanaHoja(SIM);
+  marcar(1, 1); marcar(2, 2); marcar(3, 3);
+  b.mira(); b.sale();
+  ok(guardadoSim() && Object.keys(guardadoSim().m).length === 3, 'R26 lo contestado en la otra sigue');
+  a.cierra();
+  (await pestanaHoja(SIM));
+  ok(marcadasDe() === '1:1,2:2,3:3', 'R26 y se retoma en una pestaña nueva: ' + marcadasDe());
+}
+
+seccion('R27 · dos pestañas, hoja: corregido en la otra no vuelve desde el borrador en memoria');
+{
+  dosLimpias();
+  const a = await pestanaHoja(SIM);
+  marcar(1, 1); marcar(2, 2); pasan(2);
+  a.sale(); relojes.clear();
+  const b = await pestanaHoja(SIM);
+  marcar(3, 1); marcar(4, 1); marcar(5, 1);
+  click(hoja.querySelector('#exhCorregir'));
+  ok(!!b.ctl.resultado && !claves().length, 'R27 corregido allí');
+  b.cierra(); relojes.clear();
+  a.monta();
+  ok(!marcadasDe() && !hoja.querySelector('.exh-retomado'), 'R27 al volver a entrar, hoja en blanco');
+  pasan(4);
+  ok(!guardadoSim() || !Object.keys(guardadoSim().m).length, 'R27 y el reloj no lo vuelve a escribir');
+}
+
+seccion('R28 · dos pestañas, hoja: un clic en la vieja no pisa lo contestado en la otra');
+{
+  for(const accion of ['marcar', 'bandera', 'corregir', 'corregir tarde']){
+    dosLimpias();
+    const a = await pestanaHoja(SIM);
+    marcar(1, 1);
+    if(accion === 'corregir tarde') click(hoja.querySelector('#exhCorregir'));
+    const b = await pestanaHoja(SIM);
+    marcar(2, 2); marcar(3, 3);
+    click(hoja.querySelector('#exh-q4 .exh-duda'));
+    b.cierra();
+    a.mira();
+    if(accion === 'marcar') marcar(5, 0);
+    if(accion === 'bandera') click(hoja.querySelector('#exh-q5 .exh-duda'));
+    if(accion === 'corregir') click(hoja.querySelector('#exhCorregir'));
+    if(accion === 'corregir tarde') hoja.querySelector('#exhConfirma').onclick({ target: hoja.querySelector('#exhConfirma [data-conf="si"]'), detail: 1 });
+    const g = guardadoSim();
+    ok(g && g.m[1] === 1 && g.m[2] === 2 && g.m[3] === 3 && g.d.includes(4), 'R28 ' + accion + ': lo de la otra pestaña sigue guardado');
+    if(accion === 'marcar') ok(g.m[5] === 0 && marcadasDe() === '1:1,2:2,3:3,5:0', 'R28 la respuesta dada aquí va encima y se ve todo');
+    if(accion === 'bandera') ok(g.d.slice().sort().join() === '4,5', 'R28 la bandera de aquí va encima');
+    if(/corregir/.test(accion)) ok(!a.ctl.resultado && marcadasDe() === '1:1,2:2,3:3', 'R28 ' + accion + ': no se corrige a ciegas, primero se ve lo de la otra');
+  }
+}
+
+seccion('R29 · dos pestañas, hoja: tras escribir la otra y cerrarse, esta sigue guardando su reloj');
+{
+  dosLimpias();
+  const a = await pestanaHoja(SIM);
+  marcar(1, 1); pasan(10);
+  const relojA = new Map(relojes);
+  relojes.clear();
+  const b = await pestanaHoja(SIM);
+  click(hoja.querySelector('#exh-q4 .exh-duda'));
+  b.cierra();
+  relojes.clear();
+  for(const [k, f] of relojA) relojes.set(k, f);
+  a.mira();
+  pasan(75);
+  ok(guardadoSim().seg === 85, 'R29 los 75 s siguientes quedan guardados: ' + guardadoSim().seg);
+  ok(guardadoSim().d.includes(4) && guardadoSim().m[1] === 1, 'R29 con la bandera de la otra y la respuesta de esta');
+}
+
+seccion('R30 · recargar a mitad de un segundo no regala la fracción');
+{
+  dosLimpias();
+  await recargar();
+  abrir(null); empezar('10', true);
+  parado = true;
+  relojes.clear();
+  body.innerHTML = '';
+  datos.clear();
+  parado = false;
+  await recargar();
+  abrir(null); click(document.querySelector('#examNewBtn'));
+  parado = true;
+  empezar('10', true);
+  ahora += 820;
+  window.dispatchEvent(new window.Event('pagehide'));
+  ok(JSON.parse(datos.get(KB)).s[0].f === 820, 'R30 banco: se apuntan los 820 ms corridos');
+  await recargar();
+  plazos.length = 0;
+  abrir(null);
+  ok(plazos[0] === 180, 'R30 banco: el primer tic llega a los 180 ms: ' + plazos[0]);
+  pasan(1);
+  ok(body.querySelector('#examTimerN').textContent === '44s', 'R30 banco: descuenta ese segundo');
+  ok(plazos[plazos.length - 1] === 1000, 'R30 banco: y desde ahí, segundos enteros');
+  limpiar();
+  await recargarHoja(SIM);
+  marcar(1, 1); pasan(2);
+  plazos.length = 0;
+  relojes.clear();
+  document.body.innerHTML = '';
+  montarHoja(SIM);
+  pasan(1);
+  ahora += 640;
+  window.dispatchEvent(new window.Event('pagehide'));
+  ok(guardadoSim().f === 640, 'R30 hoja: se apuntan los 640 ms corridos: ' + JSON.stringify(guardadoSim()));
+  ctl = null;
+  relojes.clear();
+  document.body.innerHTML = '';
+  mod = await import('../../src/views/examen-hoja.js?recarga=' + (++n));
+  plazos.length = 0;
+  montarHoja(SIM);
+  ok(plazos[0] === 360, 'R30 hoja: el primer tic llega a los 360 ms: ' + plazos[0]);
+  parado = false;
 }
 
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);

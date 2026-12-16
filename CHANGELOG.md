@@ -15,6 +15,8 @@ Cómo consume una app una versión (en su `package.json`):
   mismo orden, lo contestado, la pregunta actual y los aciertos. Con temporizador, cada
   pregunta conserva los segundos que le quedaban (también al ir a Anterior y volver).
 - Exámenes oficiales y simulacros: vuelven lo marcado, las dudosas y el reloj.
+- Con el mismo examen abierto en dos pestañas, la que se ha quedado atrás se pone al día
+  antes de escribir o borrar: no pisa lo contestado ni resucita un examen terminado.
 - Se guarda en `localStorage`, una clave por examen (`apuntes-examen:banco:<materia>`,
   `apuntes-examen:hoja:<id>`), y se borra al terminar, corregir o descartar. No entra en la
   copia de seguridad. Si lo guardado está corrupto, es de otra versión o sus preguntas han

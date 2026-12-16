@@ -28,13 +28,15 @@ function crudoDe(k){
   try { return localStorage.getItem(k); } catch (_) { return null; }
 }
 
-/* Escritor del guardado de UN examen abierto.
-   · `guardar(datos)`: lo ha cambiado el usuario aquí; se escribe siempre. Si no se
-     puede (almacén lleno), se quita lo anterior: tras recargar es mejor empezar de
-     cero que encontrarse un estado más viejo que el que se dejó.
-   · `latido(datos)`: solo ha corrido el reloj; se escribe únicamente si lo guardado
-     sigue siendo lo último que vio este escritor. Así una segunda pestaña abierta
-     por detrás no resucita un examen ya corregido ni pisa lo contestado en la otra.
+/* Escritor del guardado de UN examen abierto. Recuerda lo último que leyó o
+   escribió (`visto`), porque el mismo examen puede estar abierto en otra pestaña.
+   · `ajeno()`: lo guardado ya no es lo que este escritor vio; otra pestaña ha
+     contestado, corregido o descartado. Quien escribe o borra lo pregunta antes y,
+     si es así, se pone al día en vez de pisarla.
+   · `aceptar()`: ya se ha puesto al día.
+   · `guardar(datos)`: escribe. Si no se puede (almacén lleno), se quita lo anterior:
+     tras recargar es mejor empezar de cero que encontrarse un estado más viejo que
+     el que se dejó.
    · `borrar()`: corregido o descartado. */
 export function escritorDe(clave){
   const k = PREFIJO_EXAMEN + clave;
@@ -48,9 +50,28 @@ export function escritorDe(clave){
     try { localStorage.setItem(k, s); visto = s; }
     catch (_) { borrar(); }
   }
-  function latido(datos){ if(crudoDe(k) === visto) guardar(datos); }
-  return { guardar, latido, borrar };
+  return {
+    guardar, borrar,
+    ajeno: () => crudoDe(k) !== visto,
+    aceptar(){ visto = crudoDe(k); },
+    get visto(){ return visto; }
+  };
 }
+
+/* Reloj de un segundo que se puede retomar a mitad de segundo: `f` son los
+   milisegundos ya gastados del segundo en curso. Sin esto, cada recarga (o cada
+   ir y volver de pregunta) regalaría la fracción que llevaba corrida. */
+export function relojDe(tic, f = 0){
+  let id, desde = Date.now() - f;
+  const uno = () => { desde = Date.now(); tic(); };
+  if(f) id = setInterval(() => { clearInterval(id); id = setInterval(uno, 1000); uno(); }, 1000 - f);
+  else id = setInterval(uno, 1000);
+  return {
+    parar(){ clearInterval(id); },
+    fraccion: () => Math.min(999, Math.max(0, Math.round(Date.now() - desde)))
+  };
+}
+export const fraccionValida = (f) => (Number.isInteger(f) && f > 0 && f < 1000 ? f : 0);
 
 function borrarExamen(clave){
   try { localStorage.removeItem(PREFIJO_EXAMEN + clave); } catch (_) {}
