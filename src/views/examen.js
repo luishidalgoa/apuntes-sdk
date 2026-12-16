@@ -68,8 +68,10 @@ function descartarEnCurso(){
    true si se puede seguir. */
 function alDia(){
   if(!examState || examState.terminado || !examState.escritor || !examState.escritor.ajeno()) return true;
+  const otro = recuperarEnCurso(currentScope);
+  if(otro && sinReloj(otro) === sinReloj(examState)){ examState.escritor.aceptar(); return true; }   // solo ha corrido su reloj
   clearExamTimer();
-  examState = recuperarEnCurso(currentScope);
+  examState = otro;
   if(examState) renderExamQuestion(); else showExamSetup(null);
   examBody.scrollTop = 0;
   syncNewBtn();

@@ -593,6 +593,10 @@ seccion('R25 · dos pestañas, banco con temporizador: tras escribir la otra, es
   ok(JSON.parse(datos.get(KB)).s[0].r === 30, 'R25 manda el reloj que va más gastado');
   pasan(10);
   ok(JSON.parse(datos.get(KB)).s[0].r === 20, 'R25 y sigue persistiéndose');
+  const e = JSON.parse(datos.get(KB));
+  e.s[0].r = 19; datos.set(KB, JSON.stringify(e));   // tic de la otra justo antes del clic
+  contestar(true);
+  ok(foto().contestada && JSON.parse(datos.get(KB)).s[0].u != null, 'R25 un tic de la otra no se traga la respuesta dada aquí');
 }
 
 /* Hoja: cada pestaña es su módulo, su host y su controlador. */
