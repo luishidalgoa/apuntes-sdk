@@ -23,9 +23,17 @@ const texto = (el) => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
 const plural = (n, uno, varios) => n === 1 ? '1 ' + uno : n + ' ' + varios;
 const raf = (f) => (window.requestAnimationFrame ? window.requestAnimationFrame(f) : setTimeout(f, 16));
 
-/* Número del epígrafe sin las letras del prefijo («PR4.2.2» → «4.2.2»). */
-function numeroDe(tarjeta){
-  return texto(tarjeta.querySelector('.sig')).slice(texto(tarjeta.querySelector('.sig-pref')).length);
+/* Número del epígrafe sin las letras del prefijo («PR4.2.2» → «4.2.2»), salvo que la
+   app lo enseñe (`.sig-pref{display:inline}`) o que en el tema haya números que sin
+   prefijo se confunden (`conPrefijo`): entonces va entero. */
+function numeroDe(tarjeta, conPrefijo){
+  const sig = texto(tarjeta.querySelector('.sig'));
+  const pref = tarjeta.querySelector('.sig-pref');
+  if(!pref) return sig;
+  if(conPrefijo) return sig;
+  const sin = sig.slice(texto(pref).length);
+  const cs = window.getComputedStyle ? window.getComputedStyle(pref) : null;
+  return cs && cs.display && cs.display !== 'none' ? sig : sin;
 }
 
 /* Las teclas J y K no deben saltar con una capa abierta encima de la lectura. */
@@ -72,11 +80,46 @@ export function mountLectura(root, tema, { signal } = {}){
     }
   }
   const total = tarjetas.length;
+  /* Basta con que un número, sin su prefijo, sea de dos puntos distintos («HT1.2» y
+     «CS1.2») para que TODOS vayan con prefijo: mezclados, «De AW1.1 a 13.2» no dice
+     de qué parte es el 13.2. */
+  let conPrefijo = false;
+  {
+    const vistos = new Map();
+    for(const c of tarjetas){
+      const sig = texto(c.querySelector('.sig')), pref = c.querySelector('.sig-pref');
+      const sin = pref ? sig.slice(texto(pref).length) : sig;
+      if(vistos.has(sin) && vistos.get(sin) !== sig){ conPrefijo = true; break; }
+      vistos.set(sin, sig);
+    }
+  }
+  const numero = (c) => numeroDe(c, conPrefijo);
+  /* Identificadores cortos dentro de una tabla: no se parten (lo aplica el CSS). Solo
+     un atributo, y también en las tablas que un widget pinte después. */
+  const marcarCodigos = () => {
+    content.querySelectorAll('.card--lectura table code:not([data-lec-corto])').forEach((el) => {
+      const t = el.textContent.trim();
+      if(t && t.length <= 12 && !/\s/.test(t) && !el.closest('caption')) el.setAttribute('data-lec-corto', '');
+    });
+  };
+  marcarCodigos();
+  if(typeof MutationObserver !== 'undefined'){
+    let enCola = false;
+    const vigiaCodigos = new MutationObserver(() => {
+      if(enCola) return;
+      enCola = true;
+      raf(() => { enCola = false; marcarCodigos(); });
+    });
+    vigiaCodigos.observe(content, { childList: true, subtree: true });
+    if(signal) signal.addEventListener('abort', () => vigiaCodigos.disconnect());
+  }
   /* Acento por bloque: tres colores en rotación para orientarse (lo pinta el CSS).
      Solo atributos: ni texto ni id cambian. */
   bandas.forEach((b, i) => {
     const k = String(i % 3);
     b.el.setAttribute('data-bloque', k);
+    /* «1·2», «3.4·3.5»: un número largo necesita otro cuerpo de letra en móvil */
+    if(texto(b.el.querySelector('.rom')).length > 2) b.el.setAttribute('data-lec-largo', '');
     const arbol = b.el.nextElementSibling;
     if(arbol && arbol.classList.contains('tree')) arbol.setAttribute('data-bloque', k);
     b.cards.forEach((c) => c.setAttribute('data-bloque', k));
@@ -183,7 +226,7 @@ export function mountLectura(root, tema, { signal } = {}){
   /* Progreso: panel, cabecera del desplegable «Índice» y, en compacto, la barra de rastro. */
   let ultimoHtml = null;
   function pintarProgreso(E){
-    const num = (k) => numeroDe(tarjetas[k]);
+    const num = (k) => numero(tarjetas[k]);
     const tramoTxt = !E.hayTramo ? 'Todo el tema'
       : (E.i >= 0 && E.f >= 0
         ? (E.i === E.f ? 'Solo ' + num(E.i) : 'De ' + num(E.i) + ' a ' + num(E.f))
@@ -214,6 +257,7 @@ export function mountLectura(root, tema, { signal } = {}){
     const rp = root.querySelector('#lecRP');
     if(rp){
       rp.textContent = E.k + '/' + E.n;
+      rp.setAttribute('data-rot', E.hayTramo ? 'tramo' : 'leídos');
       rp.setAttribute('title', 'Puntos del tramo hasta tu marcador');
     }
     if(barra) barra.style.setProperty('--p', p.toFixed(4));
@@ -325,11 +369,19 @@ export function mountLectura(root, tema, { signal } = {}){
     if(rastro) rastro.pintar(k);
     if(indice) indice.marcar(k);
   }
+  /* La barra pegada arriba tapa también la franja que queda entre ella y el menú
+     flotante (el CSS la cubre solo mientras está pegada). */
+  function pegar(){
+    if(!barra || !window.getComputedStyle) return;
+    const arriba = parseFloat(window.getComputedStyle(barra).top);
+    if(arriba > 0 && barra.getBoundingClientRect().top <= arriba + 1) barra.setAttribute('data-pegada', '');
+    else barra.removeAttribute('data-pegada');
+  }
   let pendiente = false;
   const alMover = () => {
     if(pendiente) return;
     pendiente = true;
-    raf(() => { pendiente = false; seguir(); });
+    raf(() => { pendiente = false; pegar(); seguir(); });
   };
   window.addEventListener('scroll', alMover, { passive: true, signal });
   window.addEventListener('resize', () => { ultimo = -1; alMover(); }, { passive: true, signal });
@@ -368,8 +420,8 @@ export function mountLectura(root, tema, { signal } = {}){
       let h = '';
       if(f.parte && f.parte.id) h += '<li><a href="' + esc(ruta(f.parte.id)) + '" data-ir="' + esc(f.parte.id) + '">' + esc(texto(f.parte.querySelector('h2'))) + '</a></li>';
       if(f.banda && f.banda.id) h += '<li><a href="' + esc(ruta(f.banda.id)) + '" data-ir="' + esc(f.banda.id) + '">Bloque ' + esc(texto(f.banda.querySelector('.rom'))) + '</a></li>';
-      if(f.sec) h += '<li><a href="' + esc(ruta(f.sec.getAttribute('data-mark-id'))) + '" data-mark="' + esc(f.sec.getAttribute('data-mark-id')) + '">Sección ' + esc(numeroDe(f.sec)) + '</a></li>';
-      h += '<li class="lec-aqui" aria-current="location"><span class="n">' + esc(numeroDe(c)) + '</span> ' + esc(texto(c.querySelector('.name'))) + '</li>';
+      if(f.sec) h += '<li><a href="' + esc(ruta(f.sec.getAttribute('data-mark-id'))) + '" data-mark="' + esc(f.sec.getAttribute('data-mark-id')) + '">Sección ' + esc(numero(f.sec)) + '</a></li>';
+      h += '<li class="lec-aqui" aria-current="location"><span class="n">' + esc(numero(c)) + '</span> ' + esc(texto(c.querySelector('.name'))) + '</li>';
       migas.innerHTML = h;
       if(donde) donde.textContent = (k + 1) + ' de ' + total;
       if(ant) ant.disabled = k <= 0;
@@ -410,7 +462,7 @@ export function mountLectura(root, tema, { signal } = {}){
       } else {
         const id = p.getAttribute('data-mark-id');
         h += '<li class="lec-i-ep" data-k="' + (kk++) + '"><a href="' + esc(ruta(id)) + '" data-mark="' + esc(id) + '"><span class="m"></span>'
-          + '<span class="tx"><span class="n">' + esc(numeroDe(p)) + '</span><span class="t">' + esc(texto(p.querySelector('.name'))) + '</span></span></a>'
+          + '<span class="tx"><span class="n">' + esc(numero(p)) + '</span><span class="t">' + esc(texto(p.querySelector('.name'))) + '</span></span></a>'
           + '<span class="lec-i-acc">'
           + '<button type="button" class="lec-t lec-t-ini" data-t="ini" aria-pressed="false" aria-label="Empiezo a estudiar aquí" title="Empiezo a estudiar aquí"></button>'
           + '<button type="button" class="lec-t lec-t-fin" data-t="fin" aria-pressed="false" aria-label="Termino de estudiar aquí" title="Termino de estudiar aquí"></button></span></li>';
@@ -533,6 +585,7 @@ export function mountLectura(root, tema, { signal } = {}){
   }, { signal });
 
   pintar();
+  pegar();
   seguir();
   return { pintar };
 }

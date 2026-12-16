@@ -7,6 +7,40 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.15.1 — arreglos de la vista de lectura
+
+Arreglos de la vista de lectura, medidos en los temas 5-20 de TAI a 1280 y 375 px. Nada
+cambia fuera de los temas con `card: { variante: 'lectura' }`, salvo la opción nueva
+del reproductor de pasos (apagada por defecto). No cambian el `textContent` de las
+tarjetas, las anclas ni `data-mark-id`.
+
+- Móvil (<=520 px): la barra de rastro y la banda ya no desbordan 6 px de lado.
+- Apartados cuyo «número» es un rótulo de texto: dejan la columna del número
+  (`data-lec-rotulo`); si el texto ya empieza por el rótulo, no se repite.
+- Cabecera de apartado cuya etiqueta es igual a su título: se lee una vez.
+- Números de bloque largos («1·2», «3.4·3.5»): la columna crece con ellos, también en
+  el índice.
+- Tablas: el estilo de lectura se limita a las tablas de contenido (hijas de la tarjeta,
+  con `<caption>`, o dentro de `.tablewrap`, `.tscroll` o un envoltorio `*wrap*`); las
+  minitablas de widgets conservan el suyo, y también la de resultados de un ejecutor
+  (widget con `textarea`). `.tscroll` vuelve a desplazarse. El título de una tabla ancha
+  se queda a la vista, hay sombra en el borde por el que queda tabla y los identificadores
+  cortos de una celda (`code` sin espacios, hasta 12 caracteres) no se parten.
+- Números con prefijo: índice, rastro y tramo lo llevan si la app enseña `.sig-pref`; y
+  en cuanto un número sin prefijo se repite en el tema, lo llevan todos («HT1.2»).
+- A la columna ancha solo van las láminas (imagen, `figure` con dibujo o svg propio); un
+  svg dentro de un widget o de un botón ya no saca el extra de la columna.
+- Táctil: prioridad, nota, inicio y final miden 36 px. En móvil, cabeceras y rótulo de
+  tabla y el código en línea no bajan de 15 px. El progreso compacto va rotulado
+  («0/28 leídos»).
+- Las tarjetas de respaldo (sin `artNums`) de un tema de lectura se pintan sin caja
+  (`card--lectura card--lec-resp`) y entran en el índice, el rastro y «n de M».
+- La franja entre el menú flotante y la barra de rastro pegada va tapada.
+- Reproductor de pasos: sin ▶ en los temas de lectura. Opción nueva
+  `engine.stepper.autoplay`: `false` lo quita en cualquier tema y `true` lo conserva
+  en uno de lectura.
+- Pruebas P32-P37.
+
 ## v0.15.0 — vista de lectura
 
 - **Nuevo (tarjeta y página)**: variante **`lectura`** (`card: { variante: 'lectura' }`

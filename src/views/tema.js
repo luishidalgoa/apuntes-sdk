@@ -135,8 +135,12 @@ export const temaViewFactory = {
         const backLabel = mat ? '← ' + mat.label : '📚 Temario';
 
         const lectura = esLectura(tema);
+        /* Reproducción automática de los pasos: en lectura no, salvo que el engine la
+           pida; fuera de lectura sí, salvo que el engine la quite. */
+        const autoplay = tema.engine && tema.engine.stepper && tema.engine.stepper.autoplay;
+        const sinAutoplay = autoplay === false || (lectura && autoplay !== true);
         root.innerHTML = `
-      <div class="wrap${lectura ? ' tema--lectura' : ''}"${lectura ? '' : ` style="--tema-accent:${tema.accent}"`}>
+      <div class="wrap${lectura ? ' tema--lectura' : ''}${sinAutoplay ? ' tema--sin-autoplay' : ''}"${lectura ? '' : ` style="--tema-accent:${tema.accent}"`}>
         <header class="top reveal">${tema.headerHtml}</header>
         <nav class="controls reveal" style="animation-delay:.05s" aria-label="Navegación del tema">
           <div class="nav-left">

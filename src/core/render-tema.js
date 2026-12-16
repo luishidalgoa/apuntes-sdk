@@ -81,6 +81,17 @@ export function renderSectionsInto(root, ctx, sections){
        se pinta un <span> con las mismas clases y el mismo texto.
      · sinCabecera: la cabecera nº+título se emite con `hidden` (la tarjeta ya
        dice de qué va y solo hay una clave). Sigue en el DOM por los subrayados. */
+/* Solo en lectura (`opts.lectura`): atributos para maquetar los apartados cuyo
+   «número» es en realidad un rótulo de texto («Los cuatro lenguajes») y que no caben
+   en la columna del número. `repetido` = el propio texto ya empieza por ese rótulo,
+   así que el número se puede ocultar. No cambia el textContent. */
+const plano = (s) => String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+function atributosRotulo(label, cuerpo){
+  const t = plano(label);
+  if(t.length <= 3 || /^[\d.]+$/.test(t)) return '';
+  return ' data-lec-rotulo="' + (plano(cuerpo).toLowerCase().startsWith(t.toLowerCase()) ? 'repetido' : '') + '"';
+}
+
 export function renderArtRow(ctx, key, opts){
   const art = ctx.sections[key];
   if(!art) return '';
@@ -92,21 +103,22 @@ export function renderArtRow(ctx, key, opts){
     const hdNum = o.plano
       ? '<span class="art-hd-num">' + label + '</span>'
       : '<button class="art-hd-num" data-ref="' + key + '" type="button" title="Ver texto literal">' + label + '</button>';
-    const head = '<div class="art-hd"' + (o.sinCabecera ? ' hidden' : '') + '>'
+    const head = '<div class="art-hd"' + (o.sinCabecera ? ' hidden' : '')
+      + (o.lectura && plano(label) === plano(art.title) ? ' data-lec-rep=""' : '') + '>'
       + hdNum
       + '<span class="art-hd-title">' + art.title + '</span></div>';
     const rows = art.apartados.map(ap => {
       const num = o.plano
         ? '<span class="anum">' + ap.n + '</span>'
         : '<button class="anum" data-ref="' + key + '.' + ap.n + '" type="button" title="Ver texto literal">' + ap.n + '</button>';
-      return '<div class="art" id="' + anchorId(key, ap.n) + '">' + num + cuerpoApartado(linkify(ap.text, ap.refs), 'atxt') + '</div>';
+      return '<div class="art" id="' + anchorId(key, ap.n) + '"' + (o.lectura ? atributosRotulo(ap.n, ap.text) : '') + '>' + num + cuerpoApartado(linkify(ap.text, ap.refs), 'atxt') + '</div>';
     }).join('');
     return '<div class="art-group" id="' + anchorId(key) + '">' + head + rows + '</div>';
   }
   const num = o.plano
     ? '<span class="anum">' + label + '</span>'
     : '<button class="anum" data-ref="' + key + '" type="button" title="Ver texto literal">' + label + '</button>';
-  return '<div class="art" id="' + anchorId(key) + '">' + num + cuerpoApartado(linkify(art.text, art.refs), 'atxt', '<b>' + art.title + '.</b> ') + '</div>';
+  return '<div class="art" id="' + anchorId(key) + '"' + (o.lectura ? atributosRotulo(label, art.title + '. ' + art.text) : '') + '>' + num + cuerpoApartado(linkify(art.text, art.refs), 'atxt', '<b>' + art.title + '.</b> ') + '</div>';
 }
 
 /* Formas de la tarjeta. Vocabulario CERRADO.
@@ -174,6 +186,9 @@ export function renderCard(ctx, card, cls, opts){
   }
   const lectura = variante === 'lectura';
   const unico = variante === 'texto-unico' || lectura;
+  /* Tarjeta de respaldo en un TEMA de lectura: entra en el recorrido (índice, rastro,
+     «n de M») y se maqueta sin caja, con su resumen y su contenido tal cual. */
+  const respLectura = !!respaldo && pedida === 'lectura' && !!ctx.card && ctx.card.variante === 'lectura';
   /* Rastros inertes para `verify` (fallos sin síntoma): una clave mal escrita en
      `engine.card` (`variant`…) y claves de `artNums` que no existen en `sections`. */
   const cardCfg = ctx.card && typeof ctx.card === 'object' ? ctx.card : {};
@@ -186,7 +201,8 @@ export function renderCard(ctx, card, cls, opts){
     ? '<span class="u-compat" hidden><span class="chev">▸</span> ' + discLabel + '</span>'
       + '<div class="puntos"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k, {
         plano: !(ctx.source && ctx.source[k] && ctx.source[k].paragraphs),
-        sinCabecera: card.artNums.length === 1
+        sinCabecera: card.artNums.length === 1,
+        lectura
       })).join('') + '</div></div>'
     : (hasDetail
       ? '<button class="disclosure"><span class="chev">▸</span> ' + discLabel + '</button><div class="det"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k)).join('') + '</div></div>'
@@ -234,17 +250,18 @@ export function renderCard(ctx, card, cls, opts){
     : '';
   const markIdAttr = String(markId).replace(/"/g, '&quot;');
   /* `card.nivel` fuera de 1-3 no se aplica (se usa el nivel del grupo) y deja rastro para verify. */
-  const nivelMal = lectura && card.nivel != null && ![1, 2, 3].includes(Number(card.nivel));
+  const nivelMal = (lectura || respLectura) && card.nivel != null && ![1, 2, 3].includes(Number(card.nivel));
   const nivelPedido = Number(card.nivel != null && !nivelMal ? card.nivel : (opts && opts.nivel));
   const nivel = nivelPedido === 2 || nivelPedido === 3 ? nivelPedido : 1;
-  const sigHtml = lectura
+  const sigHtml = lectura || respLectura
     ? String(card.sig).replace(/^([A-Z]+)(?=\d)/, '<span class="sig-pref">$1</span>')
     : card.sig;
   const marca = unico
     ? ' card--unico' + (lectura ? ' card--lectura' : '') + '" data-mark-id="' + markIdAttr
       + '" data-variante="' + (lectura ? 'lectura' : 'texto-unico') + '"'
       + (lectura ? ' data-nivel="' + nivel + '"' + (nivelMal ? ' data-nivel-invalido=""' : '') : '') + prio + rastros
-    : '" data-mark-id="' + markIdAttr + '"' + prio + rastros + varianteInvalida + (respaldo ? ' data-variante-respaldo="' + respaldo + '"' : '');
+    : (respLectura ? ' card--lectura card--lec-resp' : '') + '" data-mark-id="' + markIdAttr + '"' + prio + rastros + varianteInvalida + (respaldo ? ' data-variante-respaldo="' + respaldo + '"' : '')
+      + (respLectura ? ' data-nivel="' + nivel + '"' + (nivelMal ? ' data-nivel-invalido=""' : '') : '');
   return '<div class="node reveal"><div class="card ' + cls + marca + '>'
     + '<div class="card-head"><div class="body">'
     + '<div class="row1"><span class="sig">' + sigHtml + '</span><span class="name">' + card.name + '</span>'

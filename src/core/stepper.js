@@ -60,6 +60,12 @@ export function mountStepper(host, spec = {}){
   const c = Object.assign({ speed: 1600, idleIndex: spec.preset === 'deck' ? 0 : -1 },
     P.controls, spec.controls || {});
   const L = Object.assign({}, P.labels, spec.labels || {});
+  /* Tema sin reproducción automática (vista de lectura, o `engine.stepper.autoplay:
+     false`): no se pinta ▶ ni la velocidad, y siempre queda el botón de avanzar. */
+  if(host.closest && host.closest('.tema--sin-autoplay')){
+    c.play = false; c.step = true;
+    if(typeof c.speed === 'object') c.speed = false;
+  }
 
   let steps = typeof spec.steps === 'function' ? spec.steps() : (spec.steps || []);
   let i = c.idleIndex;

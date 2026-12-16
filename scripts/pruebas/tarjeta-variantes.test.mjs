@@ -437,8 +437,20 @@ seccion('P20 · nivel por grupo');
 
 seccion('P21 · respaldo en lectura');
 {
-  const r = pintar(motor('B', LEC), TARJETAS.sinArtNums);
-  ok(!r.card.classList.contains('card--lectura') && r.card.getAttribute('data-variante-respaldo') === 'sin-artnums', 'P21 el respaldo no cae bien');
+  /* En un tema de lectura el respaldo entra en el recorrido y se maqueta sin caja. */
+  for(const nombre of ['sinArtNums', 'claveInexistente']){
+    const r = pintar(motor('B', LEC), TARJETAS[nombre]), base = pintar(motor('B'), TARJETAS[nombre]);
+    ok(r.card.classList.contains('card--lectura') && r.card.classList.contains('card--lec-resp') && !r.card.classList.contains('card--unico'), `P21 ${nombre}: el respaldo de un tema de lectura debe llevar card--lectura card--lec-resp`);
+    ok(r.card.hasAttribute('data-variante-respaldo') && r.card.getAttribute('data-nivel') === '1', `P21 ${nombre}: atributos del respaldo`);
+    ok(r.text === base.text, `P21 ${nombre}: textContent distinto del modelo base`);
+    ok(ids(r.card) === ids(base.card) && r.card.getAttribute('data-mark-id') === base.card.getAttribute('data-mark-id'), `P21 ${nombre}: id o data-mark-id distintos`);
+    ok(!r.card.querySelector('.illus:not([hidden])'), `P21 ${nombre}: el dibujo del respaldo sigue oculto`);
+  }
+  /* fuera de un tema de lectura (texto-unico, o lectura pedida solo por una tarjeta) sigue con caja */
+  for(const [E, c] of [[motor('B', UNICO), TARJETAS.sinArtNums], [motor('B'), { ...TARJETAS.sinArtNums, variante: 'lectura' }]]){
+    const r = pintar(E, c);
+    ok(!r.card.classList.contains('card--lectura') && !r.card.classList.contains('card--lec-resp') && !r.card.hasAttribute('data-nivel'), 'P21 sin tema de lectura el respaldo no cambia');
+  }
 }
 
 seccion('P22 · «Lectura» no es una variante');
@@ -534,7 +546,7 @@ seccion('P26 · hoja de estilos de lectura');
   ok(/\.truco::after\{content:""[^}]*mask/.test(css), 'P26 la bombilla de la pista se dibuja por CSS (máscara), no con texto');
   ok(!/border-left/.test(regla('.card.card--lectura .truco')), 'P26 la pista ya no es un filete a la izquierda');
   ok(/\.tema--lectura \.bm-chip\{[^}]*border-radius:3px/.test(css), 'P26 el chip del marcador debe ser sobrio, no una píldora');
-  ok(/\.card\.card--lectura table\{display:block;width:fit-content;max-width:100%;overflow-x:auto/.test(css), 'P26 las tablas se desplazan por dentro y no desbordan la página');
+  ok(/\.card\.card--lectura table:where\(\.card > table,table:has\(> caption\),\.tablewrap table,\.tscroll > table,\[class\*="wrap"\] > table:where\(:not\(\[data-widget\]:has\(textarea\) table\)\)\)\{display:block;width:fit-content;max-width:100%;overflow-x:auto/.test(css), 'P26 las tablas se desplazan por dentro y no desbordan la página');
   ok(/thead th\{[^}]*background:color-mix\(in srgb,var\(--accent\) 14%/.test(css), 'P26 la cabecera de las tablas lleva la tinta del bloque');
   ok(/body:has\(\.tema--lectura\)\{--paper:#F9F4EE/.test(css) && /\.tema--lectura\{[^}]*--a1:#5A2146[^}]*--a2:#0B6E77/.test(css), 'P26 la paleta C (vino y turquesa) cuelga de .tema--lectura');
   ok(/--f-title:"Spectral"/.test(css) && /--f-read:"Lora"/.test(css) && /--f-label:"Manrope"/.test(css), 'P26 faltan las tres fuentes con su pila de respaldo');
@@ -865,6 +877,149 @@ seccion('P31 · teclas J y K');
   ok(donde() === '1 de 3', 'P31 J no debe saltar con el buscador abierto');
   document.body.classList.remove('search-open');
   ac.abort();   // linkedom ignora `signal` en addEventListener: el desmontaje se comprueba en el navegador
+}
+
+seccion('P32 · apartados con rótulo de texto y cabeceras repetidas');
+{
+  const sec = {
+    R: { title: 'Los cuatro lenguajes', text: 'El SGBD aporta lenguajes.' },
+    A: { title: 'Modelos lógicos', apartados: [
+      { n: '1', text: 'Numérico.' },
+      { n: 'DML · manipular datos', text: '<b>DML · manipular datos</b>: insertar.' },
+      { n: 'Ojo con esto', text: 'Texto que no repite el rótulo.' },
+      { n: 'a)', text: 'Letra corta, cabe en la columna.' } ] },
+    B: { title: 'Otro título', apartados: [ { n: '1.2', text: 'x' } ] }
+  };
+  const et = { R: 'Los cuatro lenguajes', A: 'Modelos lógicos', B: 'Art. B' };
+  const eng = (card) => ({ sections: sec, source: sec, keySplit: 'first', labelFor: k => et[k], ...card });
+  const c = { sig: '1', name: 'n', desc: 'd', truco: 't', artNums: ['R', 'A', 'B'] };
+  const r = pintar(eng(LEC), c);
+  const arts = [...r.card.querySelectorAll('.puntos .art')];
+  const rot = arts.map(a => a.hasAttribute('data-lec-rotulo') ? (a.getAttribute('data-lec-rotulo') || 'propio') : '-').join(',');
+  ok(rot === 'repetido,-,repetido,propio,-,-', 'P32 data-lec-rotulo: ' + rot);
+  const hd = [...r.card.querySelectorAll('.art-hd')].map(h => h.hasAttribute('data-lec-rep')).join(',');
+  ok(hd === 'true,false', 'P32 data-lec-rep solo cuando etiqueta y título coinciden: ' + hd);
+  const u = pintar(eng(UNICO), c);
+  ok(!/data-lec-/.test(u.html), 'P32 texto-unico no lleva marcas de lectura');
+  ok(u.text === r.text, 'P32 las marcas no cambian el textContent');
+}
+
+seccion('P33 · el número con su prefijo, y el respaldo en el recorrido');
+{
+  localStorage._d.clear();
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  const gcs = window.getComputedStyle;
+  let display = 'none';
+  window.getComputedStyle = (el) => el.matches && el.matches('.sig-pref') ? { display } : { display: 'block', top: '' };
+  const montar = (cards) => {
+    simularGeometria(); Y27 = 0;
+    montarLectura(ID27);
+    renderCardTreesInto(document, motor('B', LEC), [{ containerId: 'g27', cls: 'c', cards }]);
+    const ac = new AbortController();
+    mountLectura(document, ID27, { signal: ac.signal });
+    const nums = [...document.querySelectorAll('#lecIndice li.lec-i-ep .n')].map(x => x.textContent).join('|');
+    return { ac, nums };
+  };
+  const t = (sig, id) => ({ sig, name: id, desc: 'd', truco: 't', artNums: ['L'], markId: id });
+  let m = montar([t('HT1.2', 'a'), t('HT1.3', 'b'), t('CS1.2', 'c')]);
+  ok(m.nums === 'HT1.2|HT1.3|CS1.2', 'P33 con un número repetido, todos llevan prefijo: ' + m.nums);
+  ok(document.querySelector('#lecMigas .lec-aqui .n').textContent === 'HT1.2', 'P33 la barra lleva el prefijo del número repetido');
+  localStorage.setItem('apuntes-tramo', JSON.stringify({ tema27: { ini: 'a', fin: 'b' } }));
+  window.dispatchEvent(new window.Event('storage'));
+  ok(campo('.lec-prog-tramo') === 'De HT1.2 a HT1.3', 'P33 el tramo no mezcla números con y sin prefijo: ' + campo('.lec-prog-tramo'));
+  localStorage._d.clear();
+  m.ac.abort();
+  m = montar([t('HT1.2', 'a'), t('HT1.3', 'b'), t('CS1.4', 'c')]);
+  ok(m.nums === '1.2|1.3|1.4', 'P33 sin números repetidos el prefijo se recorta: ' + m.nums);
+  m.ac.abort();
+  m = montar([{ ...t('HT1.2', 'a'), extra: '<table><caption>Los avisos de <code>corto</code></caption><tbody><tr><td><code>VARCHAR(255)</code></td><td><code>SELECT nombre FROM alumnos</code></td></tr></tbody></table>' }]);
+  const cortos = [...document.querySelectorAll('#temaContent code[data-lec-corto]')].map(x => x.textContent).join('|');
+  ok(cortos === 'VARCHAR(255)', 'P33 solo los identificadores cortos, fuera del título, se marcan sin partir: ' + cortos);
+  m.ac.abort();
+  display = 'inline';
+  m = montar([t('AW7.2', 'a'), t('CS1.1', 'b')]);
+  ok(m.nums === 'AW7.2|CS1.1', 'P33 si la app enseña .sig-pref no se recorta: ' + m.nums);
+  localStorage.setItem('apuntes-tramo', JSON.stringify({ tema27: { ini: 'a', fin: 'b' } }));
+  window.dispatchEvent(new window.Event('storage'));
+  ok(campo('.lec-prog-tramo') === 'De AW7.2 a CS1.1', 'P33 el tramo lleva el prefijo que se ve: ' + campo('.lec-prog-tramo'));
+  ok(document.getElementById('lecRP').getAttribute('data-rot') === 'tramo', 'P33 el progreso compacto dice que cuenta el tramo');
+  m.ac.abort();
+  localStorage._d.clear();
+  display = 'none';
+  m = montar([t('2.1', 'a'), { sig: '2.R', name: 'Retos', desc: 'Retos de consulta.', markId: 'retos', extra: '<div data-widget="x">widget</div>' }, t('2.9', 'b')]);
+  ok(document.getElementById('lecDonde').textContent === '1 de 3', 'P33 el respaldo cuenta en «n de M»: ' + document.getElementById('lecDonde').textContent);
+  ok(m.nums === '2.1|2.R|2.9', 'P33 el respaldo sale en el índice, en su sitio: ' + m.nums);
+  ok(document.querySelector('.card[data-mark-id="retos"] .lec-t-ini'), 'P33 el respaldo lleva sus botones de tramo');
+  ok(document.getElementById('lecRP').getAttribute('data-rot') === 'leídos', 'P33 sin tramo el progreso compacto dice «leídos»');
+  m.ac.abort();
+  window.getComputedStyle = gcs;
+}
+
+seccion('P34 · bloques con número largo');
+{
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  for(const [rom, largo] of [['1', false], ['12', false], ['1·2', true], ['3.4·3.5', true]]){
+    simularGeometria(); Y27 = 0;
+    montarLectura(ID27);
+    document.querySelector('.band .rom').textContent = rom;
+    const ac = new AbortController();
+    mountLectura(document, ID27, { signal: ac.signal });
+    ok(document.querySelector('.band').hasAttribute('data-lec-largo') === largo, `P34 «${rom}» data-lec-largo=${largo}`);
+    ac.abort();
+  }
+}
+
+seccion('P35 · la barra pegada se marca');
+{
+  const { mountLectura } = await import('../../src/core/lectura.js');
+  const gcs = window.getComputedStyle;
+  window.getComputedStyle = () => ({ display: 'none', top: '72px' });
+  simularGeometria(); Y27 = 0;
+  montarLectura(ID27);
+  const ac = new AbortController();
+  mountLectura(document, ID27, { signal: ac.signal });
+  const barra = document.getElementById('lecRastro');
+  ok(barra.hasAttribute('data-pegada'), 'P35 con la barra en su tope debe llevar data-pegada');
+  barra.getBoundingClientRect = () => ({ top: 400, bottom: 448 });
+  window.dispatchEvent(new window.Event('scroll')); await esperar(30);
+  ok(!barra.hasAttribute('data-pegada'), 'P35 sin pegar no lleva data-pegada');
+  ac.abort();
+  window.getComputedStyle = gcs;
+}
+
+seccion('P36 · reproducción automática de los pasos');
+{
+  const { mountStepper } = await import('../../src/core/stepper.js');
+  const montar = (cls, spec) => {
+    document.body.innerHTML = '<div class="wrap' + cls + '"><div id="h36"></div></div>';
+    mountStepper(document.getElementById('h36'), { steps: [1, 2], render: () => 'x', ...spec });
+    return document.getElementById('h36');
+  };
+  ok(montar('', {}).querySelector('.stp-play'), 'P36 por defecto el reproductor conserva ▶');
+  ok(montar(' tema--lectura', {}).querySelector('.stp-play'), 'P36 lo que decide es tema--sin-autoplay (lo pone la vista)');
+  const sin = montar(' tema--sin-autoplay', {});
+  ok(!sin.querySelector('.stp-play') && sin.querySelector('.stp-step'), 'P36 sin autoplay no hay ▶ y sí botón de avanzar');
+  const soloPlay = montar(' tema--sin-autoplay', { controls: { step: false, speed: { min: 200, max: 2000 } } });
+  ok(soloPlay.querySelector('.stp-step') && !soloPlay.querySelector('.stp-speed'), 'P36 sin autoplay siempre queda avanzar, y no hay velocidad');
+  const vista = readFileSync(join(AQUI, '../../src/views/tema.js'), 'utf8');
+  ok(/autoplay === false \|\| \(lectura && autoplay !== true\)/.test(vista) && /tema--sin-autoplay/.test(vista), 'P36 la vista quita el autoplay en lectura y con engine.stepper.autoplay false');
+  document.body.innerHTML = '';
+}
+
+seccion('P37 · hoja de estilos: arreglos de lectura');
+{
+  const css = readFileSync(join(AQUI, '../../styles/lectura.css'), 'utf8').replace(/\r/g, '');
+  ok(/@media \(max-width:520px\)\{\n  \.lec-rastro\{margin:0 -16px;padding:0 16px\}\n  \.wrap\.tema--lectura \.band\{margin-left:-16px;margin-right:-16px/.test(css), 'P37 bajo 520 px la barra y la banda sangran 16 px');
+  ok(!/\.card\.card--lectura table(?!:where)/.test(css), 'P37 ninguna regla de tabla de lectura alcanza a las minitablas de widget');
+  ok(/:has\(> table:where\([^{]*\)\):where\(:not\(\.tscroll,\[data-widget\]:has\(textarea\) \*\)\)\{overflow:visible\}/.test(css), 'P37 .tscroll y el envoltorio de un ejecutor conservan su desplazamiento');
+  ok(!/table[^{}]* code\{white-space:nowrap\}/.test(css) && /code\[data-lec-corto\]\{white-space:nowrap\}/.test(css), 'P37 sin partir van solo los identificadores cortos');
+  ok(/caption code\{white-space:normal;overflow-wrap:anywhere\}/.test(css), 'P37 el código de un título de tabla se parte');
+  ok(/:where\(table\) thead th\{font-size:15px\}/.test(css), 'P37 cabecera de 15 px también en las minitablas');
+  ok(!/~ :has\(picture,img,svg\)\{grid-column:1 \/ -1\}/.test(css), 'P37 un svg cualquiera ya no manda el extra a la columna ancha');
+  ok(/caption\{position:sticky;left:0/.test(css), 'P37 el título de tabla se queda a la vista');
+  ok(/@media \(hover:none\)\{[^@]*min-width:36px;min-height:36px/.test(css), 'P37 en táctil los botones miden 36 px');
+  ok(/code\{font-size:max\(\.9em,15px\)\}/.test(css) && /caption::before\{font-size:15px\}/.test(css), 'P37 letra mínima de 15 px en móvil');
+  ok(/\n\.lec-rastro\[data-pegada\]::before\{[^}]*left:0;right:0[^}]*background:var\(--paper\)/.test(css), 'P37 la franja sobre la barra se tapa sin salirse de la barra');
 }
 
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);
