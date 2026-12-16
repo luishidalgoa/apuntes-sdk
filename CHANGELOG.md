@@ -7,6 +7,22 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## Sin publicar
+
+Vista de materia **«Estantería»**: la página `#/materia/<id>` con los temas como librillos
+sobre baldas, una por bloque, y una barra lateral con buscador, Plan de estudio, Exámenes
+(acotados a la materia) e índice de bloques. Opt-in:
+`appConfig.estanteria = { portadas: { [temaId]: '<svg …>…</svg>' } }`. Sin la opción, el
+HTML es el de la v0.16.0, y la portada `#/` no cambia.
+
+- Portada de cada tema: `t.portada`, o `estanteria.portadas[t.id]`, o su numeral en grande.
+- El color del librillo es `t.accent`; si no da contraste con el texto claro, se oscurece.
+- «Seguir donde lo dejaste» usa el marcapáginas más reciente de esa materia; los librillos
+  con marcapáginas llevan una cinta con el punto y el más reciente, «Estás aquí».
+- La descripción del tema se lee al pasar o enfocar el librillo y, en táctil, con el botón
+  «i» de cada librillo.
+- `verify`: aviso `sin-portada` si la app usa la estantería y un tema no tiene portada.
+
 ## v0.16.0 — vista de lectura con resumen y texto literal aparte
 
 Vista de lectura con **cuerpo de resumen**, para temas con la ley literal aparte. Se activa
