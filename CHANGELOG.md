@@ -13,6 +13,9 @@ Cómo consume una app una versión (en su `package.json`):
   parado para siempre. Ahora sigue desde donde estaba (cerrado no corre) y se agota a su
   hora. Cerrar a mitad de un segundo no regala la fracción, tampoco si después se recarga,
   y si la misma pregunta siguió corriendo en otra pestaña se reabre con lo que quedaba allí.
+- Oficiales y simulacros con minutos: «Empezar de cero» después de agotarse el tiempo con la
+  hoja abierta dejaba el reloj parado. Y confirmarlo cuando el examen ya se había corregido
+  borraba lo marcado en la hoja corregida.
 
 ## v0.19.1 — el examen a medias aguanta recargar la página
 

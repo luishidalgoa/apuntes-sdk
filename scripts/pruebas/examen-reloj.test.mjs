@@ -264,5 +264,58 @@ seccion('C9 · hoja oficial: salir de la ruta y volver, varias veces');
   ok(host.querySelector('#exhCron').textContent === '¡tiempo!' && !relojes.size, 'C9 llega a agotarse');
 }
 
+seccion('C10 · hoja oficial: «Empezar de cero» con el tiempo agotado con la hoja abierta, o antes de abrirla');
+for(const agotadoAlMontar of [false, true]){
+  const como = agotadoAlMontar ? 'agotado al montar' : 'agotado con la hoja abierta';
+  datos.clear(); relojes.clear();
+  const OFI = normalizarExamen({ id: 'ofi-' + agotadoAlMontar, titulo: 'ofi', minutos: 1,
+    preguntas: Array.from({ length: 2 }, (_, i) => ({ pregunta: 'p' + (i + 1), respuestas: ['a', 'b', 'c', 'd'], correcta: 1 })) });
+  const mod = await import('../../src/views/examen-hoja.js');
+  /* un nodo nuevo por montaje: linkedom no quita los oyentes al abortar la señal */
+  let host = null;
+  const montar = () => { if(host) host.remove(); host = document.createElement('div'); document.body.appendChild(host); return mod.mountExamenHoja(host, OFI); };
+  const cron = () => host.querySelector('#exhCron').textContent;
+  let ctl = montar();
+  click(host.querySelector('#exh-q1 .exh-duda'));
+  pasan(agotadoAlMontar ? 60 : 21);
+  ctl.destroy();
+  ctl = montar();
+  if(!agotadoAlMontar) pasan(39);
+  ok(cron() === '¡tiempo!' && !relojes.size, 'C10 ' + como + ': punto de partida');
+  click(host.querySelector('#exhDeCero'));
+  ahora += 900;
+  host.querySelector('#exhConfirma').onclick({ target: host.querySelector('#exhConfirma [data-conf="si"]'), detail: 1 });
+  ok(cron() === '1:00' && relojes.size === 1, 'C10 ' + como + ': vuelve a 1:00 con un reloj: ' + cron() + ', ' + relojes.size);
+  pasan(15);
+  ok(cron() === '0:45', 'C10 ' + como + ': y descuenta: ' + cron());
+  pasan(45);
+  ok(cron() === '¡tiempo!' && !relojes.size, 'C10 ' + como + ': y se vuelve a agotar');
+  ctl.destroy(); host.remove();
+}
+
+seccion('C11 · hoja oficial: «Empezar de cero» confirmado después de corregir no toca nada');
+{
+  datos.clear(); relojes.clear();
+  const OFI = normalizarExamen({ id: 'ofi-corr', titulo: 'ofi', minutos: 1,
+    preguntas: Array.from({ length: 2 }, (_, i) => ({ pregunta: 'p' + (i + 1), respuestas: ['a', 'b', 'c', 'd'], correcta: 1 })) });
+  const mod = await import('../../src/views/examen-hoja.js');
+  /* un nodo nuevo por montaje: linkedom no quita los oyentes al abortar la señal */
+  let host = null;
+  const montar = () => { if(host) host.remove(); host = document.createElement('div'); document.body.appendChild(host); return mod.mountExamenHoja(host, OFI); };
+  const marcar = (q) => { const r = host.querySelectorAll('#exh-q' + q + ' input')[1]; r.value = '1'; evento(r, 'change', {}); };
+  let ctl = montar();
+  marcar(1);
+  ctl.destroy();
+  ctl = montar();
+  marcar(2);
+  click(host.querySelector('#exhDeCero'));
+  click(host.querySelector('#exhCorregir'));
+  ok(!!ctl.resultado && !relojes.size, 'C11 corregido');
+  ahora += 900;
+  host.querySelector('#exhConfirma').onclick({ target: host.querySelector('#exhConfirma [data-conf="si"]'), detail: 1 });
+  ok(!relojes.size && host.querySelectorAll('.exh-op.on').length === 2 && host.querySelector('#exhResp').textContent === '2', 'C11 ni reloj ni respuestas borradas');
+  ctl.destroy(); host.remove();
+}
+
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);
 process.exit(fallos ? 1 : 0);
