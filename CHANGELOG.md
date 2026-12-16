@@ -7,7 +7,7 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar
+## v0.19.3 — Atrás cierra el examen
 
 - **Atrás cierra el examen por temas.** Con el examen abierto, Atrás cambiaba de página y
   el examen se quedaba encima con el reloj corriendo. Ahora se comporta como el lector de
