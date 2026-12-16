@@ -1,32 +1,27 @@
-/* Paneles singleton del shell:
-   - #infoPanel  (derecha): detalle de una referencia cruzada o etiqueta.
-   - #fullTextPanel (izquierda): texto fuente de la sección/apartado.
-   - #backBtn: volver al punto anterior tras un salto.
-   Toda la resolución de claves se parametriza por el "contexto de tema" activo
-   (engine del manifiesto): keySplit ('first'|'last') decide por qué punto se
-   parte la clave, y sourceDigitFallback permite mapear un apartado como '1a' al
-   párrafo '1' del texto fuente. Cada tema declara su estrategia. */
+/* Referencias y texto literal del tema activo.
+   - Resolución de claves y construcción del contenido (puro, lo reutiliza el
+     examen). Se parametriza por el "contexto de tema" (engine del manifiesto):
+     keySplit ('first'|'last') decide por qué punto se parte la clave, y
+     sourceDigitFallback permite mapear un apartado como '1a' al párrafo '1'.
+   - El texto literal y las referencias en modo panel se ABREN en el lector
+     (lector.js); el modo «Saltar» lleva al destino dentro de la página.
+   - #backBtn: volver al punto anterior tras un salto. */
 
 import { linkify } from './render-tema.js';
 import { registerLayer } from './modal-stack.js';
 import { anchorId } from '../config.js';
 import { listData as ftListData } from './enum-list.js';
-import { bindFullTextHighlighting, applyFullTextHighlights } from './highlight.js';
-
-const BREAKPOINT = 1300;
+import { mountLector, setLectorContexto, abrirLector, cerrarLector } from './lector.js';
 
 let ctx = null;          // contexto del tema activo (null fuera de vistas de tema)
 let refMode = 'panel';
 try{ refMode = localStorage.getItem('ce-ref-mode') || 'panel'; }catch(e){}
 
-let panel, panelTitle, panelBody;
-let ftPanel, ftTitle, ftBody;
 let backBtn;
-let activeTag = null;
 let lastScrollY = null;
 let backBtnTimer = null;
 
-export function setTemaContext(c){ ctx = c; }
+export function setTemaContext(c){ ctx = c; setLectorContexto(c); }
 export function getRefMode(){ return refMode; }
 
 /* ---------- resolución (pura, reutilizable por el preview del examen) ---------- */
@@ -79,7 +74,7 @@ export function resolveVerbatim(c, key){
 /* Etiquetas especiales de un apartado (genérico). El tema declara en
    engine.specialTags un mapa kind → { pill, text }; el SDK no conoce ninguna
    etiqueta concreta: pill y texto los aporta siempre la app. */
-function tagRows(c, ap){
+export function tagRows(c, ap){
   if(!ap.tags || !c.specialTags) return '';
   return ap.tags.map(kind => {
     const t = c.specialTags[kind];
@@ -185,7 +180,7 @@ export function buildPanelContent(c, key){
 
 /* Renderiza un párrafo del texto literal: párrafo normal, o intro + lista
    indentada si detecta una enumeración por letras/ordinales. */
-function ftParagraph(p){
+export function ftParagraph(p){
   const prefix = p.n ? ('<b>' + p.n + '.</b> ') : '';
   const list = ftListData(p.text || '');
   if(list){
@@ -230,50 +225,20 @@ export function buildFullTextContent(c, key){
   };
 }
 
-/* ---------- apertura/cierre/posicionamiento ---------- */
-function positionPanel(tag){
-  if(window.innerWidth <= BREAKPOINT){ panel.style.top = ''; return; }
-  const rect = tag.getBoundingClientRect();
-  const panelH = panel.offsetHeight || 200;
-  let top = rect.top - 10;
-  top = Math.min(top, window.innerHeight - panelH - 16);
-  top = Math.max(top, 16);
-  panel.style.top = top + 'px';
-}
-
+/* ---------- apertura/cierre: todo pasa por el lector ---------- */
 export function openPanel(tag, key){
   if(!ctx) return;
-  const content = buildPanelContent(ctx, key);
-  panelTitle.textContent = content.title;
-  panelBody.innerHTML = content.body;
-  panel.classList.remove('mode-susp', 'mode-ref', 'mode-ext');
-  panel.classList.add(content.kind === 'susp' ? 'mode-susp' : content.kind === 'ext' ? 'mode-ext' : 'mode-ref');
-  panel.classList.add('open');
-  document.body.classList.add('panel-open');
-  if(activeTag) activeTag.classList.remove('active');
-  if(tag){ tag.classList.add('active'); activeTag = tag; positionPanel(tag); }
-}
-
-export function closePanel(){
-  panel.classList.remove('open');
-  document.body.classList.remove('panel-open');
-  if(activeTag){ activeTag.classList.remove('active'); activeTag = null; }
+  abrirLector('ref', key, tag);
 }
 
 export function openFullText(key){
   if(!ctx) return;
-  const content = buildFullTextContent(ctx, key);
-  ftTitle.textContent = content.title;
-  ftBody.innerHTML = content.body;
-  applyFullTextHighlights(ftBody, key);   // reaplica los subrayados guardados de este artículo
-  ftPanel.classList.add('open');
-  document.body.classList.add('fulltext-open');
+  abrirLector('ft', key, null);
 }
 
-export function closeFullText(){
-  ftPanel.classList.remove('open');
-  document.body.classList.remove('fulltext-open');
-}
+/* Los dos nombres de siempre cierran lo mismo: hay una sola superficie. */
+export function closePanel(){ cerrarLector(); }
+export function closeFullText(){ cerrarLector(); }
 
 function showBackBtn(){
   backBtn.classList.add('show');
@@ -367,47 +332,22 @@ export function bindRefModeSegment(container, { signal } = {}){
     refMode = b.dataset.mode;
     try{ localStorage.setItem('ce-ref-mode', refMode); }catch(e){}
     update();
-    if(refMode === 'jump') closePanel();
   }, { signal }));
 }
 
 /* ---------- montaje único en el shell ---------- */
 export function mountPanels(shell){
-  shell.insertAdjacentHTML('beforeend', `
-<div id="infoPanel" role="dialog" aria-label="Detalle de la referencia">
-  <div class="sp-head">
-    <span class="sp-title">Título</span>
-    <button class="sp-close" type="button" aria-label="Cerrar">✕</button>
-  </div>
-  <div class="sp-body"></div>
-</div>
-<div id="fullTextPanel" role="dialog" aria-label="Texto fuente">
-  <div class="sp-head">
-    <span class="sp-title">Título</span>
-    <button class="sp-close" type="button" aria-label="Cerrar">✕</button>
-  </div>
-  <div class="sp-body"></div>
-</div>
-<button id="backBtn" type="button"><span>←</span> Volver</button>`);
-
-  panel = shell.querySelector('#infoPanel');
-  panelTitle = panel.querySelector('.sp-title');
-  panelBody = panel.querySelector('.sp-body');
-  ftPanel = shell.querySelector('#fullTextPanel');
-  ftTitle = ftPanel.querySelector('.sp-title');
-  ftBody = ftPanel.querySelector('.sp-body');
-  bindFullTextHighlighting(ftBody);   // el "texto literal" también es subrayable (persistido)
+  shell.insertAdjacentHTML('beforeend', '<button id="backBtn" type="button"><span>←</span> Volver</button>');
+  mountLector(shell);
   backBtn = shell.querySelector('#backBtn');
-
-  panel.querySelector('.sp-close').addEventListener('click', closePanel);
-  ftPanel.querySelector('.sp-close').addEventListener('click', closeFullText);
   backBtn.addEventListener('click', () => {
     if(lastScrollY != null) window.scrollTo({ top: lastScrollY, behavior: 'instant' });
     backBtn.classList.remove('show');
   });
 
-  /* Delegación global de clicks (una sola vez; los selectores de T1 y T2 no
-     colisionan porque solo hay una vista montada a la vez). */
+  /* Delegación global de clicks (una sola vez). Lo pulsado DENTRO del lector lo
+     atiende el lector (lector.js) y no llega hasta aquí. Pulsar fuera no cierra
+     nada: el lector se cierra con sus botones, con Esc o con Atrás. */
   document.addEventListener('click', (e) => {
     const des = e.target.closest('.lec-des, .lec-des-ap');
     if(des){
@@ -429,35 +369,20 @@ export function mountPanels(shell){
         }
       }
       e.stopPropagation();
-      if(panel.classList.contains('open')) closePanel();
-      if(ftPanel.classList.contains('open')) closeFullText();
       return;
     }
     const numEl = e.target.closest('.anum[data-ref], .art-num[data-ref], .art-hd-num[data-ref], .ap-n[data-ref], .lec-lit[data-ref], .lec-ap[data-ref]');
     if(numEl){
       e.stopPropagation();
       openFullText(numEl.getAttribute('data-ref'));
-      if(panel.classList.contains('open')) closePanel();
       return;
     }
     const tag = e.target.closest('.ref-tag, .susp-tag, .rel-badge');
-    if(tag){
+    if(tag && !tag.closest('#refPreviewOverlay, #examOverlay')){
       e.stopPropagation();
-      if(ftPanel.classList.contains('open')) closeFullText();
       const key = tag.getAttribute('data-ref');
       if(refMode === 'jump'){ jumpTo(tag, key); return; }
-      if(activeTag === tag){ closePanel(); return; }
       openPanel(tag, key);
-      return;
     }
-    // clicar la paleta de subrayado (vive fuera de los paneles) NO debe cerrarlos
-    if(e.target.closest('.hl-palette, #hlPalette')) return;
-    if(panel.classList.contains('open') && !panel.contains(e.target)) closePanel();
-    if(ftPanel.classList.contains('open') && !ftPanel.contains(e.target)) closeFullText();
   });
-
-  window.addEventListener('resize', () => { if(activeTag) positionPanel(activeTag); });
-
-  registerLayer({ isOpen: () => ftPanel.classList.contains('open'), close: closeFullText, priority: 20 });
-  registerLayer({ isOpen: () => panel.classList.contains('open'), close: closePanel, priority: 10 });
 }

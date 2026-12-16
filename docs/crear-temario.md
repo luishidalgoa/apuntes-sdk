@@ -374,7 +374,7 @@ external: {
 ```
 
 En el texto de una sección, `refs: [{ t: 'art. 105.b CE', r: 'T3-105.b' }]` crea un
-botón que abre un panel con el contenido del tema destino y un enlace
+botón que abre el lector con la ley del tema destino (o su contenido) y un enlace
 `#/tema/tema3/<ancla>`.
 
 ---

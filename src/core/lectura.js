@@ -38,7 +38,7 @@ function numeroDe(tarjeta, conPrefijo){
 
 /* Las teclas J y K no deben saltar con una capa abierta encima de la lectura. */
 function capaAbierta(){
-  if(document.body.classList.contains('search-open') || document.body.classList.contains('nav-sheet-open')) return true;
+  if(document.body.classList.contains('search-open') || document.body.classList.contains('nav-sheet-open') || document.body.classList.contains('lector-abierto')) return true;
   if(!window.getComputedStyle) return false;
   return ['examOverlay', 'gamesOverlay', 'planOverlay', 'refPreviewOverlay'].some((id) => {
     const el = document.getElementById(id);

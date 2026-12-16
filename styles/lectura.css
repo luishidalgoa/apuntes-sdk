@@ -679,8 +679,7 @@ li[data-ini][data-fin] > a{padding-right:56px !important}
 }
 /* una tabla suelta del `extra` no se sale de su columna (la regla de las figuras le daría 1160 px) */
 .card.card--lectura.card--lec-resumen > table{max-width:100%}
-#fullTextPanel .ft-h{margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line);font:700 13.5px/1.35 "Fraunces",serif;color:var(--ink)}
-#fullTextPanel .ft-h:first-child{margin-top:0;padding-top:0;border-top:0}
+
 @media print{ .lec-pie{display:none !important} }
 
 /* ---------- 25 · Desarrollo (`cuerpo: 'resumen-desarrollo'`, tarjetas sin texto literal aparte) ----------

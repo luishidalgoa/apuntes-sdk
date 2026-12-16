@@ -1,7 +1,7 @@
 /* Vista genérica de tema: cabecera + barra de controles uniforme + contenido
    del manifiesto (template estático de T1 o tarjetas data-driven de T2). */
 import { allTemas, temaById, bloqueOf, hasMaterias, materiaOf, temasOfMateria } from '../registry.js';
-import { setTemaContext, bindRefModeSegment, revealAnchor, closePanel, closeFullText } from '../core/panels.js';
+import { setTemaContext, bindRefModeSegment, revealAnchor, closePanel } from '../core/panels.js';
 import { bindCardInteractions, bindToggleAll, bindRepaso } from '../core/render-tema.js';
 import { bindTabletButton } from '../core/tablet.js';
 import { openGames, closeGames } from '../games/engine.js';
@@ -345,12 +345,11 @@ export const temaViewFactory = {
           ac.abort();
           setTemaContext(null);
           closePanel();
-          closeFullText();
           closeGames();
           if(bookmarkUI) bookmarkUI.destroy();
           if(respNav) respNav.destroy();
           bmExclusive.dispose();
-          document.body.classList.remove('repaso', 'panel-open', 'fulltext-open', 'bookmark-placing');
+          document.body.classList.remove('repaso', 'bookmark-placing');
         };
       },
       update(route){
