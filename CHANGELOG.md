@@ -7,6 +7,22 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## Sin publicar
+
+Vista de lectura con **resumen y desarrollo**, para temas sin ley literal aparte
+(`source === sections`). Se activa con
+`card: { variante: 'lectura', cuerpo: 'resumen-desarrollo' }` en el `engine`. Es un valor
+nuevo: `'resumen'`, `'apartados'` y los temas sin la opción no cambian.
+
+- El punto se ve como con `cuerpo: 'resumen'`; en lugar de «Ver el texto literal» hay un
+  **«Ver el desarrollo»** que despliega los apartados ahí mismo y se cierra desde el pie o
+  desde el final. Acceso por apartado y referencias en el pie.
+- Una tarjeta con texto literal para todos sus `artNums` se pinta igual que con `'resumen'`.
+- El ancla de un apartado abre el desarrollo y lleva a él; el buscador indexa `desc` y
+  apartados. No cambian `textContent`, `id` ni `data-mark-id`: los subrayados guardados
+  siguen en su sitio, y un desarrollo cerrado con subrayados lo dice en su botón.
+- `verify` acepta el valor nuevo y no cuenta los botones del desarrollo como `escena-muda`.
+
 ## v0.16.0 — vista de lectura con resumen y texto literal aparte
 
 Vista de lectura con **cuerpo de resumen**, para temas con la ley literal aparte. Se activa

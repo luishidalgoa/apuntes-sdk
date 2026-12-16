@@ -294,11 +294,43 @@ referencias `.ref-tag` que hubiera en los apartados y no estén ya en el `desc`,
 - **Respaldo**: sin `desc` (o si es solo la `crit-q`) y cuando algún `artNums` no tiene
   `source` con `paragraphs` (p. ej. `source === sections`), la tarjeta se pinta con sus
   apartados. `verify` lo lista (`lectura-resumen-respaldo`). Sin `artNums`, el respaldo
-  de lectura de siempre.
-- Valores: `'apartados'` (por defecto) o `'resumen'`; otro no se aplica y es **error**
+  de lectura de siempre. Si en ese tema quieres el resumen también sin literal aparte,
+  usa `cuerpo: 'resumen-desarrollo'`.
+- Valores: `'apartados'` (por defecto), `'resumen'` o `'resumen-desarrollo'` (abajo); otro no se aplica y es **error**
   (`lectura-cuerpo-invalido`). Sin `variante: 'lectura'`, `cuerpo` no hace nada.
 - Los botones del pie van vacíos (rótulo por `data-lab` y CSS), como el resto de lo que
   la vista mete en la tarjeta.
+
+##### Resumen con desarrollo (`cuerpo: 'resumen-desarrollo'`)
+
+Para temas **sin ley literal aparte**, donde los apartados de `sections` *son* el texto
+(p. ej. `source === sections`) pero el `desc` es un resumen que se lee solo. La tarjeta se
+ve igual que con `cuerpo: 'resumen'` (número y título, `desc` entero, `extra`, «Pista de
+examen»), y el pie cambia:
+
+- **«Ver el desarrollo»** despliega ahí mismo, debajo del pie, los apartados tal como los
+  pinta la lectura de siempre (tablas, listas, láminas y widgets incluidos). Se cierra con
+  el mismo botón («Cerrar el desarrollo») o con el que hay al final.
+- **Acceso por apartado**: un botón por apartado, que abre el desarrollo y va a él. Un ancla
+  de apartado (enlace directo, referencia en modo «Saltar») también lo abre; la del primer
+  bloque lleva a la tarjeta, sin abrirla.
+- Las **referencias** que viven en los apartados salen en el pie mientras está cerrado;
+  abierto, están en su frase.
+- Un subrayado guardado dentro de un desarrollo cerrado se avisa en el botón («· con
+  subrayados»). Al imprimir, el desarrollo sale abierto.
+
+```js
+const engine = { sections, source: sections, labelFor, keySplit,
+                 card: { variante: 'lectura', cuerpo: 'resumen-desarrollo' } };
+```
+
+Es un valor aparte a propósito: con `'resumen'`, una tarjeta sin literal sigue pintándose
+con sus apartados, así que ningún tema publicado cambia al actualizar el SDK. Con
+`'resumen-desarrollo'` se decide tarjeta a tarjeta: si todos sus `artNums` tienen `source`
+con `paragraphs`, es idéntica a `'resumen'` («Ver el texto literal»); si alguno no, lleva
+desarrollo (y dentro, los números de los que sí tienen literal lo siguen abriendo). Sin
+`desc` (o si es solo la `crit-q`), la lectura de siempre con sus apartados; sin `artNums` o
+sin ninguna clave en `sections`, el respaldo de siempre.
 
 ##### Resto de la lectura
 
