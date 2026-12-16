@@ -7,6 +7,10 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.15.2 — separación entre apartados
+
+La vista de lectura pone una línea tenue entre los apartados numerados de cada punto.
+
 ## v0.15.1 — arreglos de la vista de lectura
 
 Arreglos de la vista de lectura, medidos en los temas 5-20 de TAI a 1280 y 375 px. Nada
