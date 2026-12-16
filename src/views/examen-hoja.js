@@ -34,6 +34,10 @@ function fraccion(p){
     ? '1/' + Math.round(inv) : String(p);
 }
 
+/* Exámenes a medias por id. Salir de la ruta (el enlace de arriba, Atrás) desmonta
+   la hoja; lo contestado se guarda aquí y vuelve al entrar otra vez. */
+const borradores = new Map();
+
 function mmss(seg){
   const m = Math.floor(seg / 60), s = seg % 60;
   return m + ':' + String(s).padStart(2, '0');
@@ -66,10 +70,11 @@ function pintarPregunta(q, marcadas, dudosas){
 /* Monta la hoja dentro de `host`. Devuelve un controlador con `destroy()`. */
 export function mountExamenHoja(host, examen, opts = {}){
   if(!host || !examen) return null;
-  const marcadas = Object.create(null);
-  const dudosas = new Set();
+  const previo = examen.id != null ? borradores.get(examen.id) : null;
+  const marcadas = Object.assign(Object.create(null), previo ? previo.marcadas : {});
+  const dudosas = new Set(previo ? previo.dudosas : []);
   let corregido = null;
-  let seg = 0, timer = null;
+  let seg = previo ? previo.seg : 0, timer = null;
   const ac = new AbortController();
   const { signal } = ac;
 
@@ -103,10 +108,12 @@ export function mountExamenHoja(host, examen, opts = {}){
     + '</header>'
     + avisoProvisional
     + avisoPlantilla
+    + (previo ? '<p class="exh-aviso exh-retomado">Sigues por donde lo dejaste. <button class="btn small" id="exhDeCero" type="button">Empezar de cero</button></p>' : '')
     + '<div class="exh-lista">' + examen.preguntas.map(q => pintarPregunta(q, marcadas, dudosas)).join('') + '</div>'
     + '<div class="exh-pie">'
     +   '<button class="btn" id="exhCorregir" type="button"' + (sinPlantilla ? ' disabled' : '') + '>'
     +     (sinPlantilla ? 'Sin plantilla: no se puede corregir' : 'Corregir el examen') + '</button>'
+    +   '<div class="exh-confirma" id="exhConfirma" role="alertdialog" hidden></div>'
     + '</div>'
     + '<div class="exh-res" id="exhRes" hidden></div>'
     + '</div>';
@@ -115,6 +122,22 @@ export function mountExamenHoja(host, examen, opts = {}){
   const contador = $('#exhResp');
 
   const refrescarContador = () => { contador.textContent = Object.keys(marcadas).length; };
+  refrescarContador();
+
+  /* Confirmación en la propia hoja, para lo que no tiene vuelta atrás. */
+  const confirma = $('#exhConfirma');
+  function preguntar(texto, si, hacer){
+    confirma.innerHTML = '<p>' + texto + '</p><div><button class="btn small on" type="button" data-conf="no">Seguir con el examen</button>'
+      + '<button class="btn small" type="button" data-conf="si">' + si + '</button></div>';
+    confirma.hidden = false;
+    confirma.onclick = (e) => {
+      const b = e.target.closest('[data-conf]');
+      if(!b) return;
+      confirma.hidden = true;
+      if(b.getAttribute('data-conf') === 'si') hacer();
+    };
+    confirma.scrollIntoView({ block: 'nearest' });
+  }
 
   // cronómetro: cuenta hacia arriba salvo que el examen declare minutos
   const cron = $('#exhCron');
@@ -129,7 +152,8 @@ export function mountExamenHoja(host, examen, opts = {}){
     } else cron.textContent = mmss(seg);
   };
   timer = setInterval(tick, 1000);
-  if(examen.minutos) cron.textContent = mmss(examen.minutos * 60);
+  if(examen.minutos) cron.textContent = mmss(Math.max(examen.minutos * 60 - seg, 0));
+  else if(seg) cron.textContent = mmss(seg);
 
   host.addEventListener('change', (e) => {
     const r = e.target.closest('input[type=radio]');
@@ -149,12 +173,34 @@ export function mountExamenHoja(host, examen, opts = {}){
       d.closest('.exh-q').classList.toggle('dudosa', dudosas.has(n));
       return;
     }
-    if(e.target.closest('#exhCorregir')) mostrarResultado();
+    if(e.target.closest('#exhDeCero')){
+      const aviso = host.querySelector('.exh-retomado');
+      preguntar('Se borra lo que llevas contestado en este examen.', 'Empezar de cero', () => {
+        for(const n of Object.keys(marcadas)) delete marcadas[n];
+        dudosas.clear(); seg = 0;
+        host.querySelectorAll('input[type=radio]').forEach(i => { i.checked = false; });
+        host.querySelectorAll('.exh-op.on').forEach(l => l.classList.remove('on'));
+        host.querySelectorAll('.exh-q.dudosa').forEach(a => a.classList.remove('dudosa'));
+        host.querySelectorAll('.exh-duda').forEach(b => b.setAttribute('aria-pressed', 'false'));
+        refrescarContador();
+        if(aviso) aviso.remove();
+      });
+      return;
+    }
+    if(e.target.closest('#exhCorregir')){
+      if(corregido) return;
+      const sin = examen.preguntas.length - Object.keys(marcadas).length;
+      if(sin > 0) preguntar('Te ' + (sin === 1 ? 'queda <b>1 pregunta</b>' : 'quedan <b>' + sin + ' preguntas</b>') + ' sin contestar. Al corregir se cierra el examen.', 'Corregir igualmente', mostrarResultado);
+      else mostrarResultado();
+    }
   }, { signal });
 
   function mostrarResultado(){
     corregido = corregir(examen, marcadas);
     clearInterval(timer);
+    if(examen.id != null) borradores.delete(examen.id);
+    const retomado = host.querySelector('.exh-retomado');
+    if(retomado) retomado.remove();
     const r = corregido;
     const nota = r.nota == null ? '—' : r.nota.toFixed(2);
     const caja = $('#exhRes');
@@ -232,7 +278,13 @@ export function mountExamenHoja(host, examen, opts = {}){
   }
 
   return {
-    destroy(){ clearInterval(timer); ac.abort(); host.innerHTML = ''; },
+    destroy(){
+      if(examen.id != null){
+        if(!corregido && (Object.keys(marcadas).length || dudosas.size)) borradores.set(examen.id, { marcadas: Object.assign({}, marcadas), dudosas: [...dudosas], seg });
+        else borradores.delete(examen.id);
+      }
+      clearInterval(timer); ac.abort(); host.innerHTML = '';
+    },
     get resultado(){ return corregido; }
   };
 }

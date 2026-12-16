@@ -32,6 +32,9 @@ let QUESTIONS = [];
 let incluirOmitidas = false;   // por defecto, lo marcado «omitir» no cae
 let TEMA_GROUPS = [];   // [{ id, label, apartados:[...] }] — solo apartados con preguntas
 let currentScope;       // materiaId (string) | null (global) | undefined (nunca abierto)
+/* Exámenes a medias de OTROS ámbitos: abrir el examen desde otra materia no tira el
+   que estaba en curso; se retoma al volver a su materia. */
+const aparcados = new Map();
 
 function clearExamTimer(){ if(examTimer){ clearInterval(examTimer); examTimer = null; } }
 
@@ -288,8 +291,9 @@ function startExam(n, apartados, timed){
   let pool = QUESTIONS.filter(q => apartados.includes(apartadoDe(q)) && (incluirOmitidas || !esOmitida(q)));
   pool = shuffled(pool);
   if(n) pool = pool.slice(0, n);
-  examState = { pool, index: 0, score: 0, wrongList: [], timed: !!timed, qstate: [] };
+  examState = { pool, index: 0, score: 0, wrongList: [], timed: !!timed, qstate: [], terminado: false };
   renderExamQuestion();
+  examBody.scrollTop = 0;
   syncNewBtn();
 }
 
@@ -309,7 +313,7 @@ function renderExamQuestion(){
     + '<div class="exam-q">' + q.pregunta + '</div>'
     + '<div class="exam-opts">' + st.opts.map((r, i) => '<button class="exam-opt" data-i="' + i + '">' + r + '</button>').join('') + '</div>'
     + '<div class="exam-feedback" style="display:none"></div>'
-    + '<div class="exam-navrow">'
+    + '<div class="exam-navrow' + (st.answered ? ' exam-navrow-fija' : '') + '">'
     +   (index > 0 ? '<button class="btn small" type="button" id="examPrevBtn">← Anterior</button>' : '<span></span>')
     +   (st.answered ? '<button class="btn small on" type="button" id="examNextBtn">' + (index + 1 < pool.length ? 'Siguiente →' : 'Ver resultado') + '</button>' : '<span></span>')
     + '</div>';
@@ -387,17 +391,19 @@ function onExamAnswer(i){
 }
 
 function prevExamQuestion(){
-  if(examState.index > 0){ examState.index--; renderExamQuestion(); }
+  if(examState.index > 0){ examState.index--; renderExamQuestion(); examBody.scrollTop = 0; }
 }
 
 function nextExamQuestion(){
   examState.index++;
   if(examState.index >= examState.pool.length) renderExamResults();
   else renderExamQuestion();
+  examBody.scrollTop = 0;
 }
 
 function renderExamResults(){
   clearExamTimer();
+  examState.terminado = true;
   const { score, pool, wrongList } = examState;
   examBody.innerHTML =
     '<div class="exam-results">'
@@ -420,8 +426,37 @@ function renderExamResults(){
   });
 }
 
+/* «Nuevo examen» con un examen a medias pide confirmación ahí mismo: un clic sin
+   querer no puede tirar lo contestado. */
+function quitarConfirmacion(){
+  const c = overlay && overlay.querySelector('.exam-confirm');
+  if(c) c.remove();
+}
+function nuevoExamen(){
+  const hechas = examState && !examState.terminado ? examState.qstate.filter(s => s && s.answered).length : 0;
+  if(!hechas){ clearExamTimer(); examState = null; showExamSetup(null); return; }
+  if(overlay.querySelector('.exam-confirm')) return;
+  const total = examState.pool.length;
+  const caja = document.createElement('div');
+  caja.className = 'exam-confirm';
+  caja.setAttribute('role', 'alertdialog');
+  caja.setAttribute('aria-label', 'Empezar otro examen');
+  caja.innerHTML = '<p>Llevas <b>' + hechas + ' de ' + total + '</b> ' + (hechas === 1 ? 'contestada' : 'contestadas') + '. Si empiezas otro examen, este se pierde.</p>'
+    + '<div><button class="btn small on" type="button" data-conf="seguir">Seguir con este</button>'
+    + '<button class="btn small" type="button" data-conf="tirar">Empezar otro</button></div>';
+  caja.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-conf]');
+    if(!b) return;
+    quitarConfirmacion();
+    if(b.getAttribute('data-conf') === 'tirar'){ clearExamTimer(); examState = null; showExamSetup(null); }
+  });
+  sheet.insertBefore(caja, examBody);
+  caja.querySelector('[data-conf="seguir"]').focus();
+}
+
 /* "Nuevo examen" solo tiene sentido cuando hay un examen/resultado en curso. */
 function syncNewBtn(){
+  quitarConfirmacion();
   if(!overlay) return;
   const btn = overlay.querySelector('#examNewBtn');
   if(btn) btn.hidden = !examState;
@@ -447,7 +482,7 @@ export function mountExamOverlay(shell){
   titleEl = overlay.querySelector('#examSheetTitle');
   overlay.querySelector('.exam-sheet-close').addEventListener('click', closeExam);
   overlay.addEventListener('click', (e) => { if(e.target === overlay) closeExam(); });
-  overlay.querySelector('#examNewBtn').addEventListener('click', () => { clearExamTimer(); examState = null; showExamSetup(null); });
+  overlay.querySelector('#examNewBtn').addEventListener('click', nuevoExamen);
   installSheetDrag(overlay.querySelector('.exam-sheet-grip'), sheet);
   registerLayer({ isOpen: () => overlay.classList.contains('open'), close: closeExam, priority: 30 });
 }
@@ -458,10 +493,16 @@ export function openExam(context = {}){
   if(!overlay) return;
   const materiaId = context.materiaId || null;
   if(currentScope === undefined || materiaId !== currentScope){
+    if(currentScope !== undefined){
+      if(examState && !examState.terminado) aparcados.set(currentScope, examState);
+      else aparcados.delete(currentScope);
+    }
     buildScope(materiaId);
     currentScope = materiaId;
-    examState = null;
-    showExamSetup(context.temaId || null);
+    examState = aparcados.get(materiaId) || null;
+    aparcados.delete(materiaId);
+    if(examState){ renderExamQuestion(); examBody.scrollTop = 0; }
+    else showExamSetup(context.temaId || null);
   } else if(!examState){
     showExamSetup(context.temaId || null);
   }

@@ -100,6 +100,8 @@ export function bindNotes(root, temaId, { signal } = {}){
 
   /* Guarda el texto del bloque (con debounce; al salir del campo, al momento). */
   const pending = new Map();
+  /* Lo último borrado con «Borrar nota», por bloque, para poder deshacerlo. */
+  const borradas = new Map();
   const commit = (ta) => {
     const block = blockOf(ta); const id = idOf(block);
     clearTimeout(pending.get(id)); pending.delete(id);
@@ -135,10 +137,29 @@ export function bindNotes(root, temaId, { signal } = {}){
       e.preventDefault(); e.stopPropagation();
       const block = blockOf(clear);
       const ta = block.querySelector('.note-text');
+      if(!ta.value.trim()) return;
+      borradas.set(idOf(block), ta.value);
       ta.value = '';
       refresh(ta);
       commit(ta);
-      block.querySelector('.note-state').textContent = 'Nota borrada';
+      const state = block.querySelector('.note-state');
+      state.textContent = 'Nota borrada ';
+      state.insertAdjacentHTML('beforeend', '<button class="note-undo" type="button">Deshacer</button>');
+      clear.hidden = true;
+      return;
+    }
+    const undo = e.target.closest('.note-undo');
+    if(undo){
+      e.preventDefault(); e.stopPropagation();
+      const block = blockOf(undo), id = idOf(block);
+      const ta = block.querySelector('.note-text');
+      ta.value = borradas.get(id) || '';
+      borradas.delete(id);
+      refresh(ta);
+      commit(ta);
+      block.querySelector('.note-state').textContent = 'Nota recuperada';
+      block.querySelector('.note-clear').hidden = false;
+      setTab(block.querySelector('.note-panel'), 'preview');
     }
   }, { signal });
 
@@ -147,6 +168,8 @@ export function bindNotes(root, temaId, { signal } = {}){
     if(!ta) return;
     const block = blockOf(ta); const id = idOf(block);
     refresh(ta);
+    borradas.delete(id);
+    block.querySelector('.note-clear').hidden = false;
     block.querySelector('.note-state').textContent = 'Guardando…';
     clearTimeout(pending.get(id));
     pending.set(id, setTimeout(() => commit(ta), SAVE_DELAY));
