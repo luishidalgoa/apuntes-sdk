@@ -69,7 +69,7 @@ export function mountSearch(app){
     if(it) select(+it.dataset.i);
   });
 
-  registerLayer({ isOpen: () => !overlay.hidden, close: closeSearch, priority: 60 });
+  registerLayer({ isOpen: () => !overlay.hidden, close: closeSearch, priority: 60, sobreElExamen: true });
 
   document.addEventListener('keydown', (e) => {
     if((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)){ e.preventDefault(); toggleSearch(); return; }

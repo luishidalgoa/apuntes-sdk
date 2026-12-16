@@ -5,9 +5,16 @@
    mayor prioridad. */
 const layers = [];
 
-export function registerLayer({ isOpen, close, priority = 0 }){
-  layers.push({ isOpen, close, priority });
+export function registerLayer({ isOpen, close, priority = 0, sobreElExamen = false }){
+  layers.push({ isOpen, close, priority, sobreElExamen });
   layers.sort((a, b) => b.priority - a.priority);
+}
+
+/* La capa abierta de mayor prioridad, si es de las que se abren ENCIMA del examen
+   por temas: con ella delante, Atrás la cierra a ella y no al examen. */
+export function capaSobreElExamen(){
+  const top = layers.find(l => l.isOpen());
+  return top && top.sobreElExamen ? top : null;
 }
 
 /* Barras flotantes de fondo mutuamente excluyentes (marcapáginas "colocar" y

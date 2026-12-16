@@ -15,6 +15,8 @@ Cómo consume una app una versión (en su `package.json`):
   en la misma página y el mismo scroll, y cerrarlo con la X, Esc, fuera o arrastrando retira
   esa entrada. Si la ruta cambia por otro lado, el examen se cierra; lo que navega desde
   dentro (convocatorias, «Ir al tema», el buscador) retira antes la entrada.
+- Con el examen abierto, la página de detrás queda inerte. Con el buscador o la vista previa
+  del temario encima, Atrás los cierra a ellos y el examen sigue.
 - `closeExam(despues)` admite una función que se ejecuta con el examen cerrado y el
   historial ya asentado.
 

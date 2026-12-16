@@ -69,6 +69,7 @@ globalThis.location = window.location = {
 };
 window.history = {
   get state(){ return entradas[idx].state; },
+  replaceState(state){ entradas[idx].state = state; },
   pushState(state){ entradas.splice(idx + 1); entradas.push({ hash: entradas[idx].hash, state }); idx++; },
   go(d){
     cola.push(() => {
@@ -112,14 +113,21 @@ const evento = (el, tipo, props) => {
 };
 const click = (el) => evento(el, 'click', { detail: 1, button: 0 });
 
-let n = 0, ex = null, pv = null, body = null, overlay = null;
+let n = 0, su = null, ex = null, pv = null, body = null, overlay = null;
 async function montar(){
   relojes.clear();
   oyentes.popstate.length = oyentes.hashchange.length = 0;
   cola = [];
   document.body.innerHTML = '';
+  const vista = document.createElement('div');
+  vista.id = 'view';
+  vista.innerHTML = '<a id="enlace" href="#/tema/otro">otro</a>';
+
+  document.body.appendChild(vista);
   ex = await import('../../src/views/examen.js?atras=' + (++n));
   ex.mountExamOverlay(document.body);
+  su = await import('../../src/core/search-ui.js');
+  su.mountSearch(document.body);
   pv = await import('../../src/exam/preview.js');
   pv.mountRefPreview(document.body);
   overlay = document.querySelector('#examOverlay');
@@ -208,11 +216,6 @@ const pantallas = {
     click(body.querySelector('.exam-opt'));
     click(document.querySelector('#examNewBtn'));
   },
-  'vista previa del temario encima': () => {
-    preguntas(false);
-    click(body.querySelector('.exam-opt'));
-    click(body.querySelector('[data-ref-i]'));
-  }
 };
 for(const [nombre, ir] of Object.entries(pantallas)){
   await limpio();
@@ -220,6 +223,27 @@ for(const [nombre, ir] of Object.entries(pantallas)){
   atras();
   ok(!abierto() && enPagina(), 'A5 ' + nombre + ': Atrás cierra y se queda en la página');
   ok(!document.querySelector('#refPreviewOverlay').classList.contains('open'), 'A5 ' + nombre + ': sin vista previa encima');
+}
+
+seccion('A5b · con la vista previa o el buscador encima, Atrás cierra lo de encima');
+const encima = {
+  'vista previa': [() => {
+    preguntas(false);
+    click(body.querySelector('.exam-opt'));
+    click(body.querySelector('[data-ref-i]'));
+  }, () => document.querySelector('#refPreviewOverlay').classList.contains('open')],
+  'buscador': [() => su.openSearch(), () => !document.querySelector('#searchOverlay').hidden]
+};
+for(const [nombre, [ir, hay]] of Object.entries(encima)){
+  await limpio();
+  abrir(); ir(); asentar();
+  ok(hay(), 'A5b ' + nombre + ': está encima');
+  atras();
+  ok(!hay() && abierto() && idx === 2, 'A5b ' + nombre + ': Atrás la cierra y el examen sigue, con su entrada');
+  atras();
+  ok(!abierto() && enPagina(), 'A5b ' + nombre + ': el siguiente Atrás cierra el examen');
+  atras();
+  ok(idx === 0, 'A5b ' + nombre + ': y el siguiente sale de la página');
 }
 
 seccion('A6 · pulsaciones rápidas, antes de que llegue el popstate');
@@ -281,6 +305,40 @@ for(const [nombre, [destino, ir]] of Object.entries(salidas)){
   ok(idx === 2 && !entradas.some(e => e.state && e.state.__examen), 'A10 ' + nombre + ': historial [portada, página, destino]');
   atras();
   ok(enPagina(), 'A10 ' + nombre + ': un Atrás vuelve a la página');
+}
+
+seccion('A12 · X y, antes de que llegue su popstate, un enlace de la página');
+await limpio();
+abrir();
+click(overlay.querySelector('.exam-sheet-close'));
+const porDefecto = (e) => { if(!e.defaultPrevented && e.target.id === 'enlace') location.hash = '#/tema/otro'; };
+document.addEventListener('click', porDefecto);
+click(document.querySelector('#enlace'));
+ok(location.hash === P, 'A12 el enlace espera');
+asentar();
+ok(!abierto() && location.hash === '#/tema/otro', 'A12 y después llega a su destino (está en ' + location.hash + ')');
+ok(idx === 2 && !entradas.some(e => e.state && e.state.__examen), 'A12 historial [portada, página, destino]');
+document.removeEventListener('click', porDefecto);
+
+seccion('A13 · la ruta cambió con el examen abierto: Atrás y Adelante cruzan su entrada');
+await limpio();
+abrir();
+location.hash = '#/materia/tec';
+asentar();
+for(let v = 0; v < 3; v++){
+  atras();
+  ok(idx === 1 && location.hash === P && !abierto(), 'A13 vuelta ' + v + ': Atrás llega a la página');
+  adelante();
+  ok(idx === 3 && location.hash === '#/materia/tec' && !abierto(), 'A13 vuelta ' + v + ': Adelante llega a la posterior (idx ' + idx + ')');
+}
+
+seccion('A14 · con el examen abierto, la página de detrás está inerte');
+for(const [nombre, cerrar] of Object.entries({ X: () => { click(overlay.querySelector('.exam-sheet-close')); asentar(); }, 'Atrás': atras })){
+  await limpio();
+  abrir();
+  ok(document.querySelector('#view').inert === true, 'A14 ' + nombre + ': inerte al abrir');
+  cerrar();
+  ok(!document.querySelector('#view').inert, 'A14 ' + nombre + ': deja de estarlo al cerrar');
 }
 
 seccion('A11 · sin pushState el examen funciona igual');

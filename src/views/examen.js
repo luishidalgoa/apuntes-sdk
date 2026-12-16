@@ -8,14 +8,16 @@
    Historial, como en el lector (core/lector.js): abrirlo es una entrada
    `history.pushState` con la MISMA URL y `{__examen: 1}`, así que Atrás lo cierra
    sin que el router se entere. Al cerrarlo por cualquier otro medio se retrocede
-   esa entrada. */
+   esa entrada. Con el buscador o la vista previa encima, Atrás los cierra a ellos.
+   Si la ruta cambia por fuera con el examen abierto, la entrada se queda en medio
+   y se salta en la dirección en que se llegue. */
 import { allTemas, temasOfMateria, bloqueOf, hasBloques, materiaOf, hasMaterias } from '../registry.js';
 import { config } from '../config.js';
 import { renderAiPanel } from '../exam/ai.js';
 import { openRefPreview, closeRefPreview, questionRefs, refLabel, resolveQuestionRef } from '../exam/preview.js';
 import { markLevel, precargarDeclaradas, NIVEL_OMITIR, TEMA_MARK_KEY } from '../core/marks.js';
 import { anchorId } from '../config.js';
-import { registerLayer } from '../core/modal-stack.js';
+import { registerLayer, capaSobreElExamen } from '../core/modal-stack.js';
 import { examenesPorTipo, normalizarExamen } from '../core/examen-oficial.js';
 import { claveBanco, huella, escritorDe, leerExamen, relojDe, fraccionValida } from '../core/examen-guardado.js';
 
@@ -592,8 +594,11 @@ function syncNewBtn(){
 /* ---------- historial ---------- */
 let empujada = false;              // hay una entrada nuestra por encima de la página
 let hashAlAbrir = '', yDetras = 0;
-let viajando = null, tViaje = null;   // history.go(-1) propio en curso: qué hacer al llegar
+let hashVisto = '';                // hash antes del popstate en curso: dice de qué lado se llega
+let viajando = null, tViaje = null;   // history.go(±1) propio en curso: qué hacer al llegar
 let enCola = null;                    // lo pedido mientras tanto
+let clicPendiente = null;             // lo pulsado mientras tanto
+let enfocadoAntes = null;
 
 const estaAbierto = () => !!overlay && overlay.classList.contains('open');
 function empujar(){
@@ -603,28 +608,53 @@ function empujar(){
     empujada = true;
   } catch(e){ /* sin historial: se cierra con los botones */ }
 }
-function viajar(despues){
+function viajar(despues, delta = -1){
   viajando = despues || (() => {});
   clearTimeout(tViaje);
   tViaje = setTimeout(llegar, 4000);   // red por si el popstate no llega
-  window.history.go(-1);
+  window.history.go(delta);
 }
 function llegar(){
   clearTimeout(tViaje);
   const f = viajando; viajando = null;
   if(f) f();
   if(enCola){ const c = enCola; enCola = null; c(); }
+  if(clicPendiente && !viajando){
+    const el = clicPendiente; clicPendiente = null;
+    if(el.isConnected && el.click) el.click();
+  }
+}
+/* Con un go() propio sin resolver, lo que se pulse espera a que llegue: un enlace
+   seguido ahora apilaría su página y el go() retrocedería sobre ella. */
+function alPulsarEnViaje(e){
+  if(!viajando || e.button > 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const t = e.target;
+  clicPendiente = (t.closest && t.closest('a, button, label, summary, input')) || t;
 }
 function alPop(ev){
-  const marcada = !!(ev.state && ev.state.__examen);
+  const marca = ev.state && ev.state.__examen;
+  const desdeAbajo = location.hash === hashVisto;
+  hashVisto = location.hash;
   if(viajando){ llegar(); return; }
   if(estaAbierto()){
-    if(empujada && !marcada){ empujada = false; ocultar(); }
+    if(empujada && !marca){
+      const capa = location.hash === hashAlAbrir && capaSobreElExamen();
+      if(capa){ capa.close(); viajar(null, 1); return; }
+      empujada = false; ocultar();
+    }
     return;
   }
-  /* Adelante hacia un examen ya cerrado, o Atrás hasta la entrada que dejó debajo
-     un cambio de ruta hecho con el examen abierto. */
-  if(marcada) viajar();
+  if(!marca) return;
+  /* Entrada de un examen ya cerrado. Si se llega desde otra ruta es que tiene una
+     página por delante (la ruta cambió con el examen abierto): se apunta con un 2,
+     para que Adelante la cruce hacia esa página en vez de rebotar. */
+  if(desdeAbajo && marca === 2){ viajar(null, 1); return; }
+  if(!desdeAbajo){
+    try { window.history.replaceState(Object.assign({}, ev.state, { __examen: 2 }), ''); } catch(e){}
+  }
+  viajar();
 }
 /* Salir del examen hacia una ruta: primero se retira su entrada, luego se navega. */
 function irA(destino){
@@ -662,12 +692,15 @@ export function mountExamOverlay(shell){
   titleEl = overlay.querySelector('#examSheetTitle');
   overlay.querySelector('.exam-sheet-close').addEventListener('click', () => closeExam());
   overlay.addEventListener('click', (e) => { if(e.target === overlay) closeExam(); });
-  empujada = false; viajando = enCola = null;
+  empujada = false; viajando = enCola = clicPendiente = enfocadoAntes = null;
+  hashVisto = location.hash;
+  document.addEventListener('click', alPulsarEnViaje, true);
   document.addEventListener('click', alPulsarEnlace, true);
   if(window.addEventListener){
     window.addEventListener('popstate', alPop);
     /* Cambio de ruta por fuera del examen: se cierra sin tocar el historial. */
     window.addEventListener('hashchange', () => {
+      hashVisto = location.hash;
       if(estaAbierto() && location.hash !== hashAlAbrir){ empujada = false; ocultar(); }
     });
   }
@@ -711,6 +744,10 @@ export function openExam(context = {}){
   sheet.style.transform = '';
   overlay.classList.add('open');
   if(!estaba){
+    /* La página de detrás no se usa con el examen delante, tampoco con el teclado. */
+    enfocadoAntes = document.activeElement;
+    const v = document.getElementById('view');
+    if(v) v.inert = true;
     hashAlAbrir = location.hash;
     yDetras = window.scrollY || 0;
     empujar();
@@ -724,13 +761,20 @@ function ocultar(){
   overlay.classList.remove('open');
   sheet.style.transform = '';
   closeRefPreview();
-  if(location.hash === hashAlAbrir && Math.abs((window.scrollY || 0) - yDetras) > 1) window.scrollTo({ top: yDetras, behavior: 'instant' });
+  const v = document.getElementById('view');
+  if(v) v.inert = false;
+  if(location.hash === hashAlAbrir){
+    if(Math.abs((window.scrollY || 0) - yDetras) > 1) window.scrollTo({ top: yDetras, behavior: 'instant' });
+    const el = enfocadoAntes;
+    if(el && el.isConnected && el.focus){ try { el.focus({ preventScroll: true }); } catch(e){} }
+  }
+  enfocadoAntes = null;
 }
 
 /* `despues` (opcional) se ejecuta con el examen ya cerrado y su entrada de historial retirada. */
 export function closeExam(despues){
   const f = typeof despues === 'function' ? despues : null;
-  if(viajando){ enCola = f; return; }
+  if(viajando){ enCola = estaAbierto() ? () => closeExam(f) : f; return; }
   if(!estaAbierto()){ if(f) f(); return; }
   const volver = empujada;
   empujada = false;

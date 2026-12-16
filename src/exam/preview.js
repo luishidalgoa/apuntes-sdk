@@ -148,7 +148,7 @@ export function mountRefPreview(shell){
   overlay.querySelector('.ref-preview-close').addEventListener('click', closeRefPreview);
   overlay.addEventListener('click', (e) => { if(e.target === overlay) closeRefPreview(); });
   gotoBtn.addEventListener('click', () => closeRefPreview());
-  registerLayer({ isOpen: () => overlay.classList.contains('open'), close: closeRefPreview, priority: 40 });
+  registerLayer({ isOpen: () => overlay.classList.contains('open'), close: closeRefPreview, priority: 40, sobreElExamen: true });
   installSheetDrag(overlay.querySelector('.ref-preview-grip'), cardEl);
 }
 
