@@ -18,6 +18,7 @@ import { mountResponsiveNav } from '../core/navbar.js';
 import { openExam } from './examen.js';
 import { openStudyPlan } from '../core/studyplan.js';
 import { esLectura, mountLectura } from '../core/lectura.js';
+import { mountCabecera } from '../core/cabecera.js';
 
 const ICONS = {
   all: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
@@ -235,6 +236,8 @@ export const temaViewFactory = {
         const respNav = mountResponsiveNav(root.querySelector('nav.controls'), {
           sheetSelectors: ['.nav-left > a.btn.ghost', '#bookmarkBtn', '#highlightBtn', '.nav-right .opts-wrap:not(.lec-ind-wrap)']
         });
+        /* En lectura y desde 1100 px, la barra y el «dónde estás» son una sola cabecera. */
+        const cabecera = lectura ? mountCabecera(root.querySelector('nav.controls'), root.querySelector('#lecRastro')) : null;
 
         root.querySelector('#startGamesBtn').addEventListener('click', () => {
           opts.close();
@@ -348,6 +351,7 @@ export const temaViewFactory = {
           closeGames();
           if(bookmarkUI) bookmarkUI.destroy();
           if(respNav) respNav.destroy();
+          if(cabecera) cabecera.destroy();
           bmExclusive.dispose();
           document.body.classList.remove('repaso', 'bookmark-placing');
         };

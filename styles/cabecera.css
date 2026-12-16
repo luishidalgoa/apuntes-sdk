@@ -1,0 +1,149 @@
+/* ============ Cabecera única de la vista de lectura (escritorio) ============
+   Desde 1100 px, con `body.lec-cabecera` (lo pone core/cabecera.js, que además mete
+   la barra de «dónde estás» dentro de .controls), .controls deja de ser una cápsula
+   flotante y pasa a ser la cabecera de la ventana: 56 px, de borde a borde.
+     [← materia · Temas] | ruta / punto actual · Anterior n de N Siguiente · Buscar | Examen · iconos
+   La parte izquierda mide lo que la columna del índice (24 + 252 + medio hueco), así
+   que su separador cae entre el índice y el texto. Por debajo de 1360 px el buscador
+   y Anterior / Siguiente se quedan en icono para que el punto actual tenga sitio.
+   Por debajo de 1100 px nada de esto aplica. */
+@media (min-width:1100px){
+  html:has(body.lec-cabecera){scroll-padding-top:60px}
+  /* la entrada de la vista anima con transform y descolgaría la barra fija */
+  body.lec-cabecera #view.view-in{animation-name:navViewFade}
+
+  body.lec-cabecera .wrap.tema--lectura{--lec-cab:56px;--lec-top:72px;--lec-scroll:26px;padding-top:var(--lec-cab)}
+  body.lec-cabecera .wrap.tema--lectura > header.top{margin-bottom:16px}
+
+  body.lec-cabecera .wrap.tema--lectura .controls{
+    position:fixed;left:0;right:0;top:0;z-index:45;box-sizing:border-box;height:var(--lec-cab);
+    max-width:none;margin:0;padding:0;gap:0;display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;
+    border:0;border-bottom:1px solid var(--rule);border-radius:0;
+    background:color-mix(in srgb,var(--paper) 96%,transparent);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    box-shadow:0 6px 16px -14px rgba(42,38,32,.45);
+    animation:none;opacity:1;transform:none;
+    font-family:var(--f-label);color:var(--ink);font-size:13.5px}
+
+  /* gana al tope de 1240 px que lectura.css le pone a la cápsula */
+  body.lec-cabecera:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .controls{max-width:none;margin:0}
+
+  /* -- botones de la barra: planos, 36 px -- */
+  body.lec-cabecera .wrap.tema--lectura .controls :is(.nav-left,.nav-right) :is(a.btn,button.btn:not(.nav-more)),
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search,
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-paso{
+    box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    height:36px;min-height:36px;width:auto;min-width:36px;max-width:none;margin:0;padding:0 10px;flex:none;
+    border:1px solid transparent;border-radius:4px;background:transparent;box-shadow:none;transform:none;
+    font-family:var(--f-label);font-size:13.5px;font-weight:600;line-height:1;letter-spacing:0;
+    color:var(--ink);white-space:nowrap;text-decoration:none;cursor:pointer;
+    transition:background .15s ease,color .15s ease,border-color .15s ease}
+  body.lec-cabecera .wrap.tema--lectura .controls :is(.nav-left,.nav-right) :is(a.btn,button.btn:not(.nav-more)):hover,
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-paso:hover:not(:disabled){
+    background:color-mix(in srgb,var(--ink) 7%,transparent);border-color:transparent;color:var(--ink);box-shadow:none;transform:none}
+  body.lec-cabecera .wrap.tema--lectura .controls :is(.btn,.nav-search,.lec-paso):focus-visible{
+    outline:2px solid var(--a1);outline-offset:1px}
+  body.lec-cabecera .wrap.tema--lectura .controls .btn svg{width:18px;height:18px;flex:none}
+  body.lec-cabecera .wrap.tema--lectura .controls .opts-wrap{position:relative;display:flex;align-items:center;min-width:0}
+  body.lec-cabecera .wrap.tema--lectura .controls .opts-wrap[hidden]{display:none}
+  body.lec-cabecera .wrap.tema--lectura .controls .opts-pop{top:calc(100% + 10px);
+    max-height:calc(100vh - var(--lec-cab) - 14px);overflow-y:auto}
+  body.lec-cabecera .wrap.tema--lectura .controls .opts-pop.tm-pop{max-height:min(68vh,500px)}
+
+  /* -- izquierda: volver y Temas -- */
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-left{
+    display:flex;flex:none;box-sizing:border-box;min-width:0;padding:0 14px 0 16px;gap:4px;
+    align-items:center;justify-content:flex-start;flex-wrap:nowrap;border-right:1px solid var(--line)}
+  body.lec-cabecera .wrap.tema--lectura.lec-con-indice .controls .nav-left{width:298px;justify-content:space-between}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-left > a.btn.ghost{
+    display:block;flex:0 1 auto;min-width:0;max-width:165px;line-height:34px;overflow:hidden;text-overflow:ellipsis}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-left .opts-wrap{flex:none}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-left .nav-ico{display:inline-flex;line-height:0}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-left .nav-ico svg{width:17px;height:17px}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-left .btn.on,
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right #optsBtn.on,
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right #lecIndiceBtn.on{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+
+  /* -- dónde estás: ruta arriba, punto actual debajo -- */
+  body.lec-cabecera .wrap.tema--lectura .controls > .lec-rastro{
+    position:static;flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:0;box-sizing:border-box;
+    min-height:0;margin:0;padding:0 0 0 22px;border:0;box-shadow:none;background:none;
+    -webkit-backdrop-filter:none;backdrop-filter:none;font-family:var(--f-label);font-size:13.5px}
+  body.lec-cabecera .controls > .lec-rastro::before{content:none}
+  /* la raya de progreso recorre el borde de abajo de toda la cabecera */
+  body.lec-cabecera .wrap.tema--lectura .controls > .lec-rastro::after{left:0;bottom:-1px;height:2px}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas{flex:1 1 auto;min-width:0;margin:0 16px 0 0}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas ol{
+    position:relative;box-sizing:border-box;display:flex;flex-wrap:nowrap;gap:0 .42rem;height:37px;padding:0 0 22px}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas li{
+    flex:0 1 auto;min-width:0;font-size:11.5px;line-height:15px;font-weight:500;color:var(--ink-soft)}
+  /* en la ruta se acorta el nombre de la parte; «Bloque 2» y «Sección 2.1» se leen enteros */
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas li:not(.lec-aqui):not(:first-child){flex-shrink:0;max-width:40%}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas li + li::before{margin-right:.42rem}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas li.lec-aqui{
+    position:absolute;left:0;right:0;bottom:0;font-size:14px;line-height:19px;font-weight:700;color:var(--ink);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas li.lec-aqui::before{content:none}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas ol:has(> li:only-child){height:19px;padding:0}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas a{text-decoration:none;border-radius:2px}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas a:hover{text-decoration:underline}
+  /* los tramos de la ruta recortan su texto: el foco va por dentro para que se vea */
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas li:has(> a){display:flex}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas li + li:has(> a)::before{flex:none}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas li > a{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas a:focus-visible{outline:2px solid var(--a1);outline-offset:-2px}
+
+  /* -- Anterior / n de N / Siguiente -- */
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-donde{
+    flex:none;min-width:62px;text-align:center;font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-paso{padding:0 9px;gap:6px}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-paso:disabled{color:var(--ink-faint);opacity:.6;cursor:default}
+  body.lec-cabecera .wrap.tema--lectura .controls #lecAnterior::before{content:"";box-sizing:content-box;width:7px;height:7px;
+    border:solid currentColor;border-width:0 0 1.8px 1.8px;transform:rotate(45deg);margin-left:3px}
+  body.lec-cabecera .wrap.tema--lectura .controls #lecSiguiente::after{content:"";box-sizing:content-box;width:7px;height:7px;
+    border:solid currentColor;border-width:1.8px 1.8px 0 0;transform:rotate(45deg);margin-right:3px}
+
+  /* -- buscador -- */
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search{
+    align-self:center;margin-left:12px;border:1px solid var(--rule);background:#fff;color:var(--ink-soft);padding:0 7px 0 10px;cursor:text}
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search:hover{border-color:var(--ink-faint)}
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search .hs-ico{order:0;width:16px;height:16px;display:block;color:var(--ink-soft)}
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search .hs-txt{display:none}
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search .nav-lab{display:inline;order:1;font-weight:500;min-width:48px;text-align:left}
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search .st-key{order:2;margin:0;font-size:11px;line-height:1;padding:4px 5px;
+    border:1px solid var(--line);border-radius:3px;background:var(--paper);color:var(--ink-soft)}
+
+  /* -- derecha: Examen e iconos -- */
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right{
+    display:flex;flex:none;min-width:0;align-items:center;justify-content:flex-end;gap:2px;padding:0 14px 0 0}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right::before{
+    content:"";flex:none;width:1px;height:26px;background:var(--line);margin:0 10px 0 10px}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right button.btn.action{
+    background:var(--a1);border-color:var(--a1);color:#fff;padding:0 13px;margin-right:6px}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right button.btn.action:hover{
+    background:color-mix(in srgb,var(--a1) 82%,#000);border-color:color-mix(in srgb,var(--a1) 82%,#000);color:#fff}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right button.btn.icon-btn{padding:0;width:36px}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right .icon-btn .nav-lab{display:none}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right #optsBtn{padding:0;width:36px;gap:0;font-size:0}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right .lec-ind-wrap .opts-pop{left:auto;right:0}
+  /* marcapáginas puesto y subrayar activo: tinte; colocando el marcapáginas: lleno */
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right :is(#bookmarkBtn,#highlightBtn).on{
+    background:color-mix(in srgb,var(--a1) 13%,transparent);border-color:color-mix(in srgb,var(--a1) 28%,transparent);color:var(--a1)}
+  body.lec-cabecera .wrap.tema--lectura .controls .nav-right #bookmarkBtn.on svg{fill:color-mix(in srgb,var(--a1) 28%,transparent)}
+  body.lec-cabecera.bookmark-placing .wrap.tema--lectura .controls .nav-right #bookmarkBtn.on{
+    background:var(--a1);border-color:var(--a1);color:#fff}
+  body.lec-cabecera.bookmark-placing .wrap.tema--lectura .controls .nav-right #bookmarkBtn.on svg{fill:none}
+}
+@media (min-width:1100px) and (max-width:1359px){
+  body.lec-cabecera .wrap.tema--lectura .controls > .lec-rastro{padding-left:18px}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-migas{margin-right:8px}
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search{margin-left:8px;padding:0;width:36px}
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search .nav-lab,
+  body.lec-cabecera .wrap.tema--lectura .controls > .nav-search .st-key{display:none}
+  body.lec-cabecera .wrap.tema--lectura .controls .lec-paso{font-size:0;gap:0;padding:0}
+  body.lec-cabecera .wrap.tema--lectura .controls #lecAnterior::before{margin-left:3px}
+  body.lec-cabecera .wrap.tema--lectura .controls #lecSiguiente::after{margin-right:3px}
+}
+@media (prefers-reduced-motion:reduce){
+  body.lec-cabecera .wrap.tema--lectura .controls :is(.btn,.nav-search,.lec-paso){transition:none}
+}
