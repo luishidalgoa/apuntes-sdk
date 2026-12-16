@@ -7,6 +7,7 @@ import { bindMateriaCards } from '../core/materia-cards.js';
 import { openExam } from './examen.js';
 import { allExamenes, examenesPorTipo } from '../core/examen-oficial.js';
 import { openStudyPlan } from '../core/studyplan.js';
+import { mountEstanteria } from './estanteria.js';
 
 /* Portada y hubs. Con `appConfig.materias`, la portada (#/) es un SELECTOR de
    materias (tarjetas) y cada materia tiene su propio hub (#/materia/<id>) con sus
@@ -214,6 +215,8 @@ export const materiaView = {
     const cfg = config();
     const m = materiasWithTemas().find(x => x.id === route.materiaId);
     if(!m){ location.hash = '#/'; return; }
+    /* Opt-in: con `appConfig.estanteria`, los temas se ven como librillos en baldas. */
+    if(cfg.estanteria) return mountEstanteria(root, m);
     root.innerHTML = `
       <div class="wrap">
         <a class="btn ghost hub-back" href="#/">← Materias</a>

@@ -1,0 +1,212 @@
+/* Vista de materia «Estantería» (appConfig.estanteria). Todo cuelga de .es-pag:
+   sin la opción, ninguna regla de aquí alcanza a nada.
+   Tres tramos: escritorio (>=1100, barra lateral), tablet (641-1099, la barra
+   pasa arriba) y móvil (<=640, tres librillos por fila y el título debajo). */
+html:has(.es-pag),body:has(.es-pag){background:#F9F4EE;}
+
+.es-pag{
+  --es-papel:#F9F4EE; --es-papel2:#F0E7DF; --es-tinta:#241B23; --es-suave:#5B4E58;
+  --es-vino:#5A2146; --es-turquesa:#0B6E77; --es-linea:#DDD0C3; --es-balda:#CDBBA7; --es-canto:#BFA992;
+  position:relative;z-index:1;min-height:100vh;min-height:100dvh;
+  color:var(--es-tinta);font-family:"Manrope",system-ui,sans-serif;font-size:15px;
+}
+.es-pag [hidden]{display:none !important;}
+.es-pag h1,.es-pag h2,.es-pag h3,.es-pag p{margin:0;}
+.es-pag a{color:inherit;text-decoration:none;}
+.es-pag :focus-visible{outline:2px solid var(--es-turquesa);outline-offset:3px;}
+.es-pag h2[tabindex="-1"]:focus{outline:none;}
+
+/* ---- barra de la materia (arriba; en escritorio, lateral) ---- */
+.es-lado{background:var(--es-papel2);border-bottom:1px solid var(--es-linea);padding:8px 24px 20px;display:flex;flex-direction:column;}
+.es-volver{font-size:14px;font-weight:600;color:var(--es-turquesa) !important;display:inline-flex;gap:8px;align-items:center;align-self:flex-start;min-height:44px;}
+.es-materia{margin-top:6px;}
+.es-materia h1{font-family:"Spectral",Georgia,serif;font-weight:700;font-size:28px;line-height:1.08;color:var(--es-vino);letter-spacing:-.01em;overflow-wrap:break-word;}
+.es-materia p{font-family:"Lora",Georgia,serif;font-size:15px;line-height:1.45;color:var(--es-suave);margin-top:8px;max-width:70ch;}
+.es-buscar{margin-top:16px;display:flex;align-items:center;gap:10px;width:100%;background:var(--es-papel);border:1px solid var(--es-balda);border-radius:5px;padding:0 11px;min-height:46px;cursor:text;
+  font:500 14px "Manrope",system-ui,sans-serif;color:var(--es-suave);text-align:left;transition:border-color .2s;}
+.es-buscar:hover{border-color:var(--es-turquesa);}
+.es-buscar svg{width:18px;height:18px;flex:none;}
+.es-buscar span{flex:1;min-width:0;}
+.es-buscar kbd{font:600 12px "Manrope",system-ui,sans-serif;color:var(--es-suave);}
+.es-acciones{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.es-accion{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:center;padding:12px;min-height:44px;border-radius:5px;border:1px solid var(--es-balda);background:var(--es-papel);
+  color:var(--es-tinta);font:inherit;text-align:left;cursor:pointer;transition:border-color .2s,transform .2s;}
+.es-accion:hover{border-color:var(--es-vino);}
+.es-accion svg{width:38px;height:38px;fill:none;stroke:var(--es-vino);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.es-accion b{display:block;font-family:"Spectral",Georgia,serif;font-weight:700;font-size:18px;line-height:1.15;}
+.es-accion small{display:block;font-size:14px;line-height:1.3;color:var(--es-suave);margin-top:2px;}
+.es-accion--ex{background:var(--es-vino);border-color:var(--es-vino);color:var(--es-papel) !important;}
+.es-accion--ex svg{stroke:var(--es-papel);}
+.es-accion--ex small{color:#E5CFDD;}
+.es-indice{display:none;}
+
+.es-main{padding:20px 24px 90px;min-width:0;}
+
+/* ---- seguir donde lo dejaste ---- */
+.es-seguir{position:relative;display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:24px;align-items:center;padding:18px 58px 18px 22px;margin-bottom:28px;
+  background:linear-gradient(100deg,#E3EEEB,#F0E7DF 75%);border-radius:7px;border:1px solid #CFDDD8;}
+.es-seguir-tapa{width:112px;aspect-ratio:1/1.16;border-radius:3px 8px 8px 3px;background:var(--es-fondo,var(--es-c,#5A2146));color:#F9F4EE;
+  box-shadow:inset 9px 0 0 rgba(0,0,0,.16),5px 6px 0 -1px #fffaf3,6px 8px 14px rgba(60,35,25,.28);display:flex;align-items:center;justify-content:center;transform:rotate(-3deg);padding:0 8px 0 15px;}
+.es-seguir-tapa .es-dib{width:100%;margin:0;}
+.es-ante{font-family:"Spectral",Georgia,serif;font-style:italic;font-weight:500;font-size:18px;color:var(--es-turquesa);}
+.es-seguir h2{font-family:"Spectral",Georgia,serif;font-weight:700;font-size:25px;line-height:1.14;margin-top:2px;color:var(--es-tinta);text-wrap:balance;overflow-wrap:break-word;}
+.es-donde{margin-top:8px !important;font-size:15px;line-height:1.4;color:var(--es-suave);}
+.es-donde strong{color:var(--es-tinta);font-weight:700;}
+.es-seguir-btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;background:var(--es-turquesa);color:#fff !important;font-weight:700;font-size:15px;padding:10px 20px;border-radius:5px;white-space:nowrap;transition:background .2s;}
+.es-seguir-btn:hover{background:#085860;}
+.es-descartar{position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;border-radius:5px;background:none;color:var(--es-suave);font-size:15px;cursor:pointer;}
+.es-descartar:hover{background:rgba(36,27,35,.06);color:var(--es-tinta);}
+
+/* ---- baldas ---- */
+.es-bloque{scroll-margin-top:12px;}
+.es-bloque + .es-bloque{margin-top:30px;}
+.es-bloque header{display:flex;align-items:baseline;gap:14px;margin-bottom:18px;}
+.es-bloque header h2{font-family:"Spectral",Georgia,serif;font-weight:700;font-size:27px;line-height:1.1;color:var(--es-vino);}
+.es-bloque header span{font-size:14px;font-weight:600;color:var(--es-suave);}
+.es-bloque header i{flex:1;height:1px;background:var(--es-linea);align-self:center;}
+/* La balda de madera la dibuja cada librillo a lo ancho de su fila entera y la
+   rejilla la recorta por los lados (overflow-x:clip, que no crea scroll ni corta
+   por arriba o por abajo): así llega hasta el final aunque la última fila no esté
+   completa. */
+.es-balda{list-style:none;margin:0 -11px;padding:0 11px 13px;display:grid;grid-template-columns:repeat(auto-fill,minmax(166px,1fr));column-gap:22px;row-gap:38px;
+  overflow-x:clip;}
+.es-libro{position:relative;display:flex;flex-direction:column;}
+.es-libro::after{content:"";position:absolute;left:-200vw;right:-200vw;bottom:-13px;height:11px;pointer-events:none;
+  background:linear-gradient(var(--es-balda) 0 4px,var(--es-canto) 4px 100%);box-shadow:0 7px 9px -5px rgba(70,40,20,.28);}
+.es-enlace{flex:1;display:flex;flex-direction:column;border-radius:3px 9px 9px 3px;}
+.es-enlace:focus-visible{outline:none !important;}
+.es-enlace:focus-visible .es-tapa{outline:2px solid var(--es-turquesa);outline-offset:3px;}
+.es-libro .es-tapa{position:relative;flex:1;border-radius:3px 9px 9px 3px;background:var(--es-fondo,var(--es-c,#5A2146));color:#F9F4EE;
+  box-shadow:inset 10px 0 0 rgba(0,0,0,.17),inset 11px 0 0 rgba(255,255,255,.13),4px 4px 0 -1px #fffaf3,5px 6px 12px rgba(60,35,25,.25);
+  padding:12px 12px 12px 20px;display:flex;flex-direction:column;overflow:hidden;min-height:258px;
+  transition:transform .25s cubic-bezier(.2,.7,.2,1);}
+.es-num{font-family:"Spectral",Georgia,serif;font-weight:500;font-size:16px;line-height:1.2;letter-spacing:.04em;}
+.es-num em{font-style:italic;margin-right:2px;}
+/* el dibujo: SVG de la app (viewBox 0 0 120 100, trazo en currentColor) */
+.es-dib{display:flex;align-items:center;justify-content:center;margin:8px auto 12px;width:100%;max-width:132px;aspect-ratio:6/5;--c:var(--es-fondo,var(--es-c,#5A2146));}
+.es-dib svg{display:block;width:100%;height:100%;overflow:visible;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.es-dib svg text{fill:currentColor;stroke:none;font-family:"Spectral",Georgia,serif;font-weight:700;}
+.es-dib--num{font-family:"Spectral",Georgia,serif;font-weight:500;font-size:58px;line-height:1;letter-spacing:.01em;}
+.es-seguir .es-dib--num{font-size:38px;}
+.es-rotulo{margin-top:auto;background:var(--es-papel);color:var(--es-tinta);border-radius:2px;padding:9px 6px;min-height:92px;display:flex;align-items:center;justify-content:center;text-align:center;
+  box-shadow:inset 0 0 0 3px var(--es-papel),inset 0 0 0 4px var(--es-fondo,var(--es-c,#5A2146));}
+.es-rotulo b{font-family:"Spectral",Georgia,serif;font-weight:700;font-size:16px;line-height:1.16;text-wrap:balance;hyphens:auto;overflow-wrap:break-word;min-width:0;}
+.es-titulo{display:none;}
+.es-cinta{position:absolute;top:0;right:12px;min-width:38px;height:54px;padding:10px 5px 0;background:#E0A93E;color:var(--es-tinta);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);display:flex;justify-content:center;font-weight:800;font-size:14px;line-height:1.2;}
+
+/* la contra: la descripción del tema, encima del librillo al pasar o enfocar */
+.es-contra{position:absolute;z-index:5;left:0;right:0;top:0;height:100%;box-sizing:border-box;overflow:hidden;background:var(--es-papel);color:var(--es-tinta);padding:14px 12px 14px 21px;border-radius:3px 9px 9px 3px;
+  box-shadow:inset 10px 0 0 var(--es-fondo,var(--es-c,#5A2146)),inset 0 0 0 1.5px var(--es-fondo,var(--es-c,#5A2146)),0 10px 22px rgba(60,35,25,.25);
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s,visibility 0s linear .22s;}
+/* Acotada al alto del librillo: con descripciones largas taparía la balda de abajo
+   y dejaría scroll en blanco (oculta también cuenta). Se recorta por líneas; el
+   texto entero sigue ahí para el lector de pantalla (aria-describedby). */
+.es-contra b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;font-family:"Spectral",Georgia,serif;font-weight:700;font-size:15px;line-height:1.15;color:var(--es-fondo,var(--es-c,#5A2146));margin-bottom:6px;}
+.es-contra span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;line-clamp:8;overflow:hidden;font-family:"Lora",Georgia,serif;font-size:14px;line-height:1.4;overflow-wrap:break-word;hyphens:auto;}
+.es-libro:has(.es-enlace:focus-visible){z-index:6;}
+.es-enlace:focus-visible + .es-contra{opacity:1;visibility:visible;transition:opacity .22s .2s,visibility 0s linear .2s;}
+@media (hover:hover){
+  .es-libro:hover{z-index:6;}
+  .es-enlace:hover .es-tapa{transform:translateY(-7px);}
+  .es-enlace:hover + .es-contra{opacity:1;visibility:visible;transition:opacity .22s .45s,visibility 0s linear .45s;}
+}
+
+/* «Estás aquí»: el librillo del marcapáginas más reciente */
+.es-libro--aqui .es-tapa{box-shadow:inset 10px 0 0 rgba(0,0,0,.17),inset 11px 0 0 rgba(255,255,255,.13),0 0 0 3px var(--es-papel),0 0 0 5px var(--es-vino),5px 6px 14px rgba(60,35,25,.25);}
+.es-aqui{position:absolute;z-index:3;left:14px;top:-14px;padding:4px 8px;background:var(--es-vino);color:var(--es-papel);border-radius:2px;
+  font-family:"Spectral",Georgia,serif;font-style:italic;font-weight:500;font-size:14px;line-height:1.2;white-space:nowrap;pointer-events:none;}
+
+/* botón «de qué va»: solo donde no hay ratón o no cabe la contra */
+.es-info{display:none;}
+.es-hoja{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;}
+.es-hoja-velo{position:absolute;inset:0;background:rgba(36,27,35,.38);}
+.es-hoja-caja{position:relative;width:100%;max-width:520px;max-height:82%;overflow-y:auto;background:var(--es-papel);border-radius:12px 12px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -8px 26px rgba(36,27,35,.22);}
+.es-hoja-k{font-family:"Spectral",Georgia,serif;font-style:italic;font-weight:500;font-size:16px;color:var(--es-turquesa);padding-right:44px;}
+.es-hoja h3{font-family:"Spectral",Georgia,serif;font-weight:700;font-size:23px;line-height:1.15;color:var(--es-vino);margin-top:4px;padding-right:44px;}
+.es-hoja-d{font-family:"Lora",Georgia,serif;font-size:16px;line-height:1.5;margin-top:12px !important;}
+.es-hoja .es-seguir-btn{margin-top:18px;}
+.es-hoja-x{position:absolute;top:10px;right:8px;width:44px;height:44px;border:0;border-radius:5px;background:none;color:var(--es-suave);font-size:17px;cursor:pointer;}
+
+@media (hover:none),(max-width:640px){
+  .es-contra{display:none;}
+  .es-libro{container-type:inline-size;}
+  .es-info{display:flex;align-items:flex-end;justify-content:flex-end;position:absolute;z-index:4;right:0;width:44px;height:44px;padding:0 6px 6px 0;border:0;background:none;color:#F9F4EE;cursor:pointer;border-radius:8px;}
+  .es-info i{display:grid;place-items:center;width:23px;height:23px;border-radius:5px;background:rgba(0,0,0,.28);font:italic 500 15px/1 "Spectral",Georgia,serif;}
+}
+@media (hover:none) and (min-width:641px){
+  .es-info{top:4px;}
+  .es-libro .es-info i{box-shadow:0 0 0 1px rgba(249,244,238,.35);}
+  .es-libro .es-num{padding-right:28px;}
+  .es-libro .es-cinta{right:44px;}
+}
+
+/* ---- escritorio: barra pegada al borde izquierdo ---- */
+@media (min-width:1100px){
+  .es-pag{display:grid;grid-template-columns:264px minmax(0,1fr);}
+  .es-lado{position:sticky;top:0;align-self:start;height:100vh;height:100dvh;overflow-y:auto;border-bottom:0;border-right:1px solid var(--es-linea);padding:12px 22px 20px;}
+  /* el fondo de la barra llega hasta abajo aunque la página sea larga */
+  .es-pag{background:linear-gradient(90deg,var(--es-papel2) 0 263px,var(--es-linea) 263px 264px,var(--es-papel) 264px);}
+  .es-materia{margin-top:12px;}
+  .es-materia p{margin-top:10px;}
+  .es-buscar{margin-top:20px;}
+  .es-acciones{grid-template-columns:1fr;margin-top:14px;}
+  .es-accion:hover{transform:translateX(2px);}
+  .es-indice{display:block;margin-top:auto;padding-top:22px;}
+  .es-indice h2{font-family:"Spectral",Georgia,serif;font-style:italic;font-weight:500;font-size:17px;color:var(--es-suave);margin-bottom:6px;}
+  .es-indice button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 0;border:0;border-top:1px solid var(--es-balda);background:none;cursor:pointer;
+    font:600 15px "Manrope",system-ui,sans-serif;color:var(--es-tinta);text-align:left;}
+  .es-indice button small{font-weight:500;font-size:14px;color:var(--es-suave);}
+  .es-indice button:hover{color:var(--es-vino);}
+  .es-indice button:focus-visible{outline-offset:-2px;}
+  .es-main{padding:26px 32px 90px;}
+}
+
+/* ---- móvil ---- */
+@media (max-width:640px){
+  .es-lado{padding:4px 16px 16px;}
+  .es-materia{margin-top:0;}
+  .es-materia p{font-size:14.5px;line-height:1.4;margin-top:4px;}
+  .es-buscar{margin-top:12px;}
+  .es-buscar kbd{display:none;}
+  .es-acciones{margin-top:10px;}
+  .es-accion{grid-template-columns:28px minmax(0,1fr);gap:8px;padding:10px 8px;}
+  .es-accion svg{width:28px;height:28px;}
+  .es-accion b{font-size:16px;}
+  .es-accion small{display:none;}
+  .es-main{padding:16px 16px 70px;}
+  .es-seguir{grid-template-columns:78px minmax(0,1fr);gap:6px 16px;padding:14px;margin-bottom:22px;}
+  .es-seguir-tapa{width:78px;padding:0 5px 0 11px;box-shadow:inset 6px 0 0 rgba(0,0,0,.16),4px 4px 0 -1px #fffaf3,5px 6px 10px rgba(60,35,25,.26);}
+  .es-seguir .es-dib--num{font-size:28px;}
+  .es-seguir-txt{padding-right:26px;}
+  .es-ante{font-size:16px;}
+  .es-seguir h2{font-size:19px;}
+  .es-donde{font-size:14px;margin-top:5px !important;}
+  .es-seguir-btn{grid-column:1/-1;margin-top:6px;}
+  .es-bloque + .es-bloque{margin-top:24px;}
+  .es-bloque header{margin-bottom:16px;}
+  .es-bloque header h2{font-size:24px;}
+  .es-balda{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px;row-gap:20px;margin:0;padding:0;overflow-x:visible;}
+  .es-libro::after{display:none;}
+  .es-enlace{display:block;}
+  .es-libro .es-tapa{flex:none;min-height:0;aspect-ratio:1/1.2;padding:7px 6px 8px 14px;border-radius:2px 7px 7px 2px;justify-content:flex-start;}
+  .es-libro:not(.es-libro--aqui) .es-tapa{box-shadow:inset 7px 0 0 rgba(0,0,0,.17),3px 3px 0 -1px #fffaf3,4px 5px 9px rgba(60,35,25,.24);}
+  .es-num{font-size:14px;}
+  .es-num em{display:none;}
+  .es-dib{margin:auto;max-width:100%;}
+  .es-dib svg{stroke-width:2.5;}
+  .es-dib--num{font-size:clamp(26px,9vw,38px);}
+  .es-rotulo{display:none;}
+  .es-titulo{display:block;font-family:"Spectral",Georgia,serif;font-weight:700;font-size:14.5px;line-height:1.16;padding-top:9px;hyphens:auto;overflow-wrap:anywhere;color:var(--es-tinta);}
+  .es-cinta{right:6px;min-width:31px;height:42px;padding:6px 3px 0;font-size:13px;}
+  .es-aqui{left:6px;top:-11px;padding:3px 6px;font-size:12.5px;}
+  .es-info{top:calc(120cqi - 44px);}
+}
+@media (hover:none) and (max-width:640px){
+  .es-libro .es-cinta{right:6px;}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .es-pag *,.es-pag *::before,.es-pag *::after{transition:none !important;}
+  .es-enlace:hover .es-tapa,.es-accion:hover{transform:none !important;}
+}
