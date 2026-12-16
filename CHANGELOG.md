@@ -7,7 +7,7 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar
+## v0.19.1 — el examen a medias aguanta recargar la página
 
 **Un examen a medias aguanta recargar la página** y cerrar la pestaña.
 
