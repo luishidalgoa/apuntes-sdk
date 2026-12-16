@@ -418,10 +418,14 @@ export function mountLectura(root, tema, { signal } = {}){
       const f = info[k], c = f.el;
       barra.setAttribute('data-bloque', c.getAttribute('data-bloque') || '0');
       let h = '';
-      if(f.parte && f.parte.id) h += '<li><a href="' + esc(ruta(f.parte.id)) + '" data-ir="' + esc(f.parte.id) + '">' + esc(texto(f.parte.querySelector('h2'))) + '</a></li>';
+      if(f.parte && f.parte.id){
+        const t = esc(texto(f.parte.querySelector('h2')));
+        h += '<li><a href="' + esc(ruta(f.parte.id)) + '" data-ir="' + esc(f.parte.id) + '" title="' + t + '">' + t + '</a></li>';
+      }
       if(f.banda && f.banda.id) h += '<li><a href="' + esc(ruta(f.banda.id)) + '" data-ir="' + esc(f.banda.id) + '">Bloque ' + esc(texto(f.banda.querySelector('.rom'))) + '</a></li>';
       if(f.sec) h += '<li><a href="' + esc(ruta(f.sec.getAttribute('data-mark-id'))) + '" data-mark="' + esc(f.sec.getAttribute('data-mark-id')) + '">Sección ' + esc(numero(f.sec)) + '</a></li>';
-      h += '<li class="lec-aqui" aria-current="location"><span class="n">' + esc(numero(c)) + '</span> ' + esc(texto(c.querySelector('.name'))) + '</li>';
+      const nombre = texto(c.querySelector('.name'));
+      h += '<li class="lec-aqui" aria-current="location" title="' + esc(numero(c) + ' ' + nombre) + '"><span class="n">' + esc(numero(c)) + '</span> ' + esc(nombre) + '</li>';
       migas.innerHTML = h;
       if(donde) donde.textContent = (k + 1) + ' de ' + total;
       if(ant) ant.disabled = k <= 0;

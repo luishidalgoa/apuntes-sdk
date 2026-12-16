@@ -18,4 +18,5 @@
 @import './estanteria.css';
 @import './studyplan.css';
 @import './stepper.css';
-@import './navbar.css';   /* el último: sus modos responsive pisan a shared/search */
+@import './navbar.css';   /* después de shared y search: sus modos responsive los pisan */
+@import './cabecera.css'; /* cabecera única de la vista de lectura en escritorio: pisa a navbar */

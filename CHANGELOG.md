@@ -7,6 +7,20 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.20.0 — navbar de escritorio en una sola barra
+
+- **Vista de lectura, escritorio: una sola cabecera.** Desde 1100 px la barra de navegación y la
+  de «dónde estás» se funden en una barra de 56 px pegada arriba, de borde a borde: volver y Temas
+  sobre la columna del índice; la ruta y el punto actual en dos líneas, con Anterior, «n de N» y
+  Siguiente; y a la derecha Buscar, Examen, marcapáginas, subrayar y Opciones. Por debajo de
+  1360 px el buscador, Anterior y Siguiente van solo con icono. Los saltos a un punto aterrizan
+  bajo la cabecera.
+- Sin marcado nuevo: `core/cabecera.js` mueve `#lecRastro` dentro de `.controls` mientras la
+  ventana mide 1100 px o más (mismos ids y manejadores) y pone `body.lec-cabecera`; los estilos van
+  en `styles/cabecera.css`. Por debajo de 1100 px, en móvil y fuera de la vista de lectura no
+  cambia nada.
+- El punto actual y la parte, en las migas, llevan `title` con su texto entero.
+
 ## v0.19.4 — migas de pan a todo el ancho y con margen
 
 - **Vista de lectura, escritorio: la barra de migas ocupa todo el ancho.** Desde 1100 px con el
