@@ -7,7 +7,7 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar
+## v0.20.0 — navbar de escritorio en una sola barra
 
 - **Vista de lectura, escritorio: una sola cabecera.** Desde 1100 px la barra de navegación y la
   de «dónde estás» se funden en una barra de 56 px pegada arriba, de borde a borde: volver y Temas
