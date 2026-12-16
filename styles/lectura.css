@@ -691,7 +691,7 @@ li[data-ini][data-fin] > a{padding-right:56px !important}
 .lec-des-fin .lec-des::before{content:"Cerrar el desarrollo"}
 .card.card--lectura.card--lec-desarrollo > .puntos{order:8;margin-top:22px}
 .card.card--lectura.card--lec-desarrollo > .note-panel{order:9}
-.lec-des-fin{margin:22px 0 0}
+.lec-des-fin{margin:22px 0 0;font:500 15px/1.4 var(--f-label)}
 /* con el desarrollo abierto las referencias ya están en su frase */
 .lec-pie:has(> .lec-des[aria-expanded="true"]) > .lec-aps,.lec-pie:has(> .lec-des[aria-expanded="true"]) > .lec-refs{display:none}
 /* subrayados dentro de un desarrollo cerrado: se avisa en el propio botón */
