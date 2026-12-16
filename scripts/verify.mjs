@@ -222,7 +222,9 @@ function revisarDom(t, box, idsGlobales){
        nada aqui. Un tema de Legislacion tiene decenas y las conte como escenas las
        dos veces que mire esto a mano. Lo que descarta no es su clase, es que sean
        navegacion: el destino ya se anuncia al aterrizar. */
-    .filter(c => !c.hasAttribute('data-ref'));
+    /* Lo mismo el pie del desarrollo de una tarjeta de lectura: despliega (lo anuncia su
+       `aria-expanded`) o lleva a un apartado. */
+    .filter(c => !c.hasAttribute('data-ref') && !c.matches('.lec-des, .lec-des-ap'));
   const porPadre = new Map();
   for(const c of controles){
     const p = c.parentElement; if(!p) continue;
@@ -483,8 +485,8 @@ function revisarDom(t, box, idsGlobales){
   const cuerpoMal = [...new Set([...box.querySelectorAll('.card[data-cuerpo-invalido]')].map(c => c.getAttribute('data-cuerpo-invalido')))];
   if(cuerpoMal.length) add(id, 'error', 'lectura-cuerpo-invalido',
     `tarjetas de lectura piden un \`cuerpo\` que no existe${muestra(cuerpoMal)}`,
-    'Los valores validos son \'apartados\' (por defecto) y \'resumen\'. Con otro valor la tarjeta ensena sus apartados.');
-  if(t.engine && t.engine.card && t.engine.card.cuerpo === 'resumen' && !esLec) add(id, 'warn', 'lectura-cuerpo-sin-lectura',
+    'Los valores validos son \'apartados\' (por defecto), \'resumen\' y \'resumen-desarrollo\'. Con otro valor la tarjeta ensena sus apartados.');
+  if(t.engine && t.engine.card && ['resumen', 'resumen-desarrollo'].includes(t.engine.card.cuerpo) && !esLec) add(id, 'warn', 'lectura-cuerpo-sin-lectura',
     '`engine.card.cuerpo` esta declarado pero el tema no es de lectura',
     '`cuerpo` solo se lee con `variante: \'lectura\'`.');
   const cuerpoResp = [...box.querySelectorAll('.card[data-cuerpo-respaldo]')]
@@ -492,7 +494,8 @@ function revisarDom(t, box, idsGlobales){
   if(cuerpoResp.length) add(id, 'info', 'lectura-resumen-respaldo',
     `${cuerpoResp.length} tarjeta(s) piden cuerpo de resumen y se pintan con sus apartados${muestra(cuerpoResp)}`,
     'sin-desc: no hay resumen (o es solo la pregunta). sin-literal: algun artNums no tiene `source` con `paragraphs`\n' +
-    '     y ocultar sus apartados lo dejaria sin ningun sitio donde leerse.');
+    '     y ocultar sus apartados lo dejaria sin ningun sitio donde leerse (con `cuerpo: \'resumen-desarrollo\'` esas\n' +
+    '     tarjetas llevan «Ver el desarrollo» y ya no caen aqui).');
   const nivelMal = [...box.querySelectorAll('.card[data-nivel-invalido]')]
     .map(c => txt(c.querySelector('.card-head .name')) || c.getAttribute('data-mark-id') || '?');
   if(nivelMal.length) add(id, 'error', 'lectura-nivel-invalido',

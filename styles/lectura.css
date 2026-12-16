@@ -659,22 +659,22 @@ li[data-ini][data-fin] > a{padding-right:56px !important}
 .card.card--lectura.card--lec-resumen > .puntos ~ :where(:not(.bm-tab,.bm-stem,.note-panel,.lec-pie)){order:4}
 .card.card--lectura.card--lec-resumen > .lec-pie{order:7;min-width:0;max-width:var(--lec-medida);margin:18px 0 0;
   display:flex;flex-direction:column;align-items:flex-start;gap:2px;font:500 15px/1.4 var(--f-label);color:var(--ink-soft)}
-.lec-lit,.lec-ap,.card.card--lectura .lec-ref.ref-tag{appearance:none;-webkit-appearance:none;margin:0;border:0;border-radius:3px;background:none;box-shadow:none;
+.lec-lit,.lec-ap,.lec-des,.lec-des-ap,.card.card--lectura .lec-ref.ref-tag{appearance:none;-webkit-appearance:none;margin:0;border:0;border-radius:3px;background:none;box-shadow:none;
   font:inherit;letter-spacing:0;text-transform:none;text-align:left;color:var(--accent-ink);cursor:pointer;transform:none}
-.lec-lit:hover,.lec-ap:hover,.card.card--lectura .lec-ref.ref-tag:hover{background:color-mix(in srgb,var(--accent) 9%,transparent);transform:none}
-.lec-lit:focus-visible,.lec-ap:focus-visible,.card.card--lectura .lec-ref.ref-tag:focus-visible{outline:2px solid var(--tema-accent);outline-offset:2px}
-.lec-lit{display:inline-flex;align-items:center;min-height:34px;padding:0 4px;margin-left:-4px;font-weight:650}
+.lec-lit:hover,.lec-ap:hover,.lec-des:hover,.lec-des-ap:hover,.card.card--lectura .lec-ref.ref-tag:hover{background:color-mix(in srgb,var(--accent) 9%,transparent);transform:none}
+.lec-lit:focus-visible,.lec-ap:focus-visible,.lec-des:focus-visible,.lec-des-ap:focus-visible,.card.card--lectura .lec-ref.ref-tag:focus-visible{outline:2px solid var(--tema-accent);outline-offset:2px}
+.lec-lit,.lec-des{display:inline-flex;align-items:center;min-height:34px;padding:0 4px;margin-left:-4px;font-weight:650}
 .lec-lit::before{content:"Ver el texto literal";text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .lec-aps,.lec-refs{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;max-width:100%;font-size:14px}
 .lec-aps::before,.lec-refs::before{content:attr(data-lab);margin-right:6px}
-.lec-ap{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:30px;padding:0 5px;font-weight:700;font-variant-numeric:lining-nums tabular-nums}
-.lec-ap::before{content:attr(data-lab);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.lec-ap,.lec-des-ap{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:30px;padding:0 5px;font-weight:700;font-variant-numeric:lining-nums tabular-nums}
+.lec-ap::before,.lec-des-ap::before{content:attr(data-lab);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .card.card--lectura .lec-ref.ref-tag{display:inline-flex;align-items:baseline;min-height:30px;max-width:100%;padding:5px;font-size:14px;font-weight:600;line-height:1.35}
 .card.card--lectura .lec-ref.ref-tag::before{content:"→ " attr(data-lab);min-width:0;overflow-wrap:anywhere}
 .card.card--lectura .lec-ref.ref-tag.active{outline:2px solid currentColor;outline-offset:1px}
 @media (hover:none){
-  .lec-lit{min-height:44px}
-  .lec-ap{min-width:36px;min-height:36px}
+  .lec-lit,.lec-des{min-height:44px}
+  .lec-ap,.lec-des-ap{min-width:36px;min-height:36px}
   .card.card--lectura .lec-ref.ref-tag{min-height:36px;align-items:center}
 }
 /* una tabla suelta del `extra` no se sale de su columna (la regla de las figuras le daría 1160 px) */
@@ -682,3 +682,21 @@ li[data-ini][data-fin] > a{padding-right:56px !important}
 #fullTextPanel .ft-h{margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line);font:700 13.5px/1.35 "Fraunces",serif;color:var(--ink)}
 #fullTextPanel .ft-h:first-child{margin-top:0;padding-top:0;border-top:0}
 @media print{ .lec-pie{display:none !important} }
+
+/* ---------- 25 · Desarrollo (`cuerpo: 'resumen-desarrollo'`, tarjetas sin texto literal aparte) ----------
+   Mismo pie que el resumen, pero el primer botón despliega ahí mismo los apartados de la tarjeta
+   (`.puntos`), que van después del pie y acaban con otro botón para cerrarlos. */
+.lec-des::before{content:"Ver el desarrollo";text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.lec-des[aria-expanded="true"]::before{content:"Cerrar el desarrollo"}
+.lec-des-fin .lec-des::before{content:"Cerrar el desarrollo"}
+.card.card--lectura.card--lec-desarrollo > .puntos{order:8;margin-top:22px}
+.card.card--lectura.card--lec-desarrollo > .note-panel{order:9}
+.lec-des-fin{margin:22px 0 0}
+/* con el desarrollo abierto las referencias ya están en su frase */
+.lec-pie:has(> .lec-des[aria-expanded="true"]) > .lec-aps,.lec-pie:has(> .lec-des[aria-expanded="true"]) > .lec-refs{display:none}
+/* subrayados dentro de un desarrollo cerrado: se avisa en el propio botón */
+.card--lec-desarrollo:has(> .puntos[hidden] mark.hl) > .lec-pie > .lec-des::after{content:" · con subrayados";font-weight:500;color:var(--ink-soft)}
+@media print{
+  .card--lec-desarrollo > .puntos[hidden]{display:block !important}
+  .lec-des-fin{display:none !important}
+}
