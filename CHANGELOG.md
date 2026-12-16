@@ -7,7 +7,7 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar
+## v0.15.1 — arreglos de la vista de lectura
 
 Arreglos de la vista de lectura, medidos en los temas 5-20 de TAI a 1280 y 375 px. Nada
 cambia fuera de los temas con `card: { variante: 'lectura' }`, salvo la opción nueva
