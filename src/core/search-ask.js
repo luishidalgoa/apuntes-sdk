@@ -14,45 +14,19 @@
 
    Sin clave IA (Groq), los pasos 1-2 funcionan igual: se muestran los puntos
    detectados; solo el paso 3 (respuesta redactada) queda deshabilitado. */
-import { searchContent, normalize } from './content-index.js';
+import { buscar, detalle } from './content-index.js';
+import { isQuestion, keyTerms } from './search-words.js';
 import { callGroq } from './ai.js';
 import { config } from '../config.js';
 
-/* palabras vacías + de pregunta (ya normalizadas: sin tildes) que no aportan
-   señal para recuperar puntos del temario */
-const STOP = new Set((
-  'a al algo alguna algunas alguno algunos ante antes aqui asi aun bien cada casi como con contra cual cuales cuando cuanta cuantas cuanto cuantos cuya cuyas cuyo cuyos de del desde donde dos e el ella ellas ello ellos en entonces entre era eran es esa esas ese eso esos esta estan estas este esto estos fue fueron ha hace hacen hacia han hasta hay la las le les lo los mas me mi mis mucho muchos muy nada ni no nos nuestra nuestro o os otra otras otro otros para pero poco por porque pues que quien quienes se ser si sin sobre solo son su sus tal tan te tiene todo todos tu tus un una unas uno unos y ya '
-  + 'como cual cuales cuando cuanto quien donde por para caracteristica caracteristicas principal principales tipo tipos convierte convertir hace forma parte define definicion significa significado sirve funcion funciona diferencia diferencias ejemplo ejemplos cosa cosas'
-).split(/\s+/).filter(Boolean));
+/* Qué es una pregunta y qué palabras suyas dicen algo lo decide `search-words.js`, que es
+   lo que usa también el buscador; aquí se reexporta para quien ya lo importaba de aquí. */
+export { isQuestion, keyTerms };
 
-const QWORDS = /(^|\s)(qu[eé]|cu[aá]l(?:es)?|c[oó]mo|por\s*qu[eé]|d[oó]nde|cu[aá]ndo|cu[aá]nt[oa]s?|qui[eé]n(?:es)?|para\s*qu[eé])(\s|$|\?)/i;
-
-/* ¿parece una pregunta en lenguaje natural (y no solo un término)? */
-export function isQuestion(q){
-  const t = (q || '').trim();
-  if(!t) return false;
-  const words = t.split(/\s+/).filter(Boolean);
-  return t.endsWith('?') || QWORDS.test(t) || words.length >= 5;
-}
-
-/* términos de contenido de la pregunta (fuera palabras vacías). Conserva
-   acrónimos cortos (AVL, ABB, GPT, DMA…) de 2+ letras/dígitos. */
-export function keyTerms(q){
-  const seen = new Set();
-  return normalize(q).split(/[^a-z0-9]+/).filter(t => {
-    if(t.length < 2 || STOP.has(t)) return false;
-    if(t.length < 3 && !/[a-z]{2,}/.test(t)) return false;   // descarta ruido de 1 dígito
-    if(seen.has(t)) return false;
-    seen.add(t); return true;
-  });
-}
-
-/* recupera los puntos del temario relevantes para la pregunta (usa el buscador
-   con los términos clave). Devuelve las entradas del índice. */
+/* recupera los puntos del temario relevantes para la pregunta. Una pregunta es menos
+   estricta que un término: no hace falta que un punto tenga todas las palabras. */
 export function retrieve(query, limit = 8){
-  const kt = keyTerms(query);
-  const rq = kt.length ? kt.join(' ') : query;
-  return searchContent(rq, limit);
+  return buscar(query, { pregunta: true }).resultados.slice(0, limit).map(r => r.e);
 }
 
 /* pregunta a la IA con los puntos recuperados como contexto. Devuelve la
@@ -62,9 +36,11 @@ export async function askTemario(query){
   const candidates = retrieve(query, 8);
   if(!candidates.length) return { answer: '', cited: [], candidates: [], terms };
 
-  const ctx = candidates.map((e, i) =>
-    `[${i + 1}] Tema ${e.temaNum}${e.num ? ' · ' + e.num : ''} · ${e.title} — ${(e.text || '').slice(0, 240)}`
-  ).join('\n');
+  /* De cada punto, su principio y la frase que responde a lo preguntado, si está más abajo. */
+  const ctx = candidates.map((e, i) => {
+    const texto = e.text || '', frase = detalle(e, query, { pregunta: true }).fragmento.map(x => x[0]).join('').replace(/^… | …$/g, '');
+    return `[${i + 1}] Tema ${e.temaNum}${e.num ? ' · ' + e.num : ''} · ${e.title} — ${texto.slice(0, 240)}${frase && !texto.slice(0, 240).includes(frase) ? ' … ' + frase : ''}`;
+  }).join('\n');
 
   const subject = config().subject || config().title || 'este temario';
   const sys = config().searchAiSystemPrompt || (

@@ -91,7 +91,7 @@ export { bindHighlighting, applyHighlightsInto, toggleHighlight, registerHighlig
 export { exportBackup, importBackup, buildBackup, applyBackup } from './core/backup.js';
 export { openExam, closeExam } from './views/examen.js';
 export { mountSearch, openSearch, closeSearch, SEARCH_ICON } from './core/search-ui.js';
-export { buildIndex, warmIndex, invalidateIndex, searchContent } from './core/content-index.js';
+export { buildIndex, warmIndex, invalidateIndex, searchContent, buscar } from './core/content-index.js';
 export { bindScrollReveal, unbindScrollReveal } from './core/scroll-reveal.js';
 export { bindMateriaCards, MATERIA_ICONS } from './core/materia-cards.js';
 export { setExamenes, allExamenes, examenesPorTipo, examenById, normalizarExamen, corregir } from './core/examen-oficial.js';

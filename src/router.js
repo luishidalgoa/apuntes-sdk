@@ -9,11 +9,14 @@ import { bindScrollReveal } from './core/scroll-reveal.js';
    Si cambia solo el ancla dentro del mismo tema, se llama update() en vez de
    desmontar/montar (así el salto no pierde el estado de la página). */
 
+/* El navegador codifica los espacios y los signos del ancla; hay anclas que los llevan. */
+const decodifica = (s) => { try { return decodeURIComponent(s); } catch(e){ return s; } };
+
 export function parseHash(){
   const seg = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if(seg.length === 0) return { name: 'hub' };
   if(seg[0] === 'materia' && seg[1]) return { name: 'materia', materiaId: seg[1] };
-  if(seg[0] === 'tema' && seg[1]) return { name: 'tema', temaId: seg[1], anchor: seg.slice(2).join('/') || null };
+  if(seg[0] === 'tema' && seg[1]) return { name: 'tema', temaId: seg[1], anchor: decodifica(seg.slice(2).join('/')) || null };
   /* Un examen oficial SI es ruta propia: es una sesion larga que se comparte y
      se retoma por enlace, no un overlay que se abre y se cierra. */
   if(seg[0] === 'examenes' || seg[0] === 'oficiales') return { name: 'oficiales', materiaId: seg[1] || null };

@@ -7,6 +7,32 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## Sin publicar
+
+- **Buscador rehecho: encuentra lo que se busca y deja de mezclar.**
+  - **Índice completo.** Cada punto lleva todo su texto (antes se cortaba a 700 caracteres):
+    desarrollo, tablas, chuletas, rótulos de figuras, código y el texto literal de `engine.source`.
+    Cada frase recuerda su apartado, y ahí lleva el resultado. El propio tema también sale.
+  - **Palabras enteras.** «IP» ya no sale en «participar» o «principio». Valen singular, plural y
+    género, y solo la última palabra puede ir a medias. Han de estar todas; si ningún punto las
+    tiene, se quitan las que menos dicen y se avisa de cuál falta. Las erratas se corrigen solo si la
+    palabra no existe en el temario, con un botón para buscarla tal cual.
+  - **Artículos, números y signos**: «art 14», «artículo 12» dentro de «Arts. 9–15», «4.3.1»,
+    «39/2015», «RAID 5», «C#», «:hover», «aria-label». Siglas por el glosario de los temas.
+  - **Ventana por temas**, con tres resultados de cada uno y «Ver N más». Si estás leyendo un tema,
+    sus buenos resultados van primero, bajo «En este tema». Si en la materia no hay nada y fuera sí,
+    se dice y se ofrece. La frase enseñada es la que contiene lo buscado.
+  - Preparar el índice ya no congela la página: va a trozos, también si se busca nada más abrir.
+- **`verify` avisa de lo que no se encuentra**: `buscador-titulo`, `buscador-sin-destino` y
+  `buscador-sin-indexar`. Son avisos, no errores. Suma unos segundos a la comprobación.
+- API: nueva `buscar()`; `buildIndex`, `warmIndex`, `invalidateIndex` y `searchContent` siguen igual.
+  `warmIndex` admite una función a la que avisar al acabar. Las entradas ya no tienen `_sub` ni
+  `_vis` (eran internos).
+- Enlaces a un ancla con espacios o signos: el router los descodifica. `revealAnchor` abre el
+  desplegable (`<details>`) que tape el destino, y lo que es más alto que la ventana se enseña desde
+  arriba en vez de centrado.
+- Prueba nueva: `scripts/pruebas/buscador.test.mjs`.
+
 ## v0.20.0 — navbar de escritorio en una sola barra
 
 - **Vista de lectura, escritorio: una sola cabecera.** Desde 1100 px la barra de navegación y la

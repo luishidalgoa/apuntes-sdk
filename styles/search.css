@@ -42,9 +42,30 @@ body.search-open{ overflow:hidden; }
   border-radius:11px; background:var(--paper-2); font-size:12.5px; color:var(--ink-soft); }
 .sr-scope b{ color:var(--ink); font-weight:700; }
 .sr-scope-btn{ margin-left:auto; border:1px solid var(--line); background:#fff; color:var(--ink-soft);
-  font-family:inherit; font-size:12px; font-weight:600; padding:4px 11px; border-radius:999px; cursor:pointer;
+  font-family:inherit; font-size:12px; font-weight:600; padding:5px 10px; border-radius:8px; cursor:pointer;
   transition:border-color .12s ease, color .12s ease, background .12s ease; }
 .sr-scope-btn:hover{ border-color:var(--rule); color:var(--ink); background:var(--paper); }
+
+/* aviso encima de los resultados: errata corregida, palabra que falta */
+.sr-aviso{ display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; margin:2px 4px 8px; padding:8px 12px;
+  border-left:3px solid var(--tema-accent); background:var(--paper-2); font-size:13px; line-height:1.45; color:var(--ink-soft); }
+.sr-aviso b{ color:var(--ink); }
+.sr-aviso > span{ flex:1 1 240px; }
+.sr-fuera{ margin-top:14px; }
+/* solo para lectores de pantalla */
+.sr-estado{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* los resultados van por tema, cada uno con su cabecera */
+.sr-grupo + .sr-grupo{ margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
+.sr-cab{ display:flex; align-items:center; gap:9px; padding:7px 11px 5px; font-family:"Hanken Grotesk",system-ui,sans-serif; }
+.sr-cab .sr-badge{ margin-top:0; }
+.sr-cab-t{ flex:1 1 auto; min-width:0; font-size:13px; font-weight:700; color:var(--ink-soft); line-height:1.3; }
+.sr-cab-b{ flex:none; font-size:11.5px; font-weight:600; color:var(--ink-faint); }
+.sr-mas{ display:block; width:100%; text-align:left; padding:9px 11px 9px 12px; border:0; background:transparent; border-radius:11px; cursor:pointer;
+  font:700 12.5px/1.3 "Hanken Grotesk",system-ui,sans-serif; color:var(--ink-soft); text-decoration:underline; text-underline-offset:3px;
+  text-decoration-color:var(--rule); }
+.sr-mas.on{ background:color-mix(in srgb, var(--tema-accent) 12%, var(--paper)); color:var(--ink); }
+.sr-lit{ font-weight:700; color:var(--ink-faint); }
 
 .sr-item{
   display:flex; align-items:flex-start; gap:11px; width:100%; text-align:left;
@@ -134,7 +155,9 @@ body.search-open{ overflow:hidden; }
 }
 @media(max-width:560px){
   .search-overlay{ padding:6vh 10px 10px; }
-  .sr-snip{ -webkit-line-clamp:1; }
+  /* en estrecho, el sitio es para la frase: la ruta, en una línea */
+  .sr-path{ overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .sr-go{ display:none; }
   .search-trigger .st-key{ display:none; }
 }
 

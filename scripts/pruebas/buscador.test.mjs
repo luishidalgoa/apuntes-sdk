@@ -1,0 +1,251 @@
+/* Pruebas del buscador: qué entra en el índice, qué sale al buscar y cómo se enseña.
+   Se lanza con:  node scripts/pruebas/buscador.test.mjs
+   Sale con código 1 si algo falla. */
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { parseHTML } = await import('linkedom');
+const { window, document } = parseHTML('<!doctype html><html><body></body></html>');
+globalThis.window = window;
+globalThis.document = document;
+globalThis.Node = window.Node;
+globalThis.NodeFilter = window.NodeFilter;
+globalThis.HTMLElement = window.HTMLElement;
+globalThis.CSS = { escape: (s) => String(s).replace(/["\\]/g, '\\$&') };
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+globalThis.matchMedia = window.matchMedia = () => ({ matches: true, addEventListener(){}, removeEventListener(){}, addListener(){}, removeListener(){} });
+globalThis.location = { hash: '#/' };
+globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+globalThis.localStorage = { getItem: () => null, setItem(){}, removeItem(){}, key: () => null, length: 0 };
+window.scrollTo = () => {};
+window.HTMLElement.prototype.scrollIntoView = function(){};
+let enfocado = null;
+window.HTMLElement.prototype.focus = function(){ enfocado = this; };
+
+const { setConfig } = await import('../../src/config.js');
+const { setRegistry } = await import('../../src/registry.js');
+const indice = await import('../../src/core/content-index.js');
+const { buildIndex, warmIndex, invalidateIndex, searchContent, buscar, detalle, indiceListo } = indice;
+const { retrieve, isQuestion, keyTerms } = await import('../../src/core/search-ask.js');
+const { mountSearch, openSearch } = await import('../../src/core/search-ui.js');
+const { parseHash } = await import('../../src/router.js');
+
+let fallos = 0, pasadas = 0;
+const ok = (cond, msg) => { if(cond){ pasadas++; return; } fallos++; console.error('  FALLA: ' + msg); };
+const igual = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}\n         sale: ${JSON.stringify(a)}\n         va:   ${JSON.stringify(b)}`);
+const seccion = (t) => console.log(t);
+const espera = (ms) => new Promise(r => setTimeout(r, ms));
+
+/* ---------- temas de mentira ---------- */
+const banda = (id, rom, titulo, texto = '') => `<section class="band" id="${id}"><span class="rom">${rom}</span><h2>${titulo}</h2><p>${texto}</p></section>`;
+const tarjeta = (id, num, titulo, cuerpo) => `<article class="node"><div class="card" id="${id}" data-mark-id="${id}">
+  <button class="mark-btn" type="button">Marcar</button><div class="card-head"><span class="sig">${num}</span><span class="name">${titulo}</span></div>${cuerpo}</div></article>`;
+const tema = (id, n, materia, titulo, html, extra = {}) => ({
+  id, materia, k: `Tema ${n} · ${titulo}`, titulo, descripcion: '', engine: { sections: {}, source: {}, labelFor: k => k },
+  renderContent(el){ el.innerHTML = html; }, ...extra
+});
+const largo = Array.from({ length: 400 }, (_, i) => 'relleno' + (i % 7)).join(' ');
+
+const TEMAS = [
+  tema('cocina', 1, 'casa', 'Cocina y despensa',
+    banda('b-horno', 'I', 'El horno', 'Todo lo que se hace al horno.')
+    + tarjeta('c-pan', '1.1', 'Amasar el pan', `<p>La masa reposa <b>tres horas</b>.</p>
+        <p>${largo}</p><p id="c-pan-final">Al final se pincela con almíbar.</p>
+        <table><tr><th>Harina</th><th>Fuerza</th></tr><tr><td>Centeno</td><td>floja</td></tr></table>
+        <svg><title>Corte de la barra</title><text>greñado</text></svg>
+        <pre>horno --precalentar</pre>
+        <button type="button">Siguiente</button><button type="button">Siguiente</button><button type="button">Siguiente</button>`)
+    + tarjeta('c-sal', '1.2', 'La salmuera', '<p>Agua con sal para las aceitunas. El pan no lleva salmuera.</p>')
+    + tarjeta('c-temp', '4.3.1', 'Temperaturas', '<p>Horno clase 5 y norma UNE 39/2015. Antena 802.11 y red 5G.</p>')
+    + '<div class="cheat"><h3>Plazos</h3><div id="ch-plazos"><div class="cell"><b>3 días</b><span>levadura fresca</span></div></div></div>'),
+  tema('huerto', 2, 'casa', 'El huerto',
+    banda('b-riego', 'I', 'Riego')
+    + tarjeta('h-goteo', '1.1', 'Riego por goteo', '<p>Una electroválvula abre el paso. Se riega con programador.</p>')
+    + tarjeta('h-poda', '1.2', 'Poda', '<p>La podadora corta las ramas. Se amasa el abono.</p>')
+    + tarjeta('h-huerto', '1.3', 'Semilleros', '<p>Se siembra en marzo.</p>')),
+  tema('norma', 3, 'leyes', 'La ley del pan',
+    banda('b-ley', 'I', 'Ley 7/1999')
+    + tarjeta('art-LP-9', 'Arts. 9–15', 'Etiquetado', '<p>El envase dice el peso.</p>')
+    + tarjeta('art-LP-14', 'Art. 14', 'Sanciones', '<p>Multa de 14 euros. Ver el artículo 103.</p>')
+    + tarjeta('art-LP-103', 'Art. 103', 'Registro', '<p>El registro es público.</p>'),
+    { glossary: { LPAN: 'Ley del pan artesano' },
+      engine: { sections: {}, labelFor: k => k, source: { 'LP-103': { paragraphs: [{ n: '1', text: 'El <b>panadero</b> jurará su cargo.' }] } } } }),
+  tema('estilos', 4, 'oficio', 'Hojas de estilo',
+    banda('b-css', 'I', 'Selectores')
+    + tarjeta('e-hover', '1.1', 'Estados', '<p>Con <code>:hover</code> se cambia al pasar. El atributo <code>aria-label</code> nombra.</p>')
+    + tarjeta('e-cs', '1.2', 'Otros lenguajes', '<p>C# no es C. La LPAN no pinta nada aquí. Hay wi-fi.</p>')
+    + tarjeta('e-raid', '1.3', 'Discos', '<p>RAID 5 reparte la paridad. RAID 1 es espejo, con 5 discos no.</p>'))
+];
+setConfig({ anchorPrefix: 'art-', materias: [{ id: 'casa', label: 'Casa' }, { id: 'leyes', label: 'Leyes' }, { id: 'oficio', label: 'Oficio' }] });
+setRegistry(TEMAS);
+
+const anclas = (q, o) => buscar(q, o).resultados.map(r => r.e.anchor);
+const primero = (q, o) => anclas(q, o)[0];
+
+seccion('B1 · el índice lleva el texto entero de cada punto');
+const puntos = buildIndex();
+const pan = puntos.find(p => p.anchor === 'c-pan');
+for(const [q, donde] of [['tres horas', 'cuerpo'], ['almíbar', 'final de un texto largo'], ['centeno', 'tabla'], ['greñado', 'rótulo de figura'],
+  ['corte de la barra', 'título de figura'], ['precalentar', 'código']]) ok(primero(q) === 'c-pan', `B1 «${q}» (${donde}) lleva a su punto`);
+ok(primero('levadura fresca') === 'ch-plazos', 'B1 las chuletas se encuentran');
+ok(primero('panadero') === 'art-LP-103', 'B1 el texto literal del motor, aunque no esté pintado');
+ok(pan.text.includes('almíbar') && pan.text.length > 2500, 'B1 el texto no se corta');
+
+seccion('B2 · sin relleno, sin duplicados, sin callejones');
+ok(!anclas('siguiente').length, 'B2 los botones repetidos no son temario');
+ok(!anclas('marcar').length, 'B2 los mandos del SDK tampoco');
+ok(new Set(puntos.map(p => p.temaId + p.anchor + p.title)).size === puntos.length, 'B2 sin puntos repetidos');
+ok(puntos.every(p => p.kind === 'tema' || p.anchor), 'B2 todos los puntos llevan a algún sitio');
+
+seccion('B3 · palabras enteras, tildes, plural y género');
+ok(primero('almibar') === 'c-pan', 'B3 sin tilde');
+ok(primero('almíbares') === 'c-pan', 'B3 plural');
+ok(primero('aceituna') === 'c-sal', 'B3 singular');
+ok(!anclas('abrs').length && anclas('abre').length === 1, 'B3 otra palabra con la misma raíz no cuela');
+ok(!anclas('mida').length && !anclas('asa ').length, 'B3 un trozo de palabra no vale');
+
+seccion('B4 · la última palabra, a medio escribir');
+ok(primero('electrov') === 'h-goteo', 'B4 completa la última');
+ok(!anclas('electrov ').includes('h-goteo'), 'B4 con un espacio detrás ya no es una palabra a medias');
+ok(primero('poda') === 'h-poda' && buscar('sal').resultados[0].e.anchor === 'c-sal', 'B4 la exacta va antes');
+
+seccion('B5 · han de estar todas');
+igual(anclas('masa reposa'), ['c-pan'], 'B5 solo el punto con las dos');
+igual(anclas('la masa de las horas'), ['c-pan'], 'B5 las palabras vacías no cuentan');
+const falta = buscar('electroválvula programador almíbar');
+ok(falta.resultados[0].e.anchor === 'h-goteo' && falta.faltan.length === 1 && falta.faltan[0] === 'almíbar', 'B5 si ninguno las tiene, se dice cuál falta');
+ok(!anclas('centeno electroválvula').length, 'B5 si no queda nada razonable, sin resultados');
+ok(!anclas('zarzuela').length, 'B5 lo que no está no sale');
+
+seccion('B6 · erratas');
+const errata = buscar('electrovalbula');
+ok(errata.resultados[0]?.e.anchor === 'h-goteo' && errata.correccion.a === 'electroválvula', 'B6 corrige y lo dice');
+ok(!buscar('electrovalbula', { tal: true }).resultados.length, 'B6 «tal cual» no corrige');
+ok(!buscar('almíbar').correccion, 'B6 una palabra que existe no se corrige');
+
+seccion('B7 · el nombre del tema');
+const h = buscar('el huerto').resultados;
+ok(h[0].e.kind === 'tema' && h[0].e.temaId === 'huerto', 'B7 buscar el tema da el tema');
+ok(!h.some(r => r.e.anchor === 'h-huerto'), 'B7 y no todos sus puntos');
+ok(buscar('tema 2').resultados[0].e.temaId === 'huerto', 'B7 por su número');
+ok(primero('etiquetado ley del pan') === 'art-LP-9', 'B7 el nombre del tema sí completa');
+
+seccion('B8 · números, artículos y signos');
+for(const [q, a] of [['art 14', 'art-LP-14'], ['artículo 103', 'art-LP-103'], ['art. 103', 'art-LP-103'], ['4.3.1', 'c-temp'], ['39/2015', 'c-temp'],
+  ['802.11', 'c-temp'], ['5G', 'c-temp'], ['RAID 5', 'e-raid'], ['C#', 'e-cs'], ['aria-label', 'e-hover'], [':hover', 'e-hover'], ['wifi', 'e-cs']])
+  ok(primero(q) === a, `B8 «${q}» → ${a} (sale ${primero(q)})`);
+ok(anclas('artículo 12').includes('art-LP-9'), 'B8 un artículo dentro de un rango');
+ok(!anclas('RAID 5').includes('c-temp'), 'B8 un dígito suelto no puntúa por su cuenta');
+
+seccion('B9 · siglas del glosario');
+ok(anclas('ley del pan artesano').includes('e-cs'), 'B9 el significado encuentra la sigla');
+ok(primero('LPAN') === 'e-cs', 'B9 la sigla escrita va la primera');
+
+seccion('B10 · destino y frase');
+const punto = (a) => puntos.find(p => p.anchor === a);
+const d1 = detalle(pan, 'almibar');
+ok(d1.ancla === 'c-pan-final', 'B10 lleva al apartado donde está');
+ok(d1.fragmento.some(([t, si]) => si && t === 'almíbar'), 'B10 resalta la palabra aunque lleve tilde');
+ok(d1.fragmento.map(x => x[0]).join('').length < 260, 'B10 la frase es corta');
+ok(detalle(pan, 'amasar').ancla === 'c-pan', 'B10 si es su título, al punto');
+ok(detalle(punto('art-LP-103'), 'panadero').literal, 'B10 avisa de que está en el texto literal');
+location.hash = '#/tema/x/mi%20ancla%20%C2%B7%201';
+ok(parseHash().anchor === 'mi ancla · 1', 'B10 un ancla con espacios llega entera');
+location.hash = '#/';
+
+seccion('B11 · la API de siempre');
+ok(Array.isArray(searchContent('pan', 2)) && searchContent('pan', 2).length <= 2, 'B11 searchContent(query, limit)');
+ok(searchContent('pan', 30, 'leyes').every(e => e.materiaId === 'leyes'), 'B11 acotado a la materia');
+ok(['temaId', 'temaNum', 'temaK', 'title', 'anchor', 'path', 'text', 'kind', 'num'].every(k => k in punto('c-pan')), 'B11 los campos de cada punto');
+const fuera = buscar('almíbar', { materiaId: 'leyes' });
+ok(!fuera.resultados.length && fuera.fuera === 1, 'B11 dice cuántos hay fuera de la materia');
+
+seccion('B12 · preguntas');
+ok(isQuestion('¿cuánto reposa la masa del pan?') && !isQuestion('masa del pan'), 'B12 reconoce una pregunta');
+ok(keyTerms('¿cuánto reposa la masa del pan?').includes('masa'), 'B12 saca sus palabras');
+ok(retrieve('¿cuánto tiempo reposa la masa antes de hornear?')[0]?.anchor === 'c-pan', 'B12 una pregunta no exige todas las palabras');
+
+seccion('B13 · precalentar por trozos');
+invalidateIndex();
+ok(!indiceListo(), 'B13 invalidar vacía el índice');
+await new Promise(r => warmIndex(r));
+ok(indiceListo() && primero('almíbar') === 'c-pan', 'B13 listo, y avisa');
+invalidateIndex();
+let avisado = 0;
+const una = () => { avisado++; };
+warmIndex(una); warmIndex(una);
+invalidateIndex();                                   // a medias: quien espera no se queda colgado
+await espera(400);
+ok(avisado === 1 && indiceListo(), 'B13 invalidar a medias no deja a nadie esperando, y avisa una vez');
+
+/* ---------- la ventana ---------- */
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const teclea = (q) => { const i = $('#searchInput'); i.value = q; i.dispatchEvent(new window.Event('input', { bubbles: true })); };
+const tecla = (key) => { const e = new window.Event('keydown', { bubbles: true, cancelable: true }); e.key = key; $('#searchInput').dispatchEvent(e); };
+const pulsa = (el) => el.dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true }));
+
+seccion('B14 · la ventana, por temas');
+const muchos = tema('muchos', 5, 'oficio', 'Muchos', banda('b-m', 'I', 'Tornillos')
+  + Array.from({ length: 8 }, (_, i) => tarjeta('m-' + i, '2.' + i, 'Tuerca ' + 'abcdefgh'[i], '<p>Una arandela.</p>')).join(''));
+setRegistry([...TEMAS, muchos]);
+invalidateIndex(); buildIndex();
+mountSearch(document.body);
+openSearch();
+teclea('arandela');
+ok($$('.sr-grupo').length === 1 && $$('.sr-item').length === 3, 'B14 tres por tema');
+ok(/Ver 5 más/.test($('.sr-mas').textContent), 'B14 y cuántos quedan');
+tecla('ArrowDown'); tecla('ArrowDown'); tecla('ArrowDown');
+ok($('.sr-mas').classList.contains('on'), 'B14 con las flechas se llega a «Ver más»');
+tecla('Enter');
+ok($$('.sr-item').length === 8 && $$('.sr-item')[3].classList.contains('on'), 'B14 Intro los enseña y sigue en el primero nuevo');
+ok($('#searchInput').getAttribute('aria-activedescendant') === $$('.sr-item')[3].id, 'B14 el lector de pantalla sabe cuál es');
+ok(/8 resultados en 1 tema/.test($('#srEstado').textContent), 'B14 y cuántos hay');
+teclea('pan');
+ok($$('.sr-cab').length > 1 && $$('.sr-cab').every(c => c.textContent.trim()), 'B14 cada tema, con su cabecera');
+ok($$('.sr-item mark').length > 0, 'B14 lo buscado va resaltado');
+
+seccion('B15 · lo que se avisa en la ventana');
+teclea('electrovalbula');
+ok(/Buscando electroválvula/.test($('.sr-aviso').textContent), 'B15 dice qué ha corregido');
+pulsa($('[data-tal]'));
+ok(/Sin resultados/.test($('#searchResults').textContent), 'B15 y deja buscarlo tal cual');
+teclea('electroválvula programador almíbar');
+ok(/les falta «almíbar»/.test($('.sr-aviso').textContent), 'B15 dice qué palabra falta');
+teclea('<b>zarzuela</b>');
+ok(!$('#searchResults b') || !/zarzuela/.test($('#searchResults b').textContent), 'B15 lo tecleado no se cuela como HTML');
+
+seccion('B16 · dentro de un tema');
+$('#searchOverlay').hidden = true;
+location.hash = '#/tema/estilos';
+openSearch();
+teclea('arandela');
+ok(/Muchos/.test($('.sr-cab').textContent), 'B16 acotado a la materia del tema');
+teclea('almíbar');
+ok(/En Oficio no hay nada/.test($('#searchResults').textContent), 'B16 lo dice si en la materia no hay nada');
+pulsa($('.sr-fuera [data-scope="all"]'));
+ok($('.sr-item') && /Amasar/.test($('.sr-item').textContent), 'B16 y con el botón busca en todo');
+teclea('paridad');
+ok(/En este tema/.test($('.sr-cab').textContent), 'B16 lo del tema abierto, bajo «En este tema»');
+tecla('Enter');
+ok(location.hash === '#/tema/estilos/e-raid', 'B16 Intro lleva al punto (' + location.hash + ')');
+
+seccion('B17 · verify avisa de lo que no se encuentra');
+const aqui = dirname(fileURLToPath(import.meta.url)), tmp = mkdtempSync(join(tmpdir(), 'buscador-'));
+try {
+  mkdirSync(join(tmp, 'src'));
+  writeFileSync(join(tmp, 'package.json'), '{"type":"module"}');
+  const doble = tarjeta('v-1', '1.1', 'Tornillo largo', '<p>De acero.</p>') + tarjeta('v-1', '1.1', 'Tornillo largo', '<p>Murciélago perdido.</p>');
+  const vago = Array.from({ length: 5 }, (_, i) => tarjeta('w-' + i, '2.' + i, 'Tornillo ' + ['rojo', 'azul', 'gris', 'malva', 'ocre'][i], '<p>Nada.</p>')).join('') + tarjeta('w-9', '2.9', 'Qué es', '<p>Nada.</p>');
+  writeFileSync(join(tmp, 'src', 'registry.js'), `export const TEMAS = [${JSON.stringify(banda('b-v', 'I', 'Ferretería') + doble + vago)}].map(h => ({ id:'v', k:'Tema 1', titulo:'V', descripcion:'d',
+    engine:{ sections:{}, source:{}, labelFor:k => k, keySplit:'first' }, renderContent(el){ el.innerHTML = h; } }));`);
+  const r = spawnSync(process.execPath, [resolve(aqui, '../verify.mjs'), join(tmp, 'src', 'registry.js')], { encoding: 'utf8', cwd: tmp, timeout: 60000 });
+  ok(/buscador-titulo[^\n]*1 punto[^\n]*Qué es/.test(r.stdout), 'B17 un título que no dice de qué va');
+  ok(/buscador-sin-indexar[^\n]*Murciélago perdido/.test(r.stdout), 'B17 texto que no entra en el índice');
+  ok(!/error[^\n]*buscador/.test(r.stdout), 'B17 como aviso, no como error');
+} finally { rmSync(tmp, { recursive: true, force: true }); }
+
+console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);
+process.exit(fallos ? 1 : 0);

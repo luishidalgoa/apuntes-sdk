@@ -430,7 +430,34 @@ npm run build   # + redeploy
 **Marcar / subrayar / copia:** `bindMarks`, `markButton`, `toggleMark`… ·
 `bindHighlighting`, `applyHighlightsInto`… · `exportBackup`, `importBackup`.
 
-**Buscador:** `openSearch`, `searchContent`, `buildIndex`, `warmIndex`,
-`invalidateIndex`, `mountSearch`.
+**Buscador:** `openSearch`, `mountSearch`, `searchContent`, `buscar`,
+`buildIndex`, `warmIndex`, `invalidateIndex`.
+
+- `searchContent(texto, limite = 30, materiaId)` → los puntos, de mejor a peor.
+- `buscar(texto, { materiaId, tal, pregunta })` → `{ resultados: [{ e, s }],
+  faltan, correccion, fuera }`: además de los puntos, qué palabra no tiene
+  ninguno, qué errata se ha corregido y cuántos hay fuera de la materia.
+- Si cambias los temas con la app abierta, llama a `invalidateIndex()`.
+
+### Qué encuentra el buscador
+
+No hay que hacer nada para que un tema se encuentre: se indexa **todo** lo que
+pinta (resumen, desarrollo, tablas, chuletas, rótulos y `aria-label` de las
+figuras, código) y el texto de `engine.source`, aunque no esté a la vista.
+
+- Busca **palabras enteras**, sin tildes y en singular o plural. Solo la última
+  palabra vale a medias, mientras se escribe.
+- Han de estar **todas** las palabras. Si ningún punto las tiene, quita las que
+  menos dicen y avisa de cuál falta; si no queda nada razonable, «Sin resultados».
+- Pesan más el número y el título, luego las negritas, luego el texto. El nombre
+  del tema no hace salir todos sus puntos: sale el tema.
+- Las siglas del `glossary` se encuentran también por su significado.
+- El texto que solo aparece tras pulsar algo (un simulador, por ejemplo) **no**
+  se indexa: si importa, escríbelo también en la tarjeta.
+
+`npm run verify` lo comprueba y avisa con `buscador-titulo` (un punto no sale al
+buscar su propio título: suele ser un título que no dice de qué va, como «Qué
+es»), `buscador-sin-destino` (sin ancla) y `buscador-sin-indexar` (texto que no
+entra en el índice).
 
 Estilos: `import 'apuntes-sdk/styles'`.

@@ -6,16 +6,23 @@
    IA (mini-RAG: recupera los puntos relevantes y la IA responde citándolos). */
 import { registerLayer } from './modal-stack.js';
 import { closeExam } from '../views/examen.js';
-import { searchContent, normalize, warmIndex, anclaDeResultado } from './content-index.js';
+import { buscar, detalle, warmIndex, indiceListo } from './content-index.js';
 import { isQuestion, keyTerms, askTemario } from './search-ask.js';
+import { revealAnchor } from './panels.js';
 import { esc } from './dom.js';
-import { navigate, parseHash } from '../router.js';
+import { navigate, parseHash, href } from '../router.js';
 import { temaById, materiaOf, hasMaterias } from '../registry.js';
 
 export const SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>';
 
-let overlay, input, resultsEl, results = [], activeIdx = -1;
+let overlay, input, resultsEl, estadoEl, activeIdx = -1;
+let res = null;            // lo último que devolvió `buscar`
+let grupos = [];           // sus resultados, por tema
+let abiertos = new Set();  // temas con «Ver más» pulsado
+let todosLosTemas = false; // se ha pedido ver también los temas del final
+let tal = false;           // buscar lo tecleado sin corregir
 let lastQuery = '', citedRefs = [], asking = false;
+const POR_TEMA = 3, TEMAS_A_LA_VISTA = 6;
 /* Contexto de materia: si abres el buscador DENTRO de una materia (su hub o un
    tema suyo), la búsqueda se acota a ella; un chip permite ampliar a todo el
    temario. Fuera de las materias, contexto global. */
@@ -34,15 +41,17 @@ export function mountSearch(app){
   const wrap = document.createElement('div');
   wrap.innerHTML = `
     <div id="searchOverlay" class="search-overlay" role="dialog" aria-modal="true" aria-label="Buscador del temario" hidden>
-      <div class="search-box" role="combobox" aria-expanded="true" aria-owns="searchResults">
+      <div class="search-box">
         <div class="search-top">
           <span class="search-ico">${SEARCH_ICON}</span>
           <input id="searchInput" class="search-input" type="text" autocomplete="off" autocapitalize="off"
-                 spellcheck="false" role="searchbox" aria-controls="searchResults"
+                 spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="searchResults"
+                 aria-label="Buscar en el temario"
                  placeholder="Busca un concepto, un punto, o pregunta (p. ej. ¿qué hace único a un AVL?)">
           <button class="search-esc" id="searchClose" type="button" aria-label="Cerrar">Esc</button>
         </div>
-        <div class="search-results" id="searchResults" role="listbox"></div>
+        <div class="sr-estado" id="srEstado" role="status" aria-live="polite"></div>
+        <div class="search-results" id="searchResults" role="listbox" aria-label="Resultados"></div>
         <div class="search-foot"><kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>↵</kbd> ir · <kbd>Esc</kbd> cerrar · <kbd>⌘K</kbd>/<kbd>/</kbd> abrir</div>
       </div>
     </div>`;
@@ -50,14 +59,15 @@ export function mountSearch(app){
   app.appendChild(overlay);
   input = overlay.querySelector('#searchInput');
   resultsEl = overlay.querySelector('#searchResults');
+  estadoEl = overlay.querySelector('#srEstado');
 
   overlay.querySelector('#searchClose').addEventListener('click', closeSearch);
   overlay.addEventListener('mousedown', (e) => { if(e.target === overlay) closeSearch(); });
-  input.addEventListener('input', () => runQuery(input.value));
+  input.addEventListener('input', () => { tal = false; runQuery(input.value); });
   input.addEventListener('keydown', onInputKey);
   resultsEl.addEventListener('mousemove', (e) => {
-    const it = e.target.closest('.sr-item');
-    if(it){ activeIdx = +it.dataset.i; paintActive(); }
+    const it = e.target.closest('[data-fila]');
+    if(it && +it.dataset.fila !== activeIdx){ activeIdx = +it.dataset.fila; paintActive(); }
   });
   resultsEl.addEventListener('click', (e) => {
     const scopeBtn = e.target.closest('[data-scope]');
@@ -65,8 +75,11 @@ export function mountSearch(app){
     if(e.target.closest('[data-ask]')){ doAsk(lastQuery); return; }
     const ref = e.target.closest('[data-goref]');
     if(ref){ gotoRef(+ref.dataset.goref); return; }
+    if(e.target.closest('[data-tal]')){ tal = true; runQuery(input.value); input.focus(); return; }
+    const mas = e.target.closest('[data-mas]');
+    if(mas){ verMas(mas.dataset.mas, +mas.dataset.fila); return; }
     const it = e.target.closest('.sr-item');
-    if(it) select(+it.dataset.i);
+    if(it) goto(grupos[+it.dataset.g].rs[+it.dataset.r].e);
   });
 
   registerLayer({ isOpen: () => !overlay.hidden, close: closeSearch, priority: 60, sobreElExamen: true });
@@ -91,6 +104,7 @@ export function openSearch(){
   overlay.hidden = false;
   document.body.classList.add('search-open');
   input.value = '';
+  tal = false;
   runQuery('');
   setTimeout(() => input.focus(), 20);
 }
@@ -104,38 +118,87 @@ export function toggleSearch(){ overlay && overlay.hidden ? openSearch() : close
 function onInputKey(e){
   if(e.key === 'ArrowDown'){ e.preventDefault(); move(1); }
   else if(e.key === 'ArrowUp'){ e.preventDefault(); move(-1); }
-  else if(e.key === 'Enter'){ e.preventDefault(); if(activeIdx >= 0) select(activeIdx); }
+  else if(e.key === 'Enter'){ e.preventDefault(); const f = filas()[activeIdx]; if(f) f.click(); }
 }
+/* Lo que se recorre con las flechas: los resultados y los «Ver más». */
+const filas = () => [...resultsEl.querySelectorAll('[data-fila]')];
 function move(d){
-  if(!results.length) return;
-  activeIdx = (activeIdx + d + results.length) % results.length;
+  const n = filas().length;
+  if(!n) return;
+  activeIdx = (activeIdx + d + n) % n;
   paintActive(true);
 }
 function paintActive(scroll){
-  resultsEl.querySelectorAll('.sr-item').forEach((it, i) => {
+  filas().forEach((it, i) => {
     const on = i === activeIdx;
     it.classList.toggle('on', on);
     it.setAttribute('aria-selected', on ? 'true' : 'false');
-    if(on && scroll) it.scrollIntoView({ block: 'nearest' });
+    if(on){
+      input.setAttribute('aria-activedescendant', it.id);
+      if(scroll){
+        /* el primero de un tema enseña también su cabecera */
+        const cab = it.previousElementSibling;
+        if(cab && cab.classList.contains('sr-cab')) cab.scrollIntoView({ block: 'nearest' });
+        it.scrollIntoView({ block: 'nearest' });
+      }
+    }
   });
+  if(activeIdx < 0) input.removeAttribute('aria-activedescendant');
+}
+function verMas(cual, fila){
+  if(cual === '*') todosLosTemas = true; else abiertos.add(cual);
+  render(lastQuery);
+  activeIdx = Math.min(fila, filas().length - 1);      // el primero de los que acaban de aparecer
+  paintActive(true);
+  input.focus();
 }
 function goto(e){
   if(!e) return;
+  const r = { name: 'tema', temaId: e.temaId, anchor: detalle(e, lastQuery, opciones()).ancla };
   closeSearch();
-  const destino = { name: 'tema', temaId: e.temaId, anchor: anclaDeResultado(e, lastQuery) };
-  closeExam(() => navigate(destino));   // con el examen abierto, antes se retira su entrada de historial
+  const aqui = location.hash === href(r);
+  closeExam(() => {                                    // con el examen abierto, antes se retira su entrada de historial
+    if(!aqui) navigate(r);
+    else if(r.anchor) revealAnchor(r.anchor);          // ya estabas en esa dirección: el router no se entera
+    if(!r.anchor) window.scrollTo(0, 0);
+  });
 }
-function select(i){ goto(results[i]); }
 function gotoRef(i){ goto(citedRefs[i]); }
+
+const yaListo = () => { if(!overlay.hidden) runQuery(input.value); };
+const opciones = () => ({ materiaId: (scopeActive && scopeMateria) ? scopeMateria.id : null, tal });
 
 function runQuery(q){
   lastQuery = q;
-  const question = q.trim().length >= 2 && isQuestion(q);
-  const rq = question ? (keyTerms(q).join(' ') || q) : q;   // en preguntas, recupera por los términos clave
-  const scope = (scopeActive && scopeMateria) ? scopeMateria.id : null;
-  results = q.trim().length >= 2 ? searchContent(rq, 30, scope) : [];
-  activeIdx = results.length ? 0 : -1;
-  render(q, question);
+  abiertos = new Set(); todosLosTemas = false;
+  res = null; grupos = [];
+  if(q.trim().length >= 2){
+    if(!indiceListo()){
+      /* Recién abierta la página. Se prepara cediendo el hilo, para no congelar la ventana. */
+      resultsEl.innerHTML = '<div class="sr-empty">Preparando el buscador…</div>';
+      estadoEl.textContent = 'Preparando el buscador';
+      activeIdx = -1;
+      warmIndex(yaListo);
+      return;
+    }
+    res = buscar(q, opciones());
+    grupos = porTema(res.resultados);
+  }
+  render(q);
+  activeIdx = grupos.length ? 0 : -1;
+  paintActive();
+  resultsEl.scrollTop = 0;
+}
+
+/* Los resultados, por tema: los temas en el orden de su mejor resultado. Si estás leyendo
+   un tema y tiene algo bueno, va el primero. */
+function porTema(rs){
+  const m = new Map();
+  for(const r of rs){ const g = m.get(r.e.temaId); if(g) g.rs.push(r); else m.set(r.e.temaId, { id: r.e.temaId, rs: [r] }); }
+  const out = [...m.values()], ruta = parseHash();
+  const k = ruta.name === 'tema' ? out.findIndex(g => g.id === ruta.temaId) : -1;
+  if(k >= 0 && (k === 0 || out[k].rs[0].b >= rs[0].b * .55)){ const [g] = out.splice(k, 1); g.aqui = true; out.unshift(g); }
+  return out;
 }
 
 /* Chip de ámbito: solo aparece si hay contexto de materia. Permite alternar
@@ -147,24 +210,10 @@ function scopeChipHtml(){
     : `<div class="sr-scope">Buscando en <b>todo el temario</b><button class="sr-scope-btn" data-scope="mat" type="button">Solo ${esc(scopeMateria.label)}</button></div>`;
 }
 
-/* resalta los términos (best-effort, sobre el texto ya escapado) */
-function highlight(escaped, terms){
-  if(!terms.length) return escaped;
-  const rx = new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
-  return escaped.replace(rx, '<mark>$1</mark>');
-}
-function snippet(text, terms){
-  if(!text) return '';
-  const low = text.toLowerCase();
-  let at = -1;
-  for(const t of terms){ const p = low.indexOf(t); if(p >= 0 && (at < 0 || p < at)) at = p; }
-  let start = 0;
-  if(at > 60){ start = at - 50; }
-  let s = text.slice(start, start + 160);
-  if(start > 0) s = '… ' + s;
-  if(start + 160 < text.length) s = s + ' …';
-  return s;
-}
+/* [[texto, ¿buscado?], …] → HTML con lo buscado resaltado */
+const resalta = (partes) => partes.map(([t, si]) => si ? '<mark>' + esc(t) + '</mark>' : esc(t)).join('');
+const comillas = (l) => l.map(x => '«' + esc(x) + '»').join(l.length > 2 ? ', ' : ' ni ');
+const cuantos = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 
 function askBarHtml(q){
   const terms = keyTerms(q).slice(0, 6);
@@ -211,32 +260,64 @@ async function doAsk(q){
   }
 }
 
-function render(q, question){
-  const kterms = question ? keyTerms(q) : (q.trim().length >= 2 ? normalize(q).split(/\s+/).filter(Boolean) : []);
-  const rawTerms = q.trim().split(/\s+/).filter(Boolean);
+/* Lo que hay que saber antes de leer los resultados: si se ha corregido una errata, si falta
+   alguna palabra o si lo buscado solo está fuera de la materia. */
+function avisoHtml(q){
+  if(res.correccion) return `<div class="sr-aviso"><span>«${esc(res.correccion.de)}» no está en el temario. Buscando <b>${esc(res.correccion.a)}</b>.</span>
+    <button class="sr-scope-btn" data-tal type="button">Buscar «${esc(res.correccion.de)}» tal cual</button></div>`;
+  if(res.resultados.length && res.faltan.length) return `<div class="sr-aviso"><span>Ningún punto tiene todas las palabras. ${res.faltan.length > 1 ? 'Estos no tienen' : 'A estos les falta'} ${comillas(res.faltan)}.</span></div>`;
+  if(!res.resultados.length && res.fuera && scopeMateria) return `<div class="sr-empty">En ${esc(scopeMateria.label)} no hay nada para «${esc(q)}».<br>En el resto del temario, sí: ${cuantos(res.fuera, 'resultado', 'resultados')}.
+    <div class="sr-fuera"><button class="sr-ask-btn" data-scope="all" type="button">Buscar en todo el temario</button></div></div>`;
+  return '';
+}
+
+function render(q){
   const scope = scopeChipHtml();
-  if(q.trim().length < 2){
-    resultsEl.innerHTML = scope + '<div class="sr-empty">Escribe al menos 2 letras. Busca por <b>concepto</b> (Dijkstra, montículo), por <b>número de punto</b> (4.3.1) o haz una <b>pregunta</b> y deja que la IA te lleve al punto.</div>';
+  if(!res){
+    resultsEl.innerHTML = scope + '<div class="sr-empty">Escribe al menos 2 letras. Busca por <b>concepto</b> (Dijkstra, montículo), por <b>número de punto</b> (4.3.1), por <b>artículo</b> (art. 14), o haz una <b>pregunta</b> y deja que la IA te lleve al punto.</div>';
+    estadoEl.textContent = '';
     return;
   }
-  const ask = question ? askBarHtml(q) : '';
-  if(!results.length){
-    resultsEl.innerHTML = scope + ask + `<div class="sr-empty">Sin resultados para «${esc(q)}».</div>`;
+  const ask = isQuestion(q) ? askBarHtml(q) : '';
+  const aviso = avisoHtml(q);
+  if(!grupos.length){
+    resultsEl.innerHTML = (res.fuera ? '' : scope) + ask + (aviso || `<div class="sr-empty">Sin resultados para «${esc(q)}».</div>`);
+    estadoEl.textContent = res.fuera ? 'Nada en esta materia; hay resultados en el resto del temario' : 'Sin resultados';
     return;
   }
-  const items = results.map((e, i) => {
-    const title = highlight(esc(e.title), question ? kterms : rawTerms);
-    const snip = e.text ? highlight(esc(snippet(e.text, kterms)), question ? kterms : rawTerms) : '';
-    return `<button class="sr-item${i === activeIdx ? ' on' : ''}" data-i="${i}" type="button" role="option" aria-selected="${i === activeIdx}">
-      <span class="sr-badge">T${esc(e.temaNum)}</span>
-      ${e.num ? `<span class="sr-num">${esc(e.num)}</span>` : '<span class="sr-num sr-num-none">·</span>'}
-      <span class="sr-main">
-        <span class="sr-title">${title}</span>
-        <span class="sr-path">${esc(e.path)}</span>
-        ${snip ? `<span class="sr-snip">${snip}</span>` : ''}
-      </span>
-      <span class="sr-go">↵</span>
-    </button>`;
+  let fila = 0;
+  const boton = (mas, texto) => `<button class="sr-mas" id="srFila${fila}" data-fila="${fila++}" data-mas="${esc(mas)}" type="button" role="option" aria-selected="false" tabindex="-1">${texto}</button>`;
+  const vistos = todosLosTemas ? grupos : grupos.slice(0, TEMAS_A_LA_VISTA);
+  const html = vistos.map((g, gi) => {
+    const e = g.rs[0].e;
+    const cuantosVer = abiertos.has(g.id) || g.rs.length === POR_TEMA + 1 ? g.rs.length : POR_TEMA;
+    const items = g.rs.slice(0, cuantosVer).map((r, ri) => itemHtml(r.e, gi, ri, fila++)).join('');
+    const faltan = g.rs.length - cuantosVer;
+    return `<div class="sr-grupo" role="group" aria-labelledby="srCab${gi}">
+      <div class="sr-cab" id="srCab${gi}"><span class="sr-badge">T${esc(e.temaNum)}</span><span class="sr-cab-t">${g.aqui ? 'En este tema' : esc(e.temaTitulo || e.temaK || '')}</span>${
+        e.bloque && !g.aqui ? `<span class="sr-cab-b">${esc(e.bloque)}</span>` : ''}</div>
+      ${items}${faltan > 0 ? boton(g.id, `Ver ${faltan} más de este tema`) : ''}
+    </div>`;
   }).join('');
-  resultsEl.innerHTML = scope + ask + items;
+  const temasMas = grupos.length - vistos.length;
+  resultsEl.innerHTML = scope + ask + aviso + html + (temasMas > 0 ? boton('*', `Ver ${cuantos(temasMas, 'tema más', 'temas más')}`) : '');
+  estadoEl.textContent = cuantos(res.resultados.length, 'resultado', 'resultados') + ' en ' + cuantos(grupos.length, 'tema', 'temas')
+    + (res.correccion ? '. Buscando ' + res.correccion.a : '') + (res.faltan.length ? '. Falta ' + res.faltan.join(', ') : '');
+}
+
+function itemHtml(e, gi, ri, fila){
+  const d = detalle(e, lastQuery, opciones());
+  /* La cabecera ya dice el tema: aquí, solo dónde está dentro de él. */
+  const ruta = String(e.path || '').split(' › ');
+  const dentro = ruta.slice(ruta.indexOf('Tema ' + e.temaNum) + 1).join(' › ');
+  const frase = resalta(d.fragmento);
+  return `<button class="sr-item" id="srFila${fila}" data-fila="${fila}" data-g="${gi}" data-r="${ri}" type="button" role="option" aria-selected="false" tabindex="-1">
+      ${e.num ? `<span class="sr-num">${resalta(d.num)}</span>` : '<span class="sr-num sr-num-none" aria-hidden="true">·</span>'}
+      <span class="sr-main">
+        <span class="sr-title">${resalta(d.titulo)}</span>
+        ${e.kind === 'tema' ? '<span class="sr-path">El tema entero</span>' : dentro ? `<span class="sr-path">${esc(dentro)}</span>` : ''}
+        ${frase ? `<span class="sr-snip">${d.literal ? '<span class="sr-lit">En el texto literal:</span> ' : ''}${frase}</span>` : ''}
+      </span>
+      <span class="sr-go" aria-hidden="true">↵</span>
+    </button>`;
 }

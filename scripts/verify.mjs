@@ -12,6 +12,8 @@
    - .disclosure dentro de .det→ el botón quedaba recortado e inpulsable
    - APIs de navegador al importar → rompía los scripts de línea de comandos
    - glosario con claves <2 letras o ausentes del texto → se ignoraban en silencio
+   - puntos que no salen al buscar su título, o texto fuera del índice → el buscador
+                                 «no encontraba» cosas que sí estaban en el tema
 
    Uso:  apuntes-verify [ruta/al/registry.js]     (por defecto ./src/registry.js) */
 
@@ -1046,6 +1048,78 @@ function revisarPortadas(TEMAS, registryPath, mod){
   }
 }
 
+/* BUSCADOR. Un tema puede pintarse bien y, aun así, no encontrarse. Se comprueba con el
+   índice de verdad, el mismo que usa la app:
+   - cada punto tiene que salir entre los 3 primeros al buscar su propio título (los que
+     tienen el mismo título cuentan como uno; si sale uno de dentro, también vale);
+   - cada punto tiene que tener un ancla adonde llevar;
+   - todo el texto que pinta el tema tiene que estar en el índice.
+   Son avisos: no rompen nada, pero es lo que hace que «no encuentre lo que busco». */
+async function revisarBuscador(TEMAS){
+  let indice, registro, palabras;
+  try {
+    registro = await import('../src/registry.js');
+    indice = await import('../src/core/content-index.js');
+    palabras = await import('../src/core/search-words.js');
+    registro.setRegistry(TEMAS);
+    indice.invalidateIndex();
+    indice.buildIndex();
+  } catch (e) {
+    add('(app)', 'warn', 'buscador', `No se ha podido construir el índice del buscador: ${e.message}`);
+    return;
+  }
+  const { buildIndex, buscar, esAdorno, mandosRepetidos } = indice;
+  const puntos = buildIndex(), plano = (s) => palabras.normalize(s);
+  const perdidos = new Map(), sinAncla = new Map(), textos = new Map();
+  const apunta = (m, k, v) => { if(m.has(k)) m.get(k).push(v); else m.set(k, [v]); };
+  for(const e of puntos){
+    apunta(textos, e.temaId, [e.num, e.title, e.text].join(' '));
+    if(e.kind === 'tema') continue;
+    if(!e.anchor) apunta(sinAncla, e.temaId, e.title);
+    /* `soloPalabras`: un título tecleado tal cual siempre sale el primero; aquí interesa
+       si sus palabras bastan. */
+    const grupos = [], suyo = plano(e.title);
+    let sale = false;
+    for(const { e: r } of buscar(e.title, { soloPalabras: true }).resultados){
+      const t = plano(r.title);
+      if(!grupos.includes(t)) grupos.push(t);
+      if(grupos.length > 3) break;
+      for(let x = r; x && !sale; x = puntos[x.padre]) sale = x === e || plano(x.title) === suyo;
+      if(sale) break;
+    }
+    if(!sale) apunta(perdidos, e.temaId, (e.num ? e.num + ' ' : '') + e.title);
+  }
+  for(const [id, l] of perdidos) add(id, 'warn', 'buscador-titulo',
+    `${l.length} punto(s) no salen entre los 3 primeros al buscar su título${muestra(l)}`,
+    'El título no dice de qué va, o lo dicen igual muchos otros. Uno más concreto se encuentra mejor.');
+  for(const [id, l] of sinAncla) add(id, 'warn', 'buscador-sin-destino',
+    `${l.length} punto(s) salen en el buscador sin ancla adonde llevar${muestra(l)}`,
+    'Pon un `id` a la tarjeta (los helpers lo ponen).');
+
+  /* Se compara sin espacios: el índice separa a su manera lo que va en etiquetas distintas. */
+  const junto = (s) => plano(s.normalize('NFC')).replace(/[^\p{L}\p{N}]/gu, '');
+  for(const t of TEMAS){
+    if(typeof t.renderContent !== 'function') continue;
+    const box = document.createElement('div');
+    try { t.renderContent(box); } catch { continue; }            // ya se ha avisado arriba
+    const todo = junto((textos.get(t.id) || []).join(' ')), mandos = mandosRepetidos(box), fuera = [];
+    const anda = (n) => {
+      if(n.nodeType === 3){
+        const s = n.nodeValue.replace(/\s+/g, ' ').trim(), j = junto(s);
+        if(j.length > 2 && !todo.includes(j) && !fuera.includes(s)) fuera.push(s);
+        return;
+      }
+      if(n.nodeType !== 1 || esAdorno(n)) return;
+      if((n.tagName || '').toUpperCase() === 'BUTTON' && mandos.has((n.textContent || '').replace(/\s+/g, ' ').trim())) return;
+      for(let h = n.firstChild; h; h = h.nextSibling) anda(h);
+    };
+    anda(box);
+    if(fuera.length) add(t.id, 'warn', 'buscador-sin-indexar',
+      `${fuera.length} texto(s) del tema no se encuentran con el buscador${muestra(fuera.map(s => s.length > 60 ? s.slice(0, 57) + '…' : s))}`,
+      'Suele ser una tarjeta repetida (mismo ancla y mismo título) o un marcado que el buscador no recorre.');
+  }
+}
+
 const okSinDom = pasadaSinDom();
 revisarComentarios(resolve(registryPath, '..', '..'));
 revisarMotores(resolve(registryPath, '..', '..'));
@@ -1087,6 +1161,7 @@ for(const t of TEMAS){
 const { examenes: EXAMENES, dir: dirEx } = await cargarExamenes(registryPath);
 revisarRefs(TEMAS, EXAMENES, PREFIJOS_DECLARADOS);
 revisarPortadas(TEMAS, registryPath, MODULO);
+await revisarBuscador(TEMAS);
 revisarClaves(resolve(registryPath, '..', '..'));
 
 /* Claves de glosario que no aparecen en NINGÚN tema: esas sí están muertas. */

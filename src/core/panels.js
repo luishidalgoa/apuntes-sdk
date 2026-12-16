@@ -271,6 +271,8 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
   const esc = (window.CSS && CSS.escape) ? CSS.escape(id) : String(id).replace(/["\\]/g, '\\$&');
   const el = document.getElementById(id) || document.querySelector('[data-mark-id="' + esc + '"]');
   if(!el) return false;
+  /* Un destino dentro de un desplegable cerrado no se vería. */
+  for(let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
   const card = el.closest('.card');
   const det = card ? card.querySelector('.det, .arts-list') : null;
   const wasClosed = card && !card.classList.contains('open');
@@ -289,7 +291,9 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
   const destino = aTarjeta ? lec : el;
   if(saveReturn) lastScrollY = window.scrollY;
   const doScroll = () => {
-    destino.scrollIntoView({ behavior: 'instant', block: destino === lec ? 'start' : 'center' });
+    /* Centrar algo más alto que la ventana enseñaría su mitad: se enseña desde arriba. */
+    const alto = destino.offsetHeight > window.innerHeight * .7;
+    destino.scrollIntoView({ behavior: 'instant', block: destino === lec || alto ? 'start' : 'center' });
     if(!flash) return;
     const flashEl = destino.closest('.art-block') || destino;
     flashEl.classList.add('flash');
