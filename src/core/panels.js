@@ -197,14 +197,17 @@ function ftParagraph(p){
 
 export function buildFullTextContent(c, key){
   /* Varios artículos en un mismo panel («Ver el texto literal» de una tarjeta con
-     varias claves): cada uno con su título. Clave: `multi:K1|K2|…`. */
+     varias claves): cada uno con su título. Clave: `multi:K1|K2|…`. El cuerpo de cada
+     artículo va solo dentro de su `[data-ft-key]`, idéntico al de su panel suelto: así
+     los subrayados se leen y se guardan bajo la clave del artículo (highlight.js). */
   if(String(key).indexOf('multi:') === 0){
     const keys = String(key).slice(6).split('|');
     return {
       title: keys.map(k => c.labelFor(k)).join(' · '),
       body: keys.map(k => {
         const p = buildFullTextContent(c, k);
-        return '<h4 class="ft-h">' + p.title + '</h4>' + p.body;
+        return '<h4 class="ft-h">' + p.title + '</h4><div class="ft-sec" data-ft-key="'
+          + String(k).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' + p.body + '</div>';
       }).join('')
     };
   }

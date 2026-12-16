@@ -227,15 +227,51 @@ export function bindHighlighting(root, tId, { signal } = {}){
    panel es estable); su storeId cambia con el artículo mostrado (lo fija
    applyFullTextHighlights). Persiste bajo `<temaId>::ft::<ref>`. */
 let ftStoreId = null;
+const ftStoreFor = (refKey) => (temaId && refKey != null) ? (temaId + '::ft::' + refKey) : null;
+/* Un panel con varios artículos trae uno por `[data-ft-key]`: cada uno es su propia
+   superficie, con el MISMO almacén que el panel de ese artículo suelto. */
+const ftSecciones = (ftRoot) => [...ftRoot.querySelectorAll('[data-ft-key]')];
+function mouseUpSecciones(secs){
+  if(!on) return;
+  const sel = window.getSelection();
+  if(!sel || sel.isCollapsed || !sel.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  let hecho = false;
+  for(const sec of secs){
+    if(!range.intersectsNode(sec)) continue;
+    const id = ftStoreFor(sec.getAttribute('data-ft-key'));
+    if(!id) continue;
+    if(eraseMode){ eraseInRange(sec, range); serialize(sec, id); hecho = true; continue; }
+    /* la parte de la selección que cae dentro de esta sección */
+    const s = sec.contains(range.startContainer) ? offsetTo(sec, range.startContainer, range.startOffset) : 0;
+    const e = sec.contains(range.endContainer) ? offsetTo(sec, range.endContainer, range.endOffset) : sec.textContent.length;
+    if(e <= s || !sec.textContent.slice(s, e).replace(/\s+/g, '')) continue;
+    wrapRange(sec, s, e, activeColor);
+    serialize(sec, id);
+    hecho = true;
+  }
+  if(hecho){ sel.removeAllRanges(); suppressClick = true; }
+}
 export function bindFullTextHighlighting(ftRoot){
   if(!ftRoot) return;
   ftRoot.addEventListener('mousedown', onMouseDown);
-  ftRoot.addEventListener('mouseup', () => doMouseUp(ftRoot, ftStoreId));
-  ftRoot.addEventListener('click', (e) => doClick(e, ftRoot, ftStoreId), { capture: true });
+  ftRoot.addEventListener('mouseup', () => {
+    const secs = ftSecciones(ftRoot);
+    if(secs.length) mouseUpSecciones(secs);
+    else doMouseUp(ftRoot, ftStoreId);
+  });
+  ftRoot.addEventListener('click', (e) => {
+    const sec = e.target.closest && e.target.closest('[data-ft-key]');
+    if(sec) doClick(e, sec, ftStoreFor(sec.getAttribute('data-ft-key')));
+    else doClick(e, ftRoot, ftStoreId);
+  }, { capture: true });
 }
 export function applyFullTextHighlights(ftRoot, refKey){
-  ftStoreId = (temaId && refKey != null) ? (temaId + '::ft::' + refKey) : null;
-  if(ftRoot && ftStoreId) applyHighlightsInto(ftRoot, ftStoreId);
+  ftStoreId = ftStoreFor(refKey);
+  if(!ftRoot || !ftStoreId) return;
+  const secs = ftSecciones(ftRoot);
+  if(!secs.length){ applyHighlightsInto(ftRoot, ftStoreId); return; }
+  for(const sec of secs) applyHighlightsInto(sec, ftStoreFor(sec.getAttribute('data-ft-key')));
 }
 
 /* ---------------- activar / desactivar ---------------- */

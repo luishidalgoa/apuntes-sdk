@@ -186,6 +186,38 @@ function referenciasDe(html){
   }
   return out;
 }
+/* Rótulo de una referencia que pasa al pie. El texto del enlace se escribió para leerse
+   dentro de su frase; suelto, un trozo como «y 8», «11.2» o «(76)» no dice a qué lleva:
+   esos se rotulan con el destino. Lo que ya se entiende solo se deja como está. */
+function rotuloReferencia(ctx, clave, texto){
+  if(/^(art\.|artículo)\s*\d/i.test(texto)) return texto;
+  if(/\p{L}{2,}/u.test(texto.replace(/(?<!\p{L})(arts?|artículos?|apartados?|letras?|bis|ter)(?!\p{L})/giu, ''))) return texto;
+  const numeros = texto.match(/\d+(?:\.\d+)*/g) || [];
+  const uno = (k) => {
+    if(ctx.sections[k]) return [k, null];
+    const i = ctx.keySplit === 'last' ? k.lastIndexOf('.') : k.indexOf('.');
+    return i > 0 && ctx.sections[k.slice(0, i)] ? [k.slice(0, i), k.slice(i + 1)] : null;
+  };
+  const de = (k) => {
+    const r = uno(k);
+    if(r) return plano(ctx.labelFor(r[0])) + (r[1] != null ? '.' + r[1] : '');
+    const ext = (ctx.external ? [].concat(ctx.external) : []).find(e => k.indexOf(e.prefix) === 0);
+    return ext ? ext.label + ' · ' + k.slice(ext.prefix.length) : null;
+  };
+  if(clave.indexOf('multi:') === 0){
+    const todos = clave.slice(6).split('|').map(de);
+    return todos.every(Boolean) ? todos.join(' · ') : texto;
+  }
+  let lab = de(clave);
+  if(!lab) return texto;
+  /* La clave es del artículo entero pero el texto citaba un apartado suyo («arts. 7.2»). */
+  const r = uno(clave);
+  if(r && r[1] == null && numeros.length === 1){
+    const num = (/(\d+)$/.exec(lab) || [])[1];
+    if(num && numeros[0].indexOf(num + '.') === 0) lab += numeros[0].slice(num.length);
+  }
+  return lab;
+}
 /* Pie de la tarjeta con cuerpo de resumen. Todo botones VACÍOS (el rótulo va por
    `data-lab` y lo pinta el CSS): un nodo de texto aquí contaría para los subrayados. */
 function pieResumen(ctx, card, puntosHtml, visibleHtml){
@@ -209,7 +241,8 @@ function pieResumen(ctx, card, puntosHtml, visibleHtml){
   for(const [clave, texto] of referenciasDe(puntosHtml)){
     if(vistas.has(clave)) continue;
     vistas.add(clave);
-    refs.push('<button type="button" class="ref-tag lec-ref" data-ref="' + clave + '" data-lab="' + enAtributo(texto) + '" aria-label="Referencia: ' + enAtributo(texto) + '"></button>');
+    const rotulo = rotuloReferencia(ctx, clave, texto);
+    refs.push('<button type="button" class="ref-tag lec-ref" data-ref="' + clave + '" data-lab="' + enAtributo(rotulo) + '" aria-label="Referencia: ' + enAtributo(rotulo) + '"></button>');
   }
   if(refs.length) h += '<div class="lec-refs" role="group" aria-label="Referencias" data-lab="Referencias">' + refs.join('') + '</div>';
   return '<div class="lec-pie">' + h + '</div>';

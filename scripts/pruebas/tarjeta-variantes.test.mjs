@@ -1258,5 +1258,45 @@ seccion('P50 · resumen: hoja de estilos');
   ok(/\.lec-ref\.ref-tag::before\{content:"→ " attr\(data-lab\)/.test(css), 'P50 el rótulo de cada referencia va por attr');
 }
 
+seccion('P51 · resumen: el panel con varios artículos subraya bajo la clave de cada uno');
+{
+  const { buildFullTextContent } = await import('../../src/core/panels.js');
+  const E = motor('A', RES);
+  const caja = document.createElement('div');
+  caja.innerHTML = buildFullTextContent(E, 'multi:K|M').body;
+  const secs = [...caja.querySelectorAll('[data-ft-key]')];
+  ok(secs.map(x => x.getAttribute('data-ft-key')).join('|') === 'K|M', 'P51 una superficie por artículo');
+  for(const x of secs){
+    ok(x.innerHTML === (() => { const d = document.createElement('div'); d.innerHTML = buildFullTextContent(E, x.getAttribute('data-ft-key')).body; return d.innerHTML; })(), 'P51 ' + x.getAttribute('data-ft-key') + ': mismo cuerpo que su panel suelto (mismas posiciones)');
+    ok(!x.querySelector('.ft-h'), 'P51 el título de cada artículo queda fuera de la superficie');
+  }
+  ok(!/data-ft-key/.test(buildFullTextContent(E, 'K').body) && !/data-ft-key/.test(buildFullTextContent(E, 'K.1').body), 'P51 el panel de un solo artículo o apartado no cambia');
+  const HL = readFileSync(join(AQUI, '../../src/core/highlight.js'), 'utf8');
+  ok(/applyHighlightsInto\(sec, ftStoreFor\(sec\.getAttribute\('data-ft-key'\)\)\)/.test(HL), 'P51 al abrir se aplican los subrayados de cada clave');
+  ok(/serialize\(sec, id\)/.test(HL) && /doClick\(e, sec, ftStoreFor\(/.test(HL), 'P51 al subrayar, borrar o pulsar se guarda bajo la clave del artículo');
+}
+
+seccion('P52 · resumen: rótulo de las referencias del pie');
+{
+  const art = (n) => ({ title: 'T' + n, apartados: [{ n: '1', text: 'x' }] });
+  const refs = [
+    { t: 'arts. 3', r: 'X-3' }, { t: 'y 8', r: 'X-8' }, { t: '11.2', r: 'X-11' }, { t: '(76)', r: 'X-76' },
+    { t: 'arts. 7.2', r: 'X-7' }, { t: 'art. 14', r: 'X-14' }, { t: 'Consejo Territorial', r: 'X-9' }, { t: 'y 53.2', r: 'T1-53.2' },
+    { t: 'arts. 21 y 22 del Reglamento', rs: ['X-21', 'X-22'] }, { t: '31 y 32', rs: ['X-31', 'X-32'] }, { t: 'y 99', r: 'ZZ-99' }, { t: 'LO 3/2018', r: 'T1-1' }
+  ];
+  const sections = { R: { title: 'R', apartados: [{ n: '1', text: refs.map(r => r.t).join(' ; '), refs }] } };
+  for(const n of [3, 7, 8, 9, 11, 14, 21, 22, 31, 32, 76]) sections['X-' + n] = art(n);
+  const E = { ...motor('A', RES), sections, source: { R: { title: 'R', paragraphs: [{ n: '1', text: 'x' }] } },
+    keySplit: 'last', labelFor: (k) => 'Art. ' + String(k).replace(/^X-/, ''), external: { prefix: 'T1-', map: {}, temaId: 't1', label: 'Tema 1' } };
+  const r = pintar(E, { sig: '1', name: 'n', artNums: ['R'], desc: 'Resumen con texto.' });
+  const labs = Object.fromEntries([...r.card.querySelectorAll('.lec-ref')].map(b => [b.getAttribute('data-ref'), b.getAttribute('data-lab')]));
+  const espera = { 'X-3': 'Art. 3', 'X-8': 'Art. 8', 'X-11': 'Art. 11.2', 'X-76': 'Art. 76', 'X-7': 'Art. 7.2', 'X-14': 'art. 14',
+    'X-9': 'Consejo Territorial', 'T1-53.2': 'Tema 1 · 53.2', 'multi:X-21|X-22': 'arts. 21 y 22 del Reglamento', 'multi:X-31|X-32': 'Art. 31 · Art. 32', 'ZZ-99': 'y 99', 'T1-1': 'LO 3/2018' };
+  for(const [k, v] of Object.entries(espera)) ok(labs[k] === v, 'P52 ' + k + ': «' + labs[k] + '», se esperaba «' + v + '»');
+  ok([...r.card.querySelectorAll('.lec-ref')].every(b => b.getAttribute('aria-label') === 'Referencia: ' + b.getAttribute('data-lab')), 'P52 el aria-label lleva el mismo rótulo');
+  const css = readFileSync(join(AQUI, '../../styles/lectura.css'), 'utf8');
+  ok(/\.card\.card--lectura\.card--lec-resumen > table\{max-width:100%\}/.test(css), 'P52 una tabla suelta no se sale de su columna');
+}
+
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);
 process.exit(fallos ? 1 : 0);
