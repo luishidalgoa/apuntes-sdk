@@ -7,6 +7,40 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## Sin publicar
+
+**El texto literal y las referencias se abren en un lector ancho**, por encima de la página.
+
+- Escritorio: hoja a la derecha con el fondo atenuado. Arriba, fijos, el rastro
+  (Tus apuntes › origen › actual, cada paso pulsable), **Subrayar** y **Cerrar (Esc)**; a la
+  izquierda, «Venías leyendo», los apartados del artículo y «Tu resumen» si el tema lo tiene;
+  abajo, anterior / **Volver a mis apuntes** / siguiente (solo con vecino conocido).
+- Móvil: pantalla entera, con «Venías de…», los apartados arriba y «Comparar con mi resumen»
+  plegado.
+- Una referencia a un apartado abre el artículo entero por ese apartado, resaltado. Una
+  referencia externa (`external`) abre la ley del tema que la tiene, con «Abrir en …».
+- La página de detrás no se recoloca ni se desplaza. El botón Atrás recorre el rastro y
+  después cierra, sin cambiar de ruta; cerrar por otro camino retira sus entradas del
+  historial. Tocar fuera no cierra. El modo «Saltar» no cambia.
+- Subrayados: el formato y las claves `<tema>::ft::<clave>` no cambian. El lector pinta a la
+  vez lo guardado sobre el artículo entero y sobre sus apartados sueltos; cada marca se borra
+  de su almacén de origen y lo nuevo se guarda bajo la clave del artículo.
+- API: `openPanel`, `closePanel`, `openFullText` y `closeFullText` siguen existiendo y abren o
+  cierran el lector. `#fullTextPanel` e `#infoPanel` siguen siendo los ids de su contenido,
+  pero ya no son paneles fijos y **`body.panel-open` / `body.fulltext-open` ya no se ponen**:
+  una app que estilara esas clases debe usar `body.lector-abierto`.
+
+Arreglos:
+
+- Examen: tras contestar, «Siguiente» / «Ver resultado» queda pegado abajo, a la vista. Cada
+  pregunta nueva empieza arriba.
+- Examen: «Nuevo examen» con preguntas ya contestadas pide confirmación; abrir el examen de
+  otra materia ya no descarta el que estaba a medias.
+- Examen oficial: salir y volver conserva lo contestado (con «Empezar de cero»), y «Corregir»
+  con preguntas en blanco pide confirmación. En móvil, «Corregir» ya no queda debajo de la
+  barra de navegación fija.
+- Notas: «Borrar nota» ofrece **Deshacer**.
+
 ## v0.16.0 — vista de lectura con resumen y texto literal aparte
 
 Vista de lectura con **cuerpo de resumen**, para temas con la ley literal aparte. Se activa

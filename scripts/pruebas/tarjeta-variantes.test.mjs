@@ -1271,9 +1271,12 @@ seccion('P51 · resumen: el panel con varios artículos subraya bajo la clave de
     ok(!x.querySelector('.ft-h'), 'P51 el título de cada artículo queda fuera de la superficie');
   }
   ok(!/data-ft-key/.test(buildFullTextContent(E, 'K').body) && !/data-ft-key/.test(buildFullTextContent(E, 'K.1').body), 'P51 el panel de un solo artículo o apartado no cambia');
-  const HL = readFileSync(join(AQUI, '../../src/core/highlight.js'), 'utf8');
-  ok(/applyHighlightsInto\(sec, ftStoreFor\(sec\.getAttribute\('data-ft-key'\)\)\)/.test(HL), 'P51 al abrir se aplican los subrayados de cada clave');
-  ok(/serialize\(sec, id\)/.test(HL) && /doClick\(e, sec, ftStoreFor\(/.test(HL), 'P51 al subrayar, borrar o pulsar se guarda bajo la clave del artículo');
+  const { almacenesDe } = await import('../../src/core/highlight.js');
+  const { resolveVerbatim } = await import('../../src/core/panels.js');
+  const res = (k) => resolveVerbatim(E, k);
+  for(const k of ['K', 'M']) ok(almacenesDe([], 'tema-x', k, res, [], [])[0].id === 'tema-x::ft::' + k, 'P51 lo nuevo se guarda bajo la clave del artículo: ' + k);
+  const ks = almacenesDe(['tema-x::ft::K', 'tema-x::ft::M', 'tema-x::ft::multi:K|M', 'otro::ft::K'], 'tema-x', 'K', res, [], []);
+  ok(ks.length === 1 && ks[0].id === 'tema-x::ft::K', 'P51 un artículo no lee los subrayados de otro artículo ni de otro tema');
 }
 
 seccion('P52 · resumen: rótulo de las referencias del pie');
@@ -1296,6 +1299,102 @@ seccion('P52 · resumen: rótulo de las referencias del pie');
   ok([...r.card.querySelectorAll('.lec-ref')].every(b => b.getAttribute('aria-label') === 'Referencia: ' + b.getAttribute('data-lab')), 'P52 el aria-label lleva el mismo rótulo');
   const css = readFileSync(join(AQUI, '../../styles/lectura.css'), 'utf8');
   ok(/\.card\.card--lectura\.card--lec-resumen > table\{max-width:100%\}/.test(css), 'P52 una tabla suelta no se sale de su columna');
+}
+
+seccion('P53 · lector: el cuerpo de un artículo tiene el mismo texto que el panel de v0.16');
+{
+  const { buildFullTextContent } = await import('../../src/core/panels.js');
+  const { partesDe, cuerpoLiteral } = await import('../../src/core/lector.js');
+  const src = { N: { title: 'Con lista', paragraphs: [
+    { n: '1', text: 'Se reconocen: a) la primera cosa; b) la segunda cosa; c) la tercera cosa.' },
+    { n: '2', text: 'Segundo con <b>negrita</b> dentro.' }, { n: null, text: 'Cola sin número.' } ] } };
+  const E = { sections: { N: { title: 'Con lista', text: 'resumen' } }, source: src, labelFor, keySplit: 'first', sourceDigitFallback: true };
+  const txt = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+  const ps = partesDe(E, 'ft', 'N');
+  ok(ps.length === 1 && ps[0].t === 'lit', 'P53 un artículo con literal da una pieza');
+  ok(txt(cuerpoLiteral(ps[0])) === txt(buildFullTextContent(E, 'N').body), 'P53 mismo textContent que el artículo entero de v0.16');
+  const d = document.createElement('div'); d.innerHTML = cuerpoLiteral(ps[0]);
+  ok(!d.querySelector('[id], [data-mark-id]'), 'P53 dentro del cuerpo no hay id ni data-mark-id (serían otro anclaje de subrayado)');
+}
+
+seccion('P54 · lector: qué se abre para cada clave');
+{
+  const { partesDe } = await import('../../src/core/lector.js');
+  const A = motor('A'), B = motor('B');
+  let p = partesDe(A, 'ref', 'K.2');
+  ok(p.length === 1 && p[0].t === 'lit' && p[0].artNum === 'K' && p[0].focos.length === 1 && p[0].focos[0].i === 1, 'P54 una referencia a un apartado abre el artículo entero por ese apartado');
+  p = partesDe(A, 'ft', 'K');
+  ok(p[0].t === 'lit' && p[0].focos.length === 0, 'P54 el artículo entero se abre sin foco');
+  p = partesDe(A, 'ref', 'multi:K.1|K.2|M');
+  ok(p.length === 2 && p[0].focos.length === 2 && p[1].artNum === 'M', 'P54 dos claves del mismo artículo se funden');
+  p = partesDe(B, 'ref', 'K');
+  ok(p.length === 1 && p[0].t === 'ref', 'P54 sin ley aparte, la referencia enseña su contenido');
+  p = partesDe(A, 'ref', 'rel:in:K');
+  ok(p[0].t === 'ref', 'P54 las relaciones son contenido de referencia');
+  p = partesDe(A, 'ft', 'NO');
+  ok(p[0].t === 'nd', 'P54 literal que no existe');
+  p = partesDe({ ...A, external: { prefix: 'T9-', map: {}, temaId: 'no-cargado', label: 'Tema 9' } }, 'ref', 'T9-4');
+  ok(p[0].t === 'ref', 'P54 externa de un tema que no está: contenido de referencia');
+}
+
+seccion('P55 · lector: resumen y artículos vecinos');
+{
+  const { partesDe, resumenDe, vecinoDe } = await import('../../src/core/lector.js');
+  const par = (n) => ({ title: 'T' + n, paragraphs: [{ n: '1', text: 'uno' }, { n: '2', text: 'dos' }] });
+  const E = { sections: { 'CE-53': { title: 'T53', apartados: [{ n: '1a', text: 'res uno a' }, { n: '1b', text: 'res uno b' }, { n: '2', text: 'res dos' }, { n: '10', text: 'res diez' }] } },
+    source: { 'CE-52': par(52), 'CE-53': par(53) }, labelFor, keySplit: 'last', sourceDigitFallback: true };
+  let p = partesDe(E, 'ref', 'CE-53.2')[0];
+  ok(resumenDe(p) && resumenDe(p).titulo === 'Tu resumen del apartado 2' && /res dos/.test(resumenDe(p).html) && !/res uno/.test(resumenDe(p).html), 'P55 resumen del apartado citado');
+  p = partesDe(E, 'ft', 'CE-53.1')[0];
+  ok(resumenDe(p) && /res uno a/.test(resumenDe(p).html) && /res uno b/.test(resumenDe(p).html) && !/res diez/.test(resumenDe(p).html), 'P55 el párrafo 1 reúne 1a y 1b, no el 10');
+  const igual = { x: par(1) };
+  ok(resumenDe(partesDe({ sections: igual, source: igual, labelFor, keySplit: 'first' }, 'ft', 'x')[0]) === null, 'P55 sin ley aparte no hay «Tu resumen»');
+  p = partesDe(E, 'ft', 'CE-53')[0];
+  ok(vecinoDe(p, -1) && vecinoDe(p, -1).key === 'CE-52', 'P55 anterior conocido');
+  ok(vecinoDe(p, 1) === null, 'P55 sin siguiente conocido no hay botón');
+}
+
+seccion('P56 · lector: los subrayados de un apartado suelto caen en su sitio dentro del artículo');
+{
+  const { almacenesDe } = await import('../../src/core/highlight.js');
+  const { buildFullTextContent, resolveVerbatim } = await import('../../src/core/panels.js');
+  const { partesDe, cuerpoLiteral } = await import('../../src/core/lector.js');
+  const txt = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+  const E = motor('A');
+  const p = partesDe(E, 'ft', 'K')[0];
+  const d = document.createElement('div'); d.innerHTML = cuerpoLiteral(p);
+  const inicios = []; let pos = 'Texto literal completo'.length;
+  for(const ap of d.querySelectorAll('.lx-ap')){ inicios.push(pos); pos += ap.textContent.length; }
+  const res = (k) => resolveVerbatim(E, k);
+  const st = almacenesDe(['t::ft::K', 't::ft::K.2', 't::ft::K.1', 't::ft::K.9'], 't', 'K', res, p.paras, inicios);
+  const de = (id) => st.find(x => x.id === 't::ft::' + id);
+  for(const k of ['K.1', 'K.2']){
+    const suelto = txt(buildFullTextContent(E, k).body), s = suelto.indexOf('Literal'), e = suelto.length;
+    ok(txt(cuerpoLiteral(p)).slice(s + de(k).delta, e + de(k).delta) === suelto.slice(s, e), 'P56 ' + k + ': las posiciones guardadas señalan el mismo texto en el artículo entero');
+  }
+  ok(de('K.9') && de('K.9').delta === 0, 'P56 una clave de apartado que no existe se guardó sobre el artículo entero');
+  ok(st[0].id === 't::ft::K' && st[0].delta === 0, 'P56 el almacén del artículo va primero');
+}
+
+seccion('P57 · notas: borrar se puede deshacer');
+{
+  const { bindNotes, getNote, setNote } = await import('../../src/core/notes.js');
+  const habia = globalThis.localStorage;
+  const mem = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: {
+    getItem: (k) => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) } });
+  setNote('t', 'uno', 'mi nota **mía**');
+  const root = document.createElement('div');
+  root.innerHTML = '<div class="card" data-mark-id="uno"><div class="card-head"><div class="row1"></div></div></div>';
+  bindNotes(root, 't');
+  const pulsa = (sel) => root.querySelector(sel).dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true }));
+  pulsa('.note-clear');
+  ok(getNote('t', 'uno') === '', 'P57 «Borrar nota» la borra');
+  ok(!!root.querySelector('.note-state .note-undo'), 'P57 y ofrece «Deshacer»');
+  pulsa('.note-undo');
+  ok(getNote('t', 'uno') === 'mi nota **mía**', 'P57 «Deshacer» la devuelve idéntica');
+  ok(!root.querySelector('.note-undo') && !root.querySelector('.note-clear').hasAttribute('hidden'), 'P57 tras deshacer vuelve «Borrar nota»');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: habia });
 }
 
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);

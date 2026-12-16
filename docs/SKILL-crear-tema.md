@@ -282,7 +282,7 @@ const engine = { sections, source, labelFor, keySplit,
 
 Cada punto se ve, de arriba abajo: número y título; el `desc` entero (con su HTML) y el
 `extra`; el `truco` en «Pista de examen»; y un pie con **«Ver el texto literal»** (abre
-`source`; con varios `artNums`, todos en un panel), el acceso por apartado y las
+`source`; con varios `artNums`, todos en el mismo lector), el acceso por apartado y las
 referencias `.ref-tag` que hubiera en los apartados y no estén ya en el `desc`, el
 `truco` o el `extra`.
 
