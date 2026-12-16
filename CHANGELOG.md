@@ -7,6 +7,13 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.19.4 — migas de pan a todo el ancho y con margen
+
+- **Vista de lectura, escritorio: la barra de migas ocupa todo el ancho.** Desde 1100 px con el
+  índice lateral la barra iba sin sangrado ni relleno: el texto y «Siguiente» pegados a sus bordes y
+  22 px de banda asomando a cada lado. Ahora sangra 22 px con 22 px de relleno, como por debajo de
+  1100 px, y su fondo es opaco.
+
 ## v0.19.3 — Atrás cierra el examen
 
 - **Atrás cierra el examen por temas.** Con el examen abierto, Atrás cambiaba de página y

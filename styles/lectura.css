@@ -346,7 +346,7 @@ body.repaso .card.card--lectura .card-head::after{content:none}
     -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 22px),transparent 100%);
     mask-image:linear-gradient(to bottom,transparent 0,#000 12px,#000 calc(100% - 22px),transparent 100%)}
   body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-ind-wrap{display:none}
-  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-rastro{margin:0;padding:0}
+  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-rastro{background:var(--paper)}
 }
 
 /* ---------- 17 · Modo tablet (letra mayor) ---------- */
@@ -562,12 +562,6 @@ li[data-ini][data-fin] > a{padding-right:56px !important}
 /* franja entre el menú flotante y la barra pegada: se tapa para que no se vea pasar texto */
 .lec-rastro[data-pegada]::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--lec-top);
   background:var(--paper);pointer-events:none}
-/* con el panel fijo la barra no sangra y hay margen a los lados: cubre también lo que
-   sobresale de la columna (el fondo de un punto con prioridad) */
-@media (min-width:1100px){
-  body:not(.panel-open):not(.fulltext-open) .wrap.tema--lectura.lec-con-indice .lec-rastro[data-pegada]::before{left:-20px;right:-20px}
-}
-
 /* apartados cuyo «número» es un rótulo de texto: nada de columna */
 .card.card--lectura .puntos .art[data-lec-rotulo]{display:block}
 .card.card--lectura .puntos .art[data-lec-rotulo] > .anum{display:block;margin:0 0 .15em;font-size:15px;line-height:1.35}
