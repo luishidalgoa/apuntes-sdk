@@ -458,7 +458,7 @@ function revisarDom(t, box, idsGlobales){
     .flatMap(c => c.getAttribute('data-card-clave-desconocida').split(' ')))];
   if(cardRara.length) add(id, 'error', 'card-clave-desconocida',
     `\`engine.card\` lleva claves que no existen${muestra(cardRara)}`,
-    'Solo se leen `variante` e `illus`. Una clave mal escrita (`variant`…) no hace nada y el tema se pinta con el modelo base.');
+    'Solo se leen `variante`, `illus` y `cuerpo`. Una clave mal escrita (`variant`…) no hace nada y el tema se pinta con el modelo base.');
   const sinArtNums = box.querySelectorAll('.card[data-variante-respaldo="sin-artnums"]').length;
   if(sinArtNums) add(id, 'info', 'texto-unico-respaldo',
     `${sinArtNums} tarjeta(s) sin \`artNums\` se pintan con el modelo base (su resumen es su unico texto)`,
@@ -480,6 +480,19 @@ function revisarDom(t, box, idsGlobales){
       `${fuera} tarjeta(s) de un tema de lectura se pintan con caja (variante propia o tarjeta escrita a mano)`,
       'Es normal en tarjetas de sintesis sin `artNums`. Si no lo esperabas, mira `texto-unico-sin-secciones`.');
   }
+  const cuerpoMal = [...new Set([...box.querySelectorAll('.card[data-cuerpo-invalido]')].map(c => c.getAttribute('data-cuerpo-invalido')))];
+  if(cuerpoMal.length) add(id, 'error', 'lectura-cuerpo-invalido',
+    `tarjetas de lectura piden un \`cuerpo\` que no existe${muestra(cuerpoMal)}`,
+    'Los valores validos son \'apartados\' (por defecto) y \'resumen\'. Con otro valor la tarjeta ensena sus apartados.');
+  if(t.engine && t.engine.card && t.engine.card.cuerpo === 'resumen' && !esLec) add(id, 'warn', 'lectura-cuerpo-sin-lectura',
+    '`engine.card.cuerpo` esta declarado pero el tema no es de lectura',
+    '`cuerpo` solo se lee con `variante: \'lectura\'`.');
+  const cuerpoResp = [...box.querySelectorAll('.card[data-cuerpo-respaldo]')]
+    .map(c => (txt(c.querySelector('.card-head .name')) || c.getAttribute('data-mark-id') || '?') + ' (' + c.getAttribute('data-cuerpo-respaldo') + ')');
+  if(cuerpoResp.length) add(id, 'info', 'lectura-resumen-respaldo',
+    `${cuerpoResp.length} tarjeta(s) piden cuerpo de resumen y se pintan con sus apartados${muestra(cuerpoResp)}`,
+    'sin-desc: no hay resumen (o es solo la pregunta). sin-literal: algun artNums no tiene `source` con `paragraphs`\n' +
+    '     y ocultar sus apartados lo dejaria sin ningun sitio donde leerse.');
   const nivelMal = [...box.querySelectorAll('.card[data-nivel-invalido]')]
     .map(c => txt(c.querySelector('.card-head .name')) || c.getAttribute('data-mark-id') || '?');
   if(nivelMal.length) add(id, 'error', 'lectura-nivel-invalido',

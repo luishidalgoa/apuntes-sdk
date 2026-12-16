@@ -156,6 +156,65 @@ function partePregunta(desc){
   return null;
 }
 
+/* Cuerpo de la tarjeta en lectura: `engine.card.cuerpo` (todo el tema) o `card.cuerpo`
+   (una tarjeta). Vocabulario CERRADO.
+     · 'apartados' (por defecto): la lectura de siempre, con los apartados de `sections`.
+     · 'resumen': para temas con la ley literal aparte. El cuerpo es el `desc` entero
+       (con `extra`), los apartados se quedan en el DOM con `hidden` (subrayados, anclas)
+       y al pie van los accesos al texto literal y las referencias que vivían en ellos. */
+const CUERPOS = ['apartados', 'resumen'];
+/* ¿Puede esta tarjeta ir con cuerpo de resumen? '' si puede; si no, el motivo. */
+function sinResumen(ctx, card){
+  const d = card.desc == null ? '' : String(card.desc);
+  const q = partePregunta(d);
+  if(!plano(q ? q[1] : d)) return 'sin-desc';
+  const literal = (k) => !!(ctx.source && ctx.source[k] && ctx.source[k].paragraphs);
+  if(!card.artNums.filter(k => ctx.sections[k]).every(literal)) return 'sin-literal';
+  return '';
+}
+const enAtributo = (s) => String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+  .replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/* Referencias (`.ref-tag`) que hay en un HTML: [clave, texto], en orden. */
+function referenciasDe(html){
+  const out = [];
+  const re = /<button\b([^>]*)>([\s\S]*?)<\/button>/gi;
+  let m;
+  while((m = re.exec(html))){
+    if(!/\bclass\s*=\s*["'][^"']*\bref-tag\b/.test(m[1])) continue;
+    const r = /\bdata-ref\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(m[1]);
+    if(r) out.push([r[1] != null ? r[1] : r[2], m[2].replace(/<[^>]*>/g, '').replace(/^\s*→\s*/, '').trim()]);
+  }
+  return out;
+}
+/* Pie de la tarjeta con cuerpo de resumen. Todo botones VACÍOS (el rótulo va por
+   `data-lab` y lo pinta el CSS): un nodo de texto aquí contaría para los subrayados. */
+function pieResumen(ctx, card, puntosHtml, visibleHtml){
+  const claves = card.artNums.filter(k => ctx.source && ctx.source[k] && ctx.source[k].paragraphs);
+  const boton = (cls, ref, lab, aria) => '<button type="button" class="' + cls + '" data-ref="' + enAtributo(ref) + '"'
+    + (lab != null ? ' data-lab="' + enAtributo(lab) + '"' : '') + ' aria-label="' + enAtributo(aria) + '" title="' + enAtributo(aria) + '"></button>';
+  let h = boton('lec-lit', claves.length > 1 ? 'multi:' + claves.join('|') : claves[0], null, 'Ver el texto literal');
+  /* Acceso por apartado: los mismos destinos que los números de la lectura normal. */
+  const filas = claves.map(k => {
+    const aps = (ctx.sections[k] && ctx.sections[k].apartados) || [];
+    if(!aps.length || (aps.length < 2 && claves.length < 2)) return '';
+    const lab = claves.length > 1 ? ctx.labelFor(k) : 'Por apartado';
+    return '<div class="lec-aps" role="group" data-lab="' + enAtributo(lab) + '" aria-label="Texto literal por apartado: ' + enAtributo(ctx.labelFor(k)) + '">'
+      + aps.map(ap => boton('lec-ap', k + '.' + ap.n, ap.n, 'Texto literal: ' + ctx.labelFor(k) + ', apartado ' + plano(ap.n))).join('')
+      + '</div>';
+  }).join('');
+  h += filas;
+  /* Referencias salientes de los apartados ocultos que no estén ya a la vista. */
+  const vistas = new Set(referenciasDe(visibleHtml).map(r => r[0]));
+  const refs = [];
+  for(const [clave, texto] of referenciasDe(puntosHtml)){
+    if(vistas.has(clave)) continue;
+    vistas.add(clave);
+    refs.push('<button type="button" class="ref-tag lec-ref" data-ref="' + clave + '" data-lab="' + enAtributo(texto) + '" aria-label="Referencia: ' + enAtributo(texto) + '"></button>');
+  }
+  if(refs.length) h += '<div class="lec-refs" role="group" aria-label="Referencias" data-lab="Referencias">' + refs.join('') + '</div>';
+  return '<div class="lec-pie">' + h + '</div>';
+}
+
 export function renderCard(ctx, card, cls, opts){
   const hasDetail = card.artNums && card.artNums.length;
   const n = hasDetail ? card.artNums.length : 0;
@@ -186,24 +245,36 @@ export function renderCard(ctx, card, cls, opts){
   }
   const lectura = variante === 'lectura';
   const unico = variante === 'texto-unico' || lectura;
+  let resumen = false, rastroCuerpo = '';
+  if(lectura){
+    const cuerpo = card.cuerpo ?? (ctx.card && ctx.card.cuerpo);
+    if(cuerpo != null && !CUERPOS.includes(cuerpo)){
+      rastroCuerpo = ' data-cuerpo-invalido="' + enAtributo(typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo)) + '"';
+    } else if(cuerpo === 'resumen'){
+      const motivo = sinResumen(ctx, card);
+      if(motivo) rastroCuerpo = ' data-cuerpo-respaldo="' + motivo + '"';
+      else resumen = true;
+    }
+  }
   /* Tarjeta de respaldo en un TEMA de lectura: entra en el recorrido (índice, rastro,
      «n de M») y se maqueta sin caja, con su resumen y su contenido tal cual. */
   const respLectura = !!respaldo && pedida === 'lectura' && !!ctx.card && ctx.card.variante === 'lectura';
   /* Rastros inertes para `verify` (fallos sin síntoma): una clave mal escrita en
      `engine.card` (`variant`…) y claves de `artNums` que no existen en `sections`. */
   const cardCfg = ctx.card && typeof ctx.card === 'object' ? ctx.card : {};
-  const clavesRaras = Object.keys(cardCfg).filter(k => k !== 'variante' && k !== 'illus')
+  const clavesRaras = Object.keys(cardCfg).filter(k => k !== 'variante' && k !== 'illus' && k !== 'cuerpo')
     .map(k => k.replace(/[^A-Za-z0-9_-]/g, '')).join(' ');
   const ausentes = unico ? card.artNums.filter(k => !ctx.sections[k]).map(k => String(k).replace(/[^A-Za-z0-9_.\-]/g, '')) : [];
   const rastros = (clavesRaras ? ' data-card-clave-desconocida="' + clavesRaras + '"' : '')
     + (ausentes.length ? ' data-variante-claves-ausentes="' + ausentes.join(' ') + '"' : '');
+  const filas = unico ? card.artNums.map(k => renderArtRow(ctx, k, {
+    plano: !(ctx.source && ctx.source[k] && ctx.source[k].paragraphs),
+    sinCabecera: card.artNums.length === 1,
+    lectura
+  })).join('') : '';
   const detail = unico
     ? '<span class="u-compat" hidden><span class="chev">▸</span> ' + discLabel + '</span>'
-      + '<div class="puntos"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k, {
-        plano: !(ctx.source && ctx.source[k] && ctx.source[k].paragraphs),
-        sinCabecera: card.artNums.length === 1,
-        lectura
-      })).join('') + '</div></div>'
+      + '<div class="puntos"' + (resumen ? ' hidden' : '') + '><div class="det-inner">' + filas + '</div></div>'
     : (hasDetail
       ? '<button class="disclosure"><span class="chev">▸</span> ' + discLabel + '</button><div class="det"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k)).join('') + '</div></div>'
       : '');
@@ -230,7 +301,7 @@ export function renderCard(ctx, card, cls, opts){
   let descHtml = '';
   if(card.desc != null){
     const q = unico ? partePregunta(String(card.desc)) : null;
-    if(!unico) descHtml = '<p class="desc">' + card.desc + '</p>';
+    if(!unico || resumen) descHtml = '<p class="desc">' + card.desc + '</p>';
     else if(q) descHtml = '<p class="desc">' + q[0] + (q[1] ? '<span class="desc-resto" hidden>' + q[1] + '</span>' : '') + '</p>';
     else descHtml = '<p class="desc" hidden>' + card.desc + '</p>';
   }
@@ -257,9 +328,9 @@ export function renderCard(ctx, card, cls, opts){
     ? String(card.sig).replace(/^([A-Z]+)(?=\d)/, '<span class="sig-pref">$1</span>')
     : card.sig;
   const marca = unico
-    ? ' card--unico' + (lectura ? ' card--lectura' : '') + '" data-mark-id="' + markIdAttr
+    ? ' card--unico' + (lectura ? ' card--lectura' : '') + (resumen ? ' card--lec-resumen' : '') + '" data-mark-id="' + markIdAttr
       + '" data-variante="' + (lectura ? 'lectura' : 'texto-unico') + '"'
-      + (lectura ? ' data-nivel="' + nivel + '"' + (nivelMal ? ' data-nivel-invalido=""' : '') : '') + prio + rastros
+      + (lectura ? ' data-nivel="' + nivel + '"' + (nivelMal ? ' data-nivel-invalido=""' : '') : '') + (resumen ? ' data-cuerpo="resumen"' : '') + rastroCuerpo + prio + rastros
     : (respLectura ? ' card--lectura card--lec-resp' : '') + '" data-mark-id="' + markIdAttr + '"' + prio + rastros + varianteInvalida + (respaldo ? ' data-variante-respaldo="' + respaldo + '"' : '')
       + (respLectura ? ' data-nivel="' + nivel + '"' + (nivelMal ? ' data-nivel-invalido=""' : '') : '');
   return '<div class="node reveal"><div class="card ' + cls + marca + '>'
@@ -281,6 +352,7 @@ export function renderCard(ctx, card, cls, opts){
     + '</div>'
     + detail
     + (card.extra || '')
+    + (resumen ? pieResumen(ctx, card, filas, descHtml + trucoHtml + (card.extra || '')) : '')
     + '</div></div>';
 }
 
