@@ -7,7 +7,7 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar
+## v0.16.0 — vista de lectura con resumen y texto literal aparte
 
 Vista de lectura con **cuerpo de resumen**, para temas con la ley literal aparte. Se activa
 con `card: { variante: 'lectura', cuerpo: 'resumen' }` en el `engine`; sin `cuerpo` no cambia
