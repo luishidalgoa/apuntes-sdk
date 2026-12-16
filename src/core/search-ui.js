@@ -2,11 +2,14 @@
    (content-index.js) que recorre la estructura común de temas/puntos, así que
    cualquier app del núcleo (TAI, Legislación…) lo hereda sin tocar contenido.
    Se abre con el botón 🔍 de la barra/hub, con ⌘/Ctrl+K o con «/».
+   Si el índice aún se está haciendo, busca en los temas ya leídos y la lista se completa sola:
+   lo que el usuario ha marcado o desplazado no se mueve (ver `completa`).
    Si la consulta parece una PREGUNTA en lenguaje natural, ofrece responder con
    IA (mini-RAG: recupera los puntos relevantes y la IA responde citándolos). */
 import { registerLayer } from './modal-stack.js';
 import { closeExam } from '../views/examen.js';
-import { buscar, detalle, warmIndex, indiceListo } from './content-index.js';
+import { buscar, detalle, warmIndex, temasLeidos, sinPrisa, enfoca } from './content-index.js';
+import { atajoBuscar } from './atajo.js';
 import { isQuestion, keyTerms, askTemario } from './search-ask.js';
 import { revealAnchor, buscaAlLlegar } from './panels.js';
 import { esc } from './dom.js';
@@ -15,14 +18,18 @@ import { temaById, materiaOf, hasMaterias } from '../registry.js';
 
 export const SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>';
 
-let overlay, input, resultsEl, antesEl, listaEl, estadoEl, activeIdx = -1;
+let overlay, input, resultsEl, antesEl, listaEl, estadoEl, sigueEl, activeIdx = -1;
 let res = null;            // lo último que devolvió `buscar`
-let grupos = [];           // sus resultados, por tema
+let grupos = [];           // sus resultados, por tema: { id, rs, buenos (cuántos se enseñan de entrada), vistos }
+let detalles = new Map();  // de esta búsqueda: punto → adónde lleva y qué frase enseña
+let tocado = false;        // el usuario ya se ha movido por la lista: no se le reordena
+let pintado = 0, costo = 0; // cuándo se pintó por última vez y lo que costó
 let abiertos = new Set();  // temas con «Ver más» pulsado
 let todosLosTemas = false; // se ha pedido ver también los temas del final
 let tal = false;           // buscar lo tecleado sin corregir
 let lastQuery = '', citedRefs = [];
 let ia = null;             // lo preguntado a la IA: { q, pensando, html }. Sobrevive a repintar la lista
+let temasVistos = 0;
 const POR_TEMA = 3, TEMAS_A_LA_VISTA = 6;
 /* Contexto de materia: si abres el buscador DENTRO de una materia (su hub o un
    tema suyo), la búsqueda se acota a ella; un chip permite ampliar a todo el
@@ -53,7 +60,8 @@ export function mountSearch(app){
         </div>
         <div class="sr-estado" id="srEstado" role="status" aria-live="polite"></div>
         <div class="search-results" id="searchResults"><div id="srAntes"></div><div id="srLista" role="listbox" aria-label="Resultados"></div></div>
-        <div class="search-foot"><kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>↵</kbd> ir · <kbd>Esc</kbd> cerrar · <kbd>⌘K</kbd>/<kbd>/</kbd> abrir</div>
+        <div class="sr-sigue" id="srSigue" hidden>Buscando también en los demás temas…</div>
+        <div class="search-foot"><kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>↵</kbd> ir · <kbd>Esc</kbd> cerrar<span class="sf-abrir"> · <kbd>${atajoBuscar()}</kbd> o <kbd>/</kbd> abrir</span></div>
       </div>
     </div>`;
   overlay = wrap.firstElementChild;
@@ -63,15 +71,19 @@ export function mountSearch(app){
   antesEl = overlay.querySelector('#srAntes');         // avisos y botones: no son opciones de la lista
   listaEl = overlay.querySelector('#srLista');
   estadoEl = overlay.querySelector('#srEstado');
+  sigueEl = overlay.querySelector('#srSigue');
+  enfoca(() => { const r = parseHash(), m = currentMateria(); return { temaId: r.name === 'tema' ? r.temaId : null, materiaId: m ? m.id : null }; });
 
   overlay.querySelector('#searchClose').addEventListener('click', closeSearch);
   overlay.addEventListener('mousedown', (e) => { if(e.target === overlay) closeSearch(); });
   input.addEventListener('input', () => { tal = false; runQuery(input.value); });
   input.addEventListener('keydown', onInputKey);
   resultsEl.addEventListener('mousemove', (e) => {
+    if(e.movementX === 0 && e.movementY === 0) return;     // es la lista la que se ha movido bajo el ratón
     const it = e.target.closest('[data-fila]');
-    if(it && +it.dataset.fila !== activeIdx){ activeIdx = +it.dataset.fila; paintActive(); }
+    if(it){ tocado = true; if(+it.dataset.fila !== activeIdx){ activeIdx = +it.dataset.fila; paintActive(); } }
   });
+  resultsEl.addEventListener('scroll', () => { if(resultsEl.scrollTop > 0) tocado = true; }, { passive: true });
   resultsEl.addEventListener('click', (e) => {
     const scopeBtn = e.target.closest('[data-scope]');
     if(scopeBtn){ scopeActive = scopeBtn.dataset.scope === 'mat'; runQuery(input.value); input.focus(); return; }
@@ -109,11 +121,12 @@ export function openSearch(){
   input.value = '';
   tal = false; ia = null;
   runQuery('');
-  setTimeout(() => input.focus(), 20);
+  input.focus();      // ya, y no dentro de un rato: en un equipo lento se perdería lo primero que se teclea
 }
 export function closeSearch(){
   if(!overlay || overlay.hidden) return;
   overlay.hidden = true;
+  sinPrisa(alAcabar);
   document.body.classList.remove('search-open');
 }
 export function toggleSearch(){ overlay && overlay.hidden ? openSearch() : closeSearch(); }
@@ -128,6 +141,7 @@ const filas = () => [...resultsEl.querySelectorAll('[data-fila]')];
 function move(d){
   const n = filas().length;
   if(!n) return;
+  tocado = true;
   activeIdx = (activeIdx + d + n) % n;
   paintActive(true);
 }
@@ -149,6 +163,7 @@ function paintActive(scroll){
   if(activeIdx < 0) input.removeAttribute('aria-activedescendant');
 }
 function verMas(cual, fila){
+  tocado = true;
   if(cual === '*') todosLosTemas = true; else abiertos.add(cual);
   render(lastQuery);
   activeIdx = Math.min(fila, filas().length - 1);      // el primero de los que acaban de aparecer
@@ -169,8 +184,53 @@ function goto(e){
 }
 function gotoRef(i){ goto(citedRefs[i]); }
 
-const yaListo = () => { if(!overlay.hidden) runQuery(input.value); };
-const opciones = () => ({ materiaId: (scopeActive && scopeMateria) ? scopeMateria.id : null, tal });
+const opciones = () => ({ materiaId: (scopeActive && scopeMateria) ? scopeMateria.id : null, tal, parcial: true });
+const ahora = () => (globalThis.performance ? performance.now() : Date.now());
+
+/* El índice avanza: se completa la lista, sin pasarse el rato repintando. */
+const alAcabar = () => completa();
+function alAvanzar(){
+  if(!grupos.length || ahora() - pintado > Math.max(1200, costo * 10)) completa();
+}
+function completa(){
+  if(overlay.hidden || !res || !res.parcial) return;
+  const t = ahora(), antes = grupos, fila = filas()[activeIdx];
+  const r = fila && fila.dataset.r !== undefined ? grupos[+fila.dataset.g].rs[+fila.dataset.r].e : null;
+  const mas = fila && fila.dataset.mas;
+  res = buscar(lastQuery, opciones());
+  if(!res.parcial && !grupos.length) return runQuery(input.value);
+  grupos = porTema(res);
+  if(!tocado || !antes.length){
+    render(lastQuery);
+    activeIdx = grupos.length ? 0 : -1;
+    paintActive();
+  } else {
+    /* Lo que ya se veía se queda donde estaba y en su orden; lo nuevo va detrás: a la vista
+       hasta llenar el cupo de temas y, al acabar, también los tres mejores si han llegado tarde. */
+    const nuevos = new Map(grupos.map(g => [g.id, g]));
+    const mejores = new Set(res.parcial ? [] : grupos.slice(0, 3).filter(g => g.buenos).map(g => g.id));
+    grupos = antes.slice(0, temasVistos).map(g => {
+      const n = nuevos.get(g.id), ya = new Set(g.rs.map(x => x.e));
+      nuevos.delete(g.id);
+      return n ? { ...g, rs: [...g.rs, ...n.rs.filter(x => !ya.has(x.e))] } : g;
+    }).concat([...nuevos.values()]);
+    const llegan = [...nuevos.values()].filter(g => g.buenos);
+    temasVistos += Math.max(0, Math.min(llegan.length, TEMAS_A_LA_VISTA - temasVistos), llegan.filter(g => mejores.has(g.id)).length);
+    const guia = fila && aLaVista(fila) ? fila : filas().find(aLaVista), y = guia ? guia.getBoundingClientRect().top : 0;
+    const quien = (f) => f.dataset.mas !== undefined ? f.dataset.mas : grupos[+f.dataset.g].rs[+f.dataset.r].e;
+    const cual = guia ? quien(guia) : null, arriba = resultsEl.scrollTop;
+    render(lastQuery);
+    const fs = filas();
+    activeIdx = fs.findIndex(f => mas !== undefined && !r ? f.dataset.mas === mas : quien(f) === r);
+    paintActive();
+    resultsEl.scrollTop = arriba;
+    const sigue = guia && fs.find(f => quien(f) === cual);
+    const d = sigue ? sigue.getBoundingClientRect().top - y : 0;
+    if(d) resultsEl.scrollTop = arriba + d;
+  }
+  pintado = ahora(); costo = pintado - t;
+}
+const aLaVista = (f) => { const a = f.getBoundingClientRect(), b = resultsEl.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom; };
 
 /* Pinta: lo que va antes de la lista y la lista. */
 function pinta(antes, lista = ''){
@@ -183,18 +243,14 @@ function runQuery(q){
   lastQuery = q;
   if(ia && ia.q !== q) ia = null;
   abiertos = new Set(); todosLosTemas = false;
-  res = null; grupos = [];
+  res = null; grupos = []; detalles = new Map(); tocado = false; temasVistos = 0;
   if(q.trim().length >= 2){
-    if(!indiceListo()){
-      /* Recién abierta la página. Se prepara cediendo el hilo, para no congelar la ventana. */
-      pinta('<div class="sr-empty">Preparando el buscador…</div>');
-      estadoEl.textContent = 'Preparando el buscador';
-      activeIdx = -1;
-      warmIndex(yaListo);
-      return;
-    }
+    const t = ahora();
     res = buscar(q, opciones());
-    grupos = porTema(res.resultados);
+    grupos = porTema(res);
+    /* Recién abierta la página: lo que falte por leer se lee cediendo el hilo, y la lista se completa. */
+    if(res.parcial) warmIndex(alAcabar, alAvanzar);
+    pintado = ahora(); costo = pintado - t;
   }
   render(q);
   activeIdx = grupos.length ? 0 : -1;
@@ -203,13 +259,21 @@ function runQuery(q){
 }
 
 /* Los resultados, por tema: los temas en el orden de su mejor resultado. Si estás leyendo
-   un tema y tiene algo bueno, va el primero. */
-function porTema(rs){
+   un tema y tiene algo bueno, va el primero. Lo que también tiene las palabras pero pesa poco
+   (`resto`) va detrás, y solo se ve con «Ver más». */
+function porTema({ resultados: rs, resto }){
   const m = new Map();
-  for(const r of rs){ const g = m.get(r.e.temaId); if(g) g.rs.push(r); else m.set(r.e.temaId, { id: r.e.temaId, rs: [r] }); }
+  const mete = (r, bueno) => {
+    let g = m.get(r.e.temaId);
+    if(!g) m.set(r.e.temaId, g = { id: r.e.temaId, rs: [], buenos: 0 });
+    g.rs.push(r);
+    if(bueno) g.buenos++;
+  };
+  rs.forEach(r => mete(r, true));
+  resto.forEach(r => mete(r, false));
   const out = [...m.values()], ruta = parseHash();
   const k = ruta.name === 'tema' ? out.findIndex(g => g.id === ruta.temaId) : -1;
-  if(k >= 0 && (k === 0 || out[k].rs[0].b >= rs[0].b * .55)){ const [g] = out.splice(k, 1); g.aqui = true; out.unshift(g); }
+  if(k >= 0 && out[k].buenos && (k === 0 || out[k].rs[0].b >= rs[0].b * .55)){ const [g] = out.splice(k, 1); g.aqui = true; out.unshift(g); }
   return out;
 }
 
@@ -289,6 +353,7 @@ function avisoHtml(q){
 
 function render(q){
   const scope = scopeChipHtml();
+  sigueEl.hidden = !(res && res.parcial && grupos.length);
   if(!res){
     pinta(scope + '<div class="sr-empty">Escribe al menos 2 letras. Busca por <b>concepto</b> (Dijkstra, montículo), por <b>número de punto</b> (4.3.1), por <b>artículo</b> (art. 14), o haz una <b>pregunta</b> y deja que la IA te lleve al punto.</div>');
     estadoEl.textContent = '';
@@ -302,16 +367,24 @@ function render(q){
       estadoEl.textContent = '';
       return;
     }
+    if(res.parcial){
+      pinta(scope + ask + `<div class="sr-empty">Buscando en el temario… ${temasLeidos().join(' de ')} temas.</div>`);
+      estadoEl.textContent = 'Buscando en el temario';
+      return;
+    }
     pinta((res.fuera ? '' : scope) + ask + (aviso || `<div class="sr-empty">Sin resultados para «${esc(q)}».</div>`));
     estadoEl.textContent = res.fuera ? 'Nada en esta materia; hay resultados en el resto del temario' : 'Sin resultados';
     return;
   }
   let fila = 0;
   const boton = (mas, texto) => `<button class="sr-mas" id="srFila${fila}" data-fila="${fila++}" data-mas="${esc(mas)}" type="button" role="option" aria-selected="false" tabindex="-1">${texto}</button>`;
-  const vistos = todosLosTemas ? grupos : grupos.slice(0, TEMAS_A_LA_VISTA);
+  const conBuenos = grupos.filter(g => g.buenos).length;
+  const vistos = todosLosTemas ? grupos : grupos.slice(0, Math.max(temasVistos, Math.min(conBuenos, TEMAS_A_LA_VISTA)));
+  temasVistos = vistos.length;
   const html = vistos.map((g, gi) => {
     const e = g.rs[0].e;
-    const cuantosVer = abiertos.has(g.id) || g.rs.length === POR_TEMA + 1 ? g.rs.length : POR_TEMA;
+    const deEntrada = g.buenos === POR_TEMA + 1 && g.rs.length === g.buenos ? g.buenos : Math.min(POR_TEMA, g.buenos || g.rs.length);
+    const cuantosVer = g.vistos = abiertos.has(g.id) ? g.rs.length : Math.max(g.vistos || 0, deEntrada);
     const items = g.rs.slice(0, cuantosVer).map((r, ri) => itemHtml(r.e, gi, ri, fila++)).join('');
     const faltan = g.rs.length - cuantosVer;
     return `<div class="sr-grupo" role="group" aria-labelledby="srCab${gi}">
@@ -322,12 +395,15 @@ function render(q){
   }).join('');
   const temasMas = grupos.length - vistos.length;
   pinta(scope + ask + aviso, html + (temasMas > 0 ? boton('*', `Ver ${cuantos(temasMas, 'tema más', 'temas más')}`) : ''));
-  estadoEl.textContent = cuantos(res.resultados.length, 'resultado', 'resultados') + ' en ' + cuantos(grupos.length, 'tema', 'temas')
+  if(res.parcial){ estadoEl.textContent = 'Ya hay resultados. Buscando también en los demás temas'; return; }
+  estadoEl.textContent = cuantos(res.resultados.length, 'resultado', 'resultados') + ' en ' + cuantos(conBuenos, 'tema', 'temas')
+    + (res.resto.length ? ', y ' + res.resto.length + ' más con «Ver más»' : '')
     + (res.correccion ? '. Buscando ' + res.correccion.a : '') + (res.faltan.length ? '. Falta ' + res.faltan.join(', ') : '');
 }
 
 function itemHtml(e, gi, ri, fila){
-  const d = detalle(e, lastQuery, opciones());
+  const d = detalles.get(e) || detalle(e, lastQuery, opciones());
+  detalles.set(e, d);                                  // al completarse la lista, la frase no cambia
   /* La cabecera ya dice el tema: aquí, solo dónde está dentro de él. */
   const ruta = String(e.path || '').split(' › ');
   const dentro = ruta.slice(ruta.indexOf('Tema ' + e.temaNum) + 1).join(' › ');

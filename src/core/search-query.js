@@ -8,17 +8,24 @@
    3. Solo la última palabra, si no se ha acabado de escribir, vale como principio de otra,
       y siempre por debajo de la palabra exacta.
    4. Una palabra que no existe en el temario se prueba como errata, y se dice.
-   5. Si ningún punto las tiene todas, se quitan las que menos informan, y se dice cuáles.
+   5. «Tipos de…», «ventajas de…»: lo que solo dice qué se quiere saber ayuda a ordenar, pero
+      no se exige, salvo que sea lo único que se busca.
+   6. Si ningún punto las tiene todas, se quitan las que menos informan, y se dice cuáles.
       Si lo que queda no dice bastante de lo que se pidió, no hay resultados.
 
    La puntuación es de tipo BM25F: lo rara que es la palabra, dónde está (número, título,
-   negrita, cuerpo, código), lo largo que es el punto, y además lo juntas que van. */
-import { palabras, VACIAS, esDePregunta, isQuestion, esPreguntaClara, verbosDe, familiaDe, claveDe, otroGenero, distancia, normalize } from './search-words.js';
+   negrita, cuerpo, código), lo largo que es el punto, y además lo juntas que van. Encima de
+   eso, el sitio: el tema y el apartado que tratan de lo buscado (lo dice su título, o se
+   concentra ahí) van delante de donde solo se menciona. Ver `ponSitio`.
+
+   Se enseña lo que pesa; lo demás que también tiene todas las palabras va en `resto`. */
+import { palabras, VACIAS, esDePregunta, esGenerica, isQuestion, esPreguntaClara, verbosDe, familiaDe, claveDe, otroGenero, distancia, normalize } from './search-words.js';
 
 /* Pesos por campo: número, título, destacado, cuerpo, código, literal u oculto, suelto, contexto. */
 const PESO = [8, 7, 1.8, 1, .6, .7, .5, 0, 0, 0, 0];
 const NUM = 0, TITULO = 1, LITERAL = 5, CONTEXTO = 7;     // de CONTEXTO en adelante, todo es contexto
 const CERCA = [1, .85, .7, .5];    // lo que vale el contexto: su norma, su apartado, el tema, el de otra norma
+const SITIO = { dice: .35, junto: .6, cerca: .2, propio: 1.2 };     // lo que sube un punto por estar donde se trata lo buscado
 const K1 = 2;
 const CORTE = .36;             // por debajo de esta parte del primero, es ruido
 const MUCHOS = 40;
@@ -120,6 +127,21 @@ function unidades(ix, consulta, pregunta, clara){
     if(VACIAS.has(p.forma) && !(esSigla && tal === tal.toUpperCase())) continue;
     const u = { texto: c.texto || p.forma, forma: p.forma, p, alts: [] };
     if(pregunta && esDePregunta(p.forma)) u.floja = true;
+    else if(esGenerica(p.forma)){
+      u.generica = true;
+      /* «lista enlazada» es el nombre de algo: si el temario lo escribe así, seguido, no es de
+         acompañamiento. «Tipos de datos» puede serlo: si así se titula un punto, pesa como las
+         demás y lo que no la tiene se deja para «Ver más». */
+      const ps = [p];
+      for(let j = k + 1; j < crudas.length && ps.length < 5; j++){
+        ps.push(...crudas[j].ps);
+        if(!crudas[j].ps.every(x => VACIAS.has(x.forma))) break;
+      }
+      const t = ps.length > 1 && !VACIAS.has(ps[ps.length - 1].forma) ? ps.map(x => idsDe(ix, x)) : null;
+      const ps2 = t ? frases(ix, t, 0).p : [];
+      if(ps2.length && ps.length === 2) u.generica = false;
+      else u.nombre = ps2.some(x => ix.campo[x] === TITULO);
+    }
     else if(verbos && verbos.has(p.forma)) u.verbo = true;
     const ids = idsDe(ix, p);
     const signo = p.signo ? ix.formas.get(p.signo) : undefined;
@@ -157,9 +179,11 @@ function unidades(ix, consulta, pregunta, clara){
   const simples = us.filter(u => u.p && !u.corta);
   const des = desarrollos(ix);
   for(let a = 0; a < simples.length; a++) for(let n = 2; n < 9 && a + n <= simples.length; n++){
-    const gr = simples.slice(a, a + n), l = des.get(gr.map(u => u.p.clave).join(' '));
-    if(!l) continue;
-    const ids = l.map(s => ix.formas.get('=' + s)).filter(x => x !== undefined).map(id => ({ id, w: .4 }));
+    const gr = simples.slice(a, a + n), l = des.get(gr.map(u => u.p.clave).join(' ')) || [];
+    /* En español, la sigla de un plural de dos palabras dobla las letras: BBDD, RRHH, CCAA. */
+    const doble = n === 2 ? ix.formas.get(gr.map(u => u.forma[0] + u.forma[0]).join('')) : undefined;
+    if(!l.length && doble === undefined) continue;
+    const ids = l.map(s => ix.formas.get('=' + s)).concat(doble).filter(x => x !== undefined).map(id => ({ id, w: .4 }));
     if(ids.length) gr.forEach(u => u.alts.push({ ids, nombra: true }));
   }
   /* Lo corto cuenta si va al lado de lo que tiene al lado en la consulta («RAID 5»). */
@@ -169,6 +193,14 @@ function unidades(ix, consulta, pregunta, clara){
     const a = us[k - 1];                                            // «wpa 2» también es «WPA2»
     const id = a && a.p && /^\d/.test(u.forma) ? ix.formas.get(a.forma + u.forma) : undefined;
     if(id !== undefined){ a.alts.push({ ids: [{ id, w: .9 }] }); u.alts.push({ ids: [{ id, w: .9 }] }); }
+  });
+  /* Las genéricas no se exigen si queda otra cosa que buscar. */
+  const hayOtra = us.some(u => !u.generica && !u.floja && !u.verbo && !u.corta);
+  us.forEach(u => {
+    if(!u.generica) return;
+    if(!hayOtra){ u.generica = u.nombre = false; return; }
+    u.prefijo = undefined;
+    if(!u.nombre) u.floja = true;
   });
   /* El verbo de una pregunta ayuda, pero no es obligatorio si queda bastante que buscar. */
   if(us.filter(u => !u.verbo && !u.floja && !u.corta).length < 2) us.forEach(u => { u.verbo = false; });
@@ -200,7 +232,9 @@ function sigla(ix, u, tal){
 /* ---------- apariciones ---------- */
 const desde = (a, v) => { let lo = 0, hi = a.length; while(lo < hi){ const m = (lo + hi) >> 1; if(a[m] < v) lo = m + 1; else hi = m; } return lo; };
 const trozoEn = (ix, p) => { const k = desde(ix.iniTrozo, p + 1); return k - 1; };
-const apariciones = (ix, id) => ix.post.subarray(ix.ini[id], ix.ini[id + 1]);
+const NADA = new Int32Array(0);
+/* (con el índice a medio hacer hay palabras apuntadas después de la foto: aún no están) */
+const apariciones = (ix, id) => id + 1 < ix.ini.length ? ix.post.subarray(ix.ini[id], ix.ini[id + 1]) : NADA;
 
 /* Posiciones donde empieza una frase: cada parte tras la anterior, con hasta `hueco`
    palabras en medio, dentro del mismo trozo. */
@@ -265,7 +299,7 @@ function mide(ix, u){
   let df = 0;
   for(let d = 0; d < D; d++) if(tf[d]) df++;
   u.tf = tf; u.ctx = ctx; u.tit = tit; u.art = art; u.df = df;
-  u.idf = u.floja ? .4 : u.corta ? 1.5 : Math.log(1 + (D - df + .5) / (df + .5));
+  u.idf = u.floja && !u.generica ? .4 : u.corta ? 1.5 : Math.log(1 + (D - df + .5) / (df + .5)) * (u.floja ? .35 : 1);
 }
 function prepara(ix, us){
   us.forEach(u => { if(!u.corta || !u.vecinos.length) u.listas = listas(ix, u); });
@@ -323,6 +357,7 @@ function titulos(ix){
 function puntua(ix, cands, us, consulta){
   const q = llana(consulta), iguales = new Set(cands.ambito.soloPalabras ? [] : titulos(ix).get(q) || []);
   const out = [], firmes = us.filter(u => !u.verbo && !u.floja);       // lo accesorio suma, pero que vaya lejos no resta
+  const cuenta = (u) => u.generica && u.floja ? .3 : 1, total = us.reduce((a, u) => a + cuenta(u), 0);
   for(const i of cands){
     const d = ix.docs[i];
     let s = 0;
@@ -335,10 +370,11 @@ function puntua(ix, cands, us, consulta){
     out.push({ e: d, s });
   }
   out.sort((a, b) => b.s - a.s);
+  const sitio = us.some(u => u.articulo) ? null : ponSitio(ix, cands, us);
   for(let k = 0; k < out.length; k++){
     const r = out[k], d = r.e;
-    const enTit = us.reduce((a, u) => a + u.tit[d.i], 0);
-    r.enTitulo = enTit === us.length;
+    const enTit = us.reduce((a, u) => a + u.tit[d.i] * cuenta(u), 0);
+    r.enTitulo = enTit > 0 && us.every(u => u.tit[d.i] || u.generica);
     if(firmes.length > 1 && (k < 400 || enTit)){
       r.c = cercania(ix, d, firmes);
       /* Lo que ya dice su contexto no tiene por qué ir pegado al resto. */
@@ -346,7 +382,7 @@ function puntua(ix, cands, us, consulta){
       r.s *= r.c.todas ? 1 + .6 * r.c.apretadas + (r.c.seguidas ? .25 : 0) : .45 + .4 * r.c.fraccion;
     }
     if(enTit){
-      const cubre = enTit / us.length;
+      const cubre = enTit / total;
       r.s *= 1 + .25 * cubre + .5 * cubre * Math.min(1, enTit / palabrasUtiles(d.title));
     }
     /* Se pide un artículo: primero, el artículo; y si se dice de qué norma, el de esa norma
@@ -358,18 +394,83 @@ function puntua(ix, cands, us, consulta){
     /* Se ha escrito su número o su título tal cual: va primero, sin que por eso los demás
        parezcan peores de lo que son (`b` es lo que cuenta para el corte). */
     r.b = r.s;
+    if(sitio) r.s *= sitio(r);
     if(d.num && llana(d.num) === q) r.s *= 2.5;
     if(iguales.has(d.i)){ r.s = (r.s + 1) * 3; r.igual = true; }
   }
+  /* El apartado se ve, pero detrás del punto suyo que también se titula así. */
+  const enSuTitulo = new Map();
+  for(const r of out) if(r.enTitulo && r.e.kind === 'card') for(let p = r.e.padre; p >= 0; p = ix.docs[p].padre) enSuTitulo.set(p, Math.max(enSuTitulo.get(p) || 0, r.s));
+  for(const r of out) if(r.e.kind !== 'card' && !r.igual && enSuTitulo.has(r.e.i)) r.s = Math.min(r.s, enSuTitulo.get(r.e.i) * .999);
+  /* Y si casi no dice otra cosa («Protección de datos personales…» para «protección de datos»),
+     entre los tres primeros de su tema: es la puerta a todo lo demás. */
+  if(sitio){
+    const porTema = new Map();
+    for(const r of out){ const l = porTema.get(r.e.temaId); if(l) l.push(r); else porTema.set(r.e.temaId, [r]); }
+    for(const l of porTema.values()){
+      const puertas = l.filter(r => r.e.kind !== 'card' && r.enTitulo && 2 * firmes.length >= .5 * palabrasUtiles(r.e.title));
+      if(l.length < 3 || !puertas.length) continue;
+      const puerta = puertas.reduce((a, r) => palabrasUtiles(r.e.title) < palabrasUtiles(a.e.title) ? r : a);
+      const segundo = l.filter(r => r !== puerta).sort((a, b) => b.s - a.s)[1].s;
+      if(puerta.s < segundo * .999) puerta.s = segundo * .999;
+      puerta.b = Math.max(puerta.b, ...l.map(r => r.b));
+    }
+  }
   for(const i of iguales) if(cands.ambito(i) && !out.some(r => r.e.i === i)) out.push({ e: ix.docs[i], s: 1 + 3 * Math.max(1, ...out.map(r => r.s)), b: 0, enTitulo: true, igual: true });
-  return out.sort((a, b) => b.s - a.s || a.e.title.length - b.e.title.length || a.e.i - b.e.i);
+  return out.sort((a, b) => b.s - a.s || a.e.title.length - b.e.title.length || a.e.orden - b.e.orden);
+}
+
+/* De qué va cada sitio. Un tema (y cada apartado suyo) TRATA de lo buscado si su título lo
+   dice, o si lo buscado se concentra en él: muchos de sus puntos lo tienen, y los que lo
+   tienen están sobre todo ahí. Devuelve cuánto se sube un punto por estar donde está. No hace
+   salir nada: solo ordena lo que ya contiene lo buscado. */
+function ponSitio(ix, cands, us){
+  const firmes = us.filter(u => !u.floja && !u.verbo && !u.corta && !u.articulo);
+  if(!firmes.length || !cands.length) return null;
+  const info = firmes.reduce((a, u) => a + u.idf, 0) || 1;
+  if(!ix.caben){                                             // cuántos puntos tiene dentro cada sitio
+    ix.caben = new Float32Array(ix.docs.length);
+    for(const d of ix.docs) for(let p = d.padre; p >= 0; p = ix.docs[p].padre) ix.caben[p]++;
+  }
+  const hay = new Map();
+  for(const i of cands) for(let p = ix.docs[i].padre; p >= 0; p = ix.docs[p].padre) hay.set(p, (hay.get(p) || 0) + 1);
+  const vale = new Map();
+  const trata = (p) => {
+    let v = vale.get(p);
+    if(v) return v;
+    const dice = firmes.reduce((a, u) => a + (u.tit[p] ? u.idf : 0), 0) / info, n = hay.get(p) || 0;
+    const parte = n / cands.length, llena = n / Math.max(4, ix.caben[p]);
+    /* Un título que solo habla de eso pesa más que una enumeración donde también sale. */
+    const solo = Math.min(1, 2 * firmes.length / palabrasUtiles(ix.docs[p].title));
+    v = { dice: dice * dice * (.5 + .5 * solo), junto: n > 1 ? 2 * parte * llena / (parte + llena) : 0 };
+    vale.set(p, v);
+    return v;
+  };
+  /* ¿Todas las palabras de su título son de lo buscado? */
+  const soloEso = (d) => {
+    const ps = new Set();
+    for(const e of dentroDe(d, us)) if(ix.campo[e.p] === TITULO) for(let k = 0; k < e.n; k++) ps.add(e.p + k);
+    return ps.size >= palabrasUtiles(d.title);
+  };
+  return (r) => {
+    let tema = null, cerca = 0;
+    for(let p = r.e.kind === 'tema' ? r.e.i : r.e.padre; p >= 0; p = ix.docs[p].padre){
+      const t = trata(p);
+      if(ix.docs[p].kind === 'tema') tema = t; else cerca = Math.max(cerca, .7 * t.dice + .3 * t.junto);
+    }
+    /* Un apartado que se titula así vale por lo que guarda. */
+    const propio = r.enTitulo && r.e.kind === 'band' ? trata(r.e.i).junto : 0;
+    const sube = (tema ? SITIO.dice * tema.dice + SITIO.junto * tema.junto : 0) + SITIO.cerca * cerca + SITIO.propio * propio;
+    /* Y un punto que se titula justo eso es un sitio propio, esté en el tema que esté. */
+    return 1 + (r.enTitulo && r.e.kind === 'card' && soloEso(r.e) ? Math.max(sube, SITIO.dice + SITIO.junto) : sube);
+  };
 }
 
 /* Corte por relevancia, y un punto mejor que el contenedor que lo anuncia: si dentro de
    una banda (o un tema) hay un punto que responde tan bien, la banda sobra. */
 function limpia(rs, corte = CORTE){
   if(!rs.length) return rs;
-  const top = Math.max(...rs.map(r => r.b)) || 1;
+  const top = rs.reduce((a, r) => Math.max(a, r.b), 0) || 1;
   let quedan = rs.filter(r => r.igual || r.b >= top * corte);
   /* Una palabra muy repartida («derecho») sale en medio temario: solo donde más pesa. */
   for(let c = corte + .08; quedan.length > MUCHOS && c < .8; c += .08) quedan = quedan.filter(r => r.igual || r.b >= top * c);
@@ -381,7 +482,7 @@ function limpia(rs, corte = CORTE){
   return quedan.filter(r => {
     const hs = hijos.get(r.e.i);
     if(!hs || r.igual) return true;
-    return !hs.some(h => h.s >= r.s || !r.enTitulo);
+    return r.enTitulo;                                     // el apartado que se titula como lo buscado se ve
   });
 }
 
@@ -389,7 +490,7 @@ function limpia(rs, corte = CORTE){
    no lo hace la respuesta ni esconde a los demás. Van primero los que las tienen juntas y
    además el verbo; luego, los que no tienen el verbo; detrás, los mejores de los demás. */
 function paraPregunta(ix, us, estrictos, sueltos){
-  const firmes = us.filter(u => !u.floja && !u.verbo), verbos = us.filter(u => u.verbo);
+  const firmes = us.filter(u => !u.floja && !u.verbo && !u.generica), verbos = us.filter(u => u.verbo);
   const a = [], b = [], resto = [];
   for(const r of estrictos){
     const d = r.e, verbo = verbos.length && verbos.every(u => u.tf[d.i]);
@@ -410,7 +511,7 @@ function estrictos(ix, us, ambito){
     if(!ambito(d)) continue;
     let propia = false, ok = true, heredada = false, deFuera = true;
     for(const u of us){
-      if(u.floja || u.verbo) continue;
+      if(u.floja || u.verbo || u.generica) continue;
       if(u.tf[d]) propia = true; else if(u.ctx[d]) heredada = true; else { ok = false; break; }
       if(!u.ctx[d]) deFuera = false;
     }
@@ -460,7 +561,7 @@ function corrige(ix, forma){
     if(d > max) continue;
     out.push({ d, veces: ix.ini[id + 1] - ix.ini[id], id });
   }
-  return out.sort((a, b) => a.d - b.d || b.veces - a.veces).slice(0, 6);
+  return out.sort((a, b) => a.d - b.d || b.veces - a.veces || (ix.nombres[a.id] < ix.nombres[b.id] ? -1 : 1)).slice(0, 6);
 }
 /* La corrección que casa con el resto de la consulta: «neutralidad tecnologca» es
    «tecnológica», aunque «tecnología» se use más. */
@@ -492,36 +593,51 @@ function escrita(ix, id){
 const reune = (ids, ambito) => Object.assign(ids, { ambito });
 function ordena(ix, ids, us, consulta, ambito, corte){
   const rs = puntua(ix, reune(ids, ambito), us, consulta);
-  rs.porDoc = (i) => ix.docs[i];
-  return limpia(rs, corte);
+  const nombres = us.filter(u => u.nombre), con = nombres.length ? rs.filter(r => r.igual || nombres.every(u => u.tf[r.e.i])) : rs;
+  const buenos = con.length ? con : rs;
+  buenos.porDoc = (i) => ix.docs[i];
+  const quedan = limpia(buenos, corte);
+  quedan.todos = con.length ? rs.filter(r => con.includes(r) || r.enTitulo) : rs;
+  return quedan;
+}
+/* Los que también tienen todas las palabras y no se han enseñado. */
+function elResto(todos, rs){
+  const ya = new Set(rs.map(r => r.e.i));
+  return todos.filter(r => !ya.has(r.e.i));
 }
 
 /* Busca. Opciones: `materiaId` acota a una materia; `tal` no corrige erratas; `pregunta`
    (si no se dice, se deduce) afloja más; `soloPalabras` no mira si la consulta es un título
    tal cual (lo usa `verify` para que su comprobación no sea trivial). Devuelve:
-     resultados   [{ e, s }] de mejor a peor
+     resultados   [{ e, s }] de mejor a peor, los que merece la pena enseñar de entrada
+     resto        los demás que también tienen todas las palabras, de mejor a peor
      faltan       palabras que no tiene ningún punto junto a las demás
      correccion   { de, a, consulta } si se ha buscado otra palabra
-     fuera        cuántos hay fuera de la materia, cuando dentro no hay ninguno */
-export function buscarEn(ix, consulta, { materiaId = null, tal = false, pregunta, soloPalabras = false } = {}){
+     fuera        cuántos hay fuera de la materia, cuando dentro no hay ninguno
+     parcial      el índice está a medias: faltan temas por mirar
+   Con `parcial` (índice a medias) solo se dan puntos con todas las palabras: lo demás —qué es
+   una errata, qué no está, qué hay fuera de la materia— no se sabe hasta haberlo leído todo. */
+export function buscarEn(ix, consulta, { materiaId = null, tal = false, pregunta, soloPalabras = false, parcial = false } = {}){
   const q = String(consulta || '');
   const preg = pregunta == null ? isQuestion(q) : pregunta;
-  const clave = [q, materiaId || '', tal, preg, soloPalabras].join('\u0001');
+  const aMedio = parcial && !ix.entero;
+  const clave = [q, materiaId || '', tal, preg, soloPalabras, aMedio].join('\u0001');
   const ya = ix.cache.get(clave);
   if(ya) return ya;
-  const r = etapas(ix, q, materiaId, tal, preg, soloPalabras, pregunta === true);
+  const r = etapas(ix, q, materiaId, tal, preg, soloPalabras, pregunta === true, aMedio);
+  if(aMedio) r.parcial = true;
   ix.cache.set(clave, r);
   if(ix.cache.size > 12) ix.cache.delete(ix.cache.keys().next().value);
   return r;
 }
-function etapas(ix, q, materiaId, tal, pregunta, soloPalabras, siempre){
-  const vacio = { consulta: q, pregunta, resultados: [], faltan: [], correccion: null, fuera: 0, us: [] };
+function etapas(ix, q, materiaId, tal, pregunta, soloPalabras, siempre, aMedio){
+  const vacio = { consulta: q, pregunta, resultados: [], resto: [], faltan: [], correccion: null, fuera: 0, us: [] };
   if(normalize(q).length < 2) return vacio;
   const ambito = (d) => !materiaId || ix.docs[d].materiaId === materiaId;
   ambito.soloPalabras = soloPalabras;
   const clara = pregunta && (siempre || esPreguntaClara(q));
   let us = prepara(ix, unidades(ix, q, pregunta, clara));
-  if(us.some(u => !u.floja)) us.forEach(u => { if(u.floja && !u.df) u.sobra = true; });
+  if(us.some(u => !u.floja)) us.forEach(u => { if((u.floja || u.generica) && !u.df) u.sobra = true; });
   us = us.filter(u => !u.sobra);
   if(!us.length){
     const rs = ordena(ix, [], [], q, ambito);               // solo palabras vacías: vale si es un título
@@ -530,7 +646,7 @@ function etapas(ix, q, materiaId, tal, pregunta, soloPalabras, siempre){
   const hecho = (resultados, extra) => ({ ...vacio, us, resultados, ...extra });
 
   /* 1 · todas las palabras, enteras */
-  let rs = ordena(ix, estrictos(ix, us, ambito), us, q, ambito);
+  let rs = ordena(ix, estrictos(ix, us, ambito), us, q, ambito), todos = rs.todos;
   /* 2 · la última, a medio escribir: completa la lista por debajo si hay pocos */
   if(rs.length < 5 && us.some(u => u.prefijo)){
     const us2 = aMedias(ix, us);
@@ -544,13 +660,16 @@ function etapas(ix, q, materiaId, tal, pregunta, soloPalabras, siempre){
         const tope = rs.length ? rs[rs.length - 1].s * .99 : Infinity;
         nuevos.forEach(r => { r.s = Math.min(r.s, tope); });
         /* con la palabra exacta encontrada, solo se añaden las que la llevan en el título */
+        if(!rs.length) todos = mas.todos;
         rs = rs.length ? [...rs, ...nuevos.filter(r => r.enTitulo).slice(0, 5)] : mas;
         us = us2;
       }
     }
   }
   if(rs.length && clara) rs = paraPregunta(ix, us, rs, (afloja(ix, us, q, ambito, true, true) || { rs }).rs);
-  if(rs.length) return hecho(rs, { faltan: us.filter(u => u.verbo && !rs.some(r => u.tf[r.e.i])).map(u => u.texto) });
+  if(rs.length) return hecho(rs, { resto: elResto(todos, rs), faltan: us.filter(u => u.verbo && !rs.some(r => u.tf[r.e.i])).map(u => u.texto) });
+
+  if(aMedio) return hecho([]);
 
   /* 3 · errata */
   if(!tal){
@@ -581,7 +700,7 @@ function etapas(ix, q, materiaId, tal, pregunta, soloPalabras, siempre){
 
 /* Ningún punto las tiene todas: el grupo de palabras que más informa y que sí aparece junto. */
 function afloja(ix, us, q, ambito, pregunta, todos = false){
-  const firmes = us.filter(u => !u.floja && !u.verbo);
+  const firmes = us.filter(u => !u.floja && !u.verbo && !u.generica);
   if(firmes.length < 2) return null;
   const rara = Math.log(1 + ix.docs.length);                       // una palabra que no existe es la que más dice
   const peso = (u) => u.corta ? 1.5 : u.df ? u.idf : rara;
@@ -693,7 +812,7 @@ export function detalleDe(ix, e, consulta, opciones){
     if(a) fragmento.unshift(['… ', false]);
     if(b < x.length) fragmento.push([' …', false]);
   }
-  const firmes = us.filter(u => !u.floja);
+  const firmes = us.filter(u => !u.floja && !u.generica);
   const enTitulo = firmes.length > 0 && firmes.every(u => u.tit[e.i] || (u.ctx[e.i] && !u.tf[e.i]));
   let ancla = enTitulo || mejor < 0 ? e.anchor : (ix.anclas[mejor] || e.anchor);
   for(const u of us) if(u.sub && u.tf[e.i])                         // «artículo 14.2»: al apartado 2

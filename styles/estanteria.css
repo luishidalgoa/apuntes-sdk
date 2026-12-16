@@ -27,7 +27,7 @@ html:has(.es-pag),body:has(.es-pag){background:#F9F4EE;}
 .es-buscar:hover{border-color:var(--es-turquesa);}
 .es-buscar svg{width:18px;height:18px;flex:none;}
 .es-buscar span{flex:1;min-width:0;}
-.es-buscar kbd{font:600 12px "Manrope",system-ui,sans-serif;color:var(--es-suave);}
+.es-buscar kbd{flex:none;white-space:nowrap;font:600 12px "Manrope",system-ui,sans-serif;color:var(--es-suave);}
 .es-acciones{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .es-accion{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:center;padding:12px;min-height:44px;border-radius:5px;border:1px solid var(--es-balda);background:var(--es-papel);
   color:var(--es-tinta);font:inherit;text-align:left;cursor:pointer;transition:border-color .2s,transform .2s;}

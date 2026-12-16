@@ -3,6 +3,7 @@ import { esc } from '../core/dom.js';
 import { config } from '../config.js';
 import { getLatestBookmark, clearBookmark, anchorLabel, relTime } from '../core/bookmark.js';
 import { openSearch, SEARCH_ICON } from '../core/search-ui.js';
+import { atajoBuscar } from '../core/atajo.js';
 import { bindMateriaCards } from '../core/materia-cards.js';
 import { openExam } from './examen.js';
 import { allExamenes, examenesPorTipo } from '../core/examen-oficial.js';
@@ -37,7 +38,7 @@ function searchBarHtml(){
         <button class="hub-search search-trigger" id="hubSearchBtn" type="button">
           <span class="hs-ico">${SEARCH_ICON}</span>
           <span class="hs-txt">Buscar un concepto o un punto del temario…</span>
-          <span class="st-key">⌘K</span>
+          <span class="st-key">${atajoBuscar()}</span>
         </button>`;
 }
 

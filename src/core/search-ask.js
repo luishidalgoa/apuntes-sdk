@@ -14,7 +14,7 @@
 
    Sin clave IA (Groq), los pasos 1-2 funcionan igual: se muestran los puntos
    detectados; solo el paso 3 (respuesta redactada) queda deshabilitado. */
-import { buscar, detalle } from './content-index.js';
+import { buscar, detalle, warmIndex } from './content-index.js';
 import { isQuestion, keyTerms } from './search-words.js';
 import { callGroq } from './ai.js';
 import { config } from '../config.js';
@@ -33,6 +33,7 @@ export function retrieve(query, limit = 8){
    respuesta redactada y los puntos citados (para los botones «Ir a…»). */
 export async function askTemario(query){
   const terms = keyTerms(query);
+  await new Promise(listo => warmIndex(listo));      // con el índice a medias faltarían puntos; así, además, no se congela la ventana
   const candidates = retrieve(query, 8);
   if(!candidates.length) return { answer: '', cited: [], candidates: [], terms };
 

@@ -434,9 +434,13 @@ npm run build   # + redeploy
 `buildIndex`, `warmIndex`, `invalidateIndex`.
 
 - `searchContent(texto, limite = 30, materiaId)` → los puntos, de mejor a peor.
-- `buscar(texto, { materiaId, tal, pregunta })` → `{ resultados: [{ e, s }],
-  faltan, correccion, fuera }`: además de los puntos, qué palabra no tiene
-  ninguno, qué errata se ha corregido y cuántos hay fuera de la materia.
+- `buscar(texto, { materiaId, tal, pregunta, parcial })` → `{ resultados: [{ e, s }],
+  resto, faltan, correccion, fuera }`: además de los puntos, los demás que
+  también tienen todas las palabras pero pesan poco (`resto`), qué palabra no
+  tiene ninguno, qué errata se ha corregido y cuántos hay fuera de la materia.
+  Con `parcial: true` no espera al índice: busca en los temas ya leídos y, si
+  faltan, el resultado trae `parcial: true`.
+- `warmIndex(alAcabar, alAvanzar)` prepara el índice sin bloquear la página.
 - Si cambias los temas con la app abierta, llama a `invalidateIndex()`.
 
 ### Qué encuentra el buscador
@@ -449,8 +453,14 @@ figuras, código) y el texto de `engine.source`, aunque no esté a la vista.
   palabra vale a medias, mientras se escribe.
 - Han de estar **todas** las palabras. Si ningún punto las tiene, quita las que
   menos dicen y avisa de cuál falta; si no queda nada razonable, «Sin resultados».
+- Las palabras de acompañamiento («tipos de…», «concepto», «ventajas»,
+  «ejemplo»…) ayudan a ordenar, pero no se exigen si hay otra con contenido.
 - Pesan más el número y el título, luego las negritas, luego el texto. El nombre
   del tema no hace salir todos sus puntos: sale el tema.
+- Va primero el sitio que **trata** de lo buscado: el tema o el apartado que se
+  titula así, o donde se concentra. Un apartado con título claro se encuentra mejor.
+- Enseña pocos de entrada; con «Ver más» se llega a todos los que tienen todas
+  las palabras.
 - En un tema con **varias normas**, cada punto es de la norma de su apartado
   (`.apartado-head`): pon su nombre completo en ese título («Ley 4/2023, de…»).
 - Los operadores de código («===», «&&») se buscan enteros.

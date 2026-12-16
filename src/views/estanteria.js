@@ -7,6 +7,7 @@ import { esc } from '../core/dom.js';
 import { config } from '../config.js';
 import { getBookmark, clearBookmark, anchorLabel, relTime } from '../core/bookmark.js';
 import { openSearch, SEARCH_ICON } from '../core/search-ui.js';
+import { atajoBuscar } from '../core/atajo.js';
 import { openExam } from './examen.js';
 import { openStudyPlan } from '../core/studyplan.js';
 
@@ -157,7 +158,7 @@ export function mountEstanteria(root, m){
           ${m.descripcion ? `<p>${esc(m.descripcion)}</p>` : ''}
         </div>
         <button class="es-buscar" id="hubSearchBtn" type="button" aria-label="Buscar un concepto o un punto del temario">
-          ${SEARCH_ICON}<span>Buscar…</span><kbd aria-hidden="true">⌘K</kbd>
+          ${SEARCH_ICON}<span>Buscar…</span><kbd aria-hidden="true">${atajoBuscar()}</kbd>
         </button>
         <div class="es-acciones">
           <button class="es-accion" id="hubPlanBtn" type="button">

@@ -28,7 +28,8 @@ window.HTMLElement.prototype.focus = function(){ enfocado = this; };
 const { setConfig } = await import('../../src/config.js');
 const { setRegistry } = await import('../../src/registry.js');
 const indice = await import('../../src/core/content-index.js');
-const { buildIndex, warmIndex, invalidateIndex, searchContent, buscar, detalle, indiceListo } = indice;
+const { buildIndex, warmIndex, invalidateIndex, searchContent, buscar, detalle, indiceListo, enfoca } = indice;
+const { atajoBuscar } = await import('../../src/core/atajo.js');
 const { retrieve, isQuestion, keyTerms } = await import('../../src/core/search-ask.js');
 const { mountSearch, openSearch } = await import('../../src/core/search-ui.js');
 const { revealAnchor, buscaAlLlegar } = await import('../../src/core/panels.js');
@@ -320,6 +321,101 @@ ok(!abierto(), 'B23 si lo buscado está a la vista, no se abre nada');
 llega('marmota madriguera');
 ok(abierto() && visto.tagName === 'P' && /marmota/.test(visto.textContent), 'B23 si está dentro, se abre y se va a la frase');
 hoja.remove();
+
+seccion('B25 · «tipos de…», «ventajas de…» no se exigen');
+const TALLER = tema('taller', 1, 'oficio', 'El taller', banda('b-t', 'I', 'Uniones de madera')
+  + tarjeta('t-ens', '1.1', 'Ensambles: espiga, cola de milano y media madera', '<p>El ensamble une sin clavos.</p>')
+  + tarjeta('t-col', '1.2', 'Colas', '<p>Hay varios tipos. El secado del ensamble encolado es lento.</p>')
+  + tarjeta('t-ven', '1.3', 'Ventajas e inconvenientes', '<p>Según el uso.</p>')
+  + tarjeta('t-lista', '1.4', 'Pedidos', '<p>La lista cerrada se firma. Cada lista cerrada lleva fecha.</p>')
+  + tarjeta('t-caja', '1.5', 'Cajas', '<p>La caja cerrada no respira.</p>')
+  + tarjeta('t-mad', '1.6', 'Tipos de madera', '<p>Blandas y duras.</p>') + tarjeta('t-nudo', '1.7', 'Madera con nudos', '<p>Se parte.</p>'));
+setRegistry([TALLER, CARTA]); invalidateIndex(); buildIndex();
+for(const q of ['tipos de ensamble', 'ejemplo ensamble', 'ventajas del ensamble', 'definición de ensamble', 'diferencias ensamble'])
+  ok(primero(q) === 't-ens', `B25 «${q}» da el punto del ensamble (sale ${anclas(q)})`);
+ok(!buscar('concepto de ensamble').faltan.length, 'B25 y no avisa de que falte la palabra de acompañamiento');
+ok(primero('ventajas') === 't-ven' && primero('ventajas e inconvenientes') === 't-ven', 'B25 si es lo único que se busca, cuenta');
+igual(anclas('lista cerrada'), ['t-lista'], 'B25 «lista cerrada» es el nombre de algo: se exigen las dos');
+ok(primero('tipos de madera') === 't-mad' && !anclas('tipos de madera').includes('t-nudo'), 'B25 si un punto se titula así, va él');
+ok(buscar('tipos de madera').resto.some(r => r.e.anchor === 't-nudo'), 'B25 y los demás de eso quedan en «Ver más»');
+
+seccion('B26 · primero, el sitio que trata de lo buscado');
+const PLAGAS = tema('plagas', 2, 'casa', 'Plagas, abonos y herramientas',
+  apartado('ap-pul', 'Control del pulgón negro') + banda('b-p', 'I', 'Reconocerlo')
+  + ['Hojas', 'Tallos', 'Flores', 'Raíces', 'Brotes'].map((t, i) => tarjeta('p-' + i, '1.' + i, t, '<p>El pulgón negro deja aquí una marca distinta, y con el tiempo se seca la zona entera.</p>')).join('')
+  + apartado('ap-ab', 'Abonos') + banda('b-ab', 'II', 'Compost') + tarjeta('p-comp', '2.1', 'Compost', '<p>Se voltea cada mes.</p>'));
+const OTRO = tema('otro', 1, 'casa', 'Calendario', banda('b-o', 'I', 'Meses')
+  + tarjeta('o-mayo', '1.1', 'Mayo: pulgón negro', '<p>Aparece el pulgón negro.</p>') + tarjeta('o-junio', '1.2', 'Junio', '<p>Se riega la zona seca.</p>'));
+setRegistry([OTRO, PLAGAS]); invalidateIndex(); buildIndex();
+const pulgon = buscar('pulgón negro').resultados;
+ok(pulgon[0].e.temaId === 'plagas', 'B26 el tema donde se concentra va antes que el que lo menciona (' + pulgon.map(r => r.e.anchor) + ')');
+ok(pulgon.filter(r => r.e.temaId === 'plagas').slice(0, 3).some(r => r.e.anchor === 'ap-pul'), 'B26 el apartado que se titula así se ve');
+ok(!buscar('pulgón negro').resultados.concat(buscar('pulgón negro').resto).some(r => /comp|junio|ap-ab/.test(r.e.anchor)), 'B26 sin arrastrar lo que no lo contiene');
+
+const SIERRAS = tema('sierras', 3, 'casa', 'Sierras y serruchos', banda('b-s', 'I', 'Tipos de sierra')
+  + ['Dientes', 'Hojas', 'Arcos', 'Mangos', 'Tensores'].map((t, i) => tarjeta('s-' + i, '1.' + i, t, '<p>En la sierra de marquetería esta pieza es más fina que en las demás.</p>')).join(''));
+const SUELTO = tema('suelto', 4, 'casa', 'Miscelánea', banda('b-m', 'I', 'Notas')
+  + tarjeta('m-sm', '1.1', 'Sierra de marquetería (pelo)', '<p>Corta curvas cerradas.</p>') + tarjeta('m-otra', '1.2', 'Lijas', '<p>De grano fino.</p>'));
+setRegistry([SIERRAS, SUELTO]); invalidateIndex(); buildIndex();
+ok(buscar('sierra de marquetería', { soloPalabras: true }).resultados.slice(0, 3).some(r => r.e.anchor === 'm-sm'), 'B26 el punto que se titula justo así se ve, esté en el tema que esté');
+
+seccion('B27 · con «Ver más» se llega a todos');
+const MENCIONES = tema('menciones', 1, 'oficio', 'Varios', banda('b-v', 'I', 'Notas')
+  + tarjeta('v-0', '1.1', 'El torno', '<p>El torno gira.</p>')
+  + Array.from({ length: 6 }, (_, i) => tarjeta('v-' + (i + 1), '2.' + i, 'Nota ' + 'abcdef'[i], `<p>${largo} Véase el torno.</p>`)).join(''));
+setRegistry([MENCIONES]); invalidateIndex(); buildIndex();
+const torno = buscar('torno');
+ok(torno.resultados.length < 7 && torno.resultados.length + torno.resto.length === 7, `B27 pocos de entrada (${torno.resultados.length}) y el resto, aparte (${torno.resto.length})`);
+$('#searchOverlay').hidden = true; openSearch(); teclea('torno');
+ok($$('.sr-item').length <= 3 && $('.sr-mas'), 'B27 en la ventana, pocos y un «Ver más»');
+pulsa($('.sr-mas'));
+ok($$('.sr-item').length === 7, 'B27 que los enseña todos');
+
+seccion('B28 · buscar mientras se lee el temario');
+const MIL = [OTRO, PLAGAS, TALLER, CARTA, CODIGO];
+setRegistry(MIL);
+const leyendo = async (q, o) => {                      // qué sale después de leer cada tema
+  invalidateIndex();
+  const pasos = [buscar(q, { parcial: true, ...o })];
+  await new Promise(fin => warmIndex(fin, () => pasos.push(buscar(q, { parcial: true, ...o }))));
+  return pasos;
+};
+enfoca(() => ({ temaId: 'carta', materiaId: 'leyes' }));
+let pasos = await leyendo('mandato');
+ok(pasos[0].parcial && !pasos[0].resultados.length, 'B28 sin nada leído, lo dice y no espera');
+ok(pasos[1].resultados[0]?.e.anchor === 'art-DP', 'B28 el tema abierto se lee el primero');
+enfoca(() => null);
+pasos = await leyendo('quicksort neutralidad');
+ok(pasos.slice(0, -1).every(p => !p.faltan.length && !p.correccion && !p.resultados.length), 'B28 a medias no se da nada por perdido');
+pasos = await leyendo('madriguera');
+ok(pasos[1].parcial && pasos[0].parcial && buscar('madriguera').resultados.length === 1, 'B28 al final, lo mismo que buscando de una vez');
+CODIGO.engine = { ...CODIGO.engine, sections: { x: { text: 'Una madriguera de marmota.' } } };
+pasos = await leyendo('madriguera');
+ok(pasos[1].resultados[0]?.e.anchor === 'k-det', 'B28 el tema que trae lo buscado se lee antes que los demás');
+const deUnaVez = (orden) => { enfoca(orden); invalidateIndex(); buildIndex(); return ['pulgón negro', 'madera', 'se', 'algoritmo', 'lista'].map(q => buscar(q).resultados.map(r => r.e.temaId + r.e.anchor)); };
+igual(deUnaVez(() => ({ temaId: 'codigo' })), deUnaVez(() => null), 'B28 el orden de lectura no cambia los resultados');
+
+seccion('B29 · la lista se completa sin mover lo marcado');
+location.hash = '#/';
+$('#searchOverlay').hidden = true; invalidateIndex(); openSearch();
+enfoca(() => ({ temaId: 'plagas' }));
+teclea('zona');
+ok(/Buscando en el temario/.test($('#searchResults').textContent) && $('#srSigue').hidden, 'B29 aún sin nada, dice que está buscando');
+let marcado = null, visto29 = false;
+const ojo = () => { if(!marcado && $$('.sr-item').length){ visto29 = !$('#srSigue').hidden; tecla('ArrowDown'); marcado = $('.sr-item.on').textContent; } };
+await new Promise(fin => { const t = setInterval(() => { ojo(); if(indiceListo()){ clearInterval(t); fin(); } }, 0); });
+ok(!!marcado && visto29, 'B29 hay resultados que marcar, y avisa de que sigue buscando');
+await espera(30);
+ok($('.sr-item.on') && $('.sr-item.on').textContent === marcado, 'B29 la fila marcada sigue siendo la misma');
+ok($('#srSigue').hidden && $$('.sr-grupo').length === 2, 'B29 al acabar están los dos temas y se quita el aviso');
+enfoca(() => null);
+
+seccion('B30 · el atajo, como en el teclado de cada uno');
+const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+const con = (platform) => { Object.defineProperty(globalThis, 'navigator', { value: { platform }, configurable: true }); return atajoBuscar(); };
+ok(con('Win32') === 'Ctrl\u00a0K' && con('Linux x86_64') === 'Ctrl\u00a0K', 'B30 «Ctrl K» en Windows y Linux');
+ok(con('MacIntel') === '⌘\u00a0K', 'B30 «⌘ K» en un Mac, con su espacio');
+if(nav) Object.defineProperty(globalThis, 'navigator', nav); else delete globalThis.navigator;
 
 seccion('B24 · verify avisa de lo que no se encuentra');
 const aqui = dirname(fileURLToPath(import.meta.url)), tmp = mkdtempSync(join(tmpdir(), 'buscador-'));

@@ -12,10 +12,12 @@
 
    Es 100% agnóstico de la asignatura. Se construye una sola vez y se cachea. La forma es un
    índice inverso en arrays tipados (palabra → posiciones): buscar no recorre textos.
+   Se lee tema a tema, empezando por el abierto, su materia y los que hablan de lo que se está
+   buscando; mientras tanto se puede buscar en los ya leídos (`buscar(q, { parcial: true })`).
    La búsqueda está en `search-query.js`; las palabras, en `search-words.js`. */
 import { allTemas, bloqueOf, materiaOf } from '../registry.js';
 import { anchorId, config } from '../config.js';
-import { normalize, clean, palabras, juntas, articulos } from './search-words.js';
+import { normalize, clean, palabras, juntas, articulos, VACIAS, esGenerica } from './search-words.js';
 import { buscarEn, detalleDe } from './search-query.js';
 
 export { normalize };
@@ -45,12 +47,12 @@ class Lista {
 /* Un resultado posible. Los campos públicos son los de siempre; el texto no se guarda
    aparte: se lee de los trozos del índice. */
 class Punto {
-  #ix;
-  constructor(ix, d){ this.#ix = ix; Object.assign(this, d); }
+  #de;
+  constructor(de, d){ this.#de = de; Object.assign(this, d); }
   get text(){
-    const { tipoTrozo } = this.#ix, out = [];
+    const { tipoTrozo } = this.#de, out = [];
     for(let s = this.trozoA; s < this.trozoB; s++)
-      if(tipoTrozo[s] !== C.NUM && tipoTrozo[s] !== C.TITULO && tipoTrozo[s] !== C.CONTEXTO) out.push(this.#ix.texto(s));
+      if(tipoTrozo[s] !== C.NUM && tipoTrozo[s] !== C.TITULO && tipoTrozo[s] !== C.CONTEXTO) out.push(this.#de.texto(s));
     return out.join(' ');
   }
 }
@@ -75,14 +77,17 @@ class Constructor {
     this.campo = new Lista(Uint8Array, 1 << 16);
     this.textos = [];                 // texto de cada trozo, con un espacio al final (ver `trozo`)
     this.intern = new Map();          // anclas ya copiadas
+    this.contextos = new Map();       // contexto ya apuntado → dónde
     this.anclas = [];                 // ancla de cada trozo
     this.tipoTrozo = [];              // campo base de cada trozo
     this.iniTrozo = new Lista(Int32Array);   // primera posición de cada trozo
     this.docs = [];
+    this.de = { tipoTrozo: this.tipoTrozo, texto: lector(this.textos) };   // de donde leen su texto los puntos
+    this.hasta = { ids: 0, campo: 0, trozos: 0, docs: 0 };   // lo que había al acabar el último tema entero
     this.glosario = new Map();        // sigla → [significados]
     this.siglas = new Map();          // sigla en minúsculas → [siglas]
     this.glosa(config().glossary);    // todos por adelantado: una sigla de un tema sale en otros
-    for(const t of temas) this.glosa(t.glossary);
+    for(const g of new Set(temas.map(t => t.glossary))) this.glosa(g);      // varios temas comparten el suyo
   }
   id(forma, clave){
     let id = this.formas.get(forma);
@@ -100,6 +105,15 @@ class Constructor {
 
   /* `marcas` = [[desde, campo], …] dentro del texto, en orden. */
   trozo({ texto, ancla, campo, marcas }){
+    /* El contexto se repite en todos los puntos de un apartado: se apunta como la otra vez. */
+    const cual = campo === C.CONTEXTO ? texto + '\u0001' + marcas.join() : '', otra = cual && this.contextos.get(cual);
+    if(otra){
+      const p0 = this.campo.n, d = p0 - otra.p0;
+      this.textos.push(' '); this.anclas.push(''); this.tipoTrozo.push(campo); this.iniTrozo.push(p0);
+      for(let k = 0; k < otra.largo; k++) this.campo.push(this.campo.a[otra.p0 + k]);
+      for(let k = otra.id0; k < otra.id1; k++){ this.ids.push(this.ids.a[k]); this.pos.push(this.pos.a[k] + d); }
+      return;
+    }
     /* El espacio obliga a hacer una cadena nueva: guardar la del DOM tal cual mantendría
        vivo el HTML entero del tema. */
     const t = texto + ' ', ps = palabras(t, this.sabidas);
@@ -108,7 +122,7 @@ class Constructor {
     let an = this.intern.get(ancla);
     if(an === undefined) this.intern.set(an = copia(ancla || ''), an);
     this.anclas.push(an); this.tipoTrozo.push(campo);
-    const p0 = this.campo.n;
+    const p0 = this.campo.n, id0 = this.ids.n;
     this.iniTrozo.push(p0);
     const arts = campo === C.CONTEXTO ? [] : articulos(t);
     let mk = 0, cp = campo, ka = 0;
@@ -139,12 +153,14 @@ class Constructor {
       const tal = ps.slice(j.k, j.k + j.n).map(p => t.slice(p.i, p.f)).join('');
       if(this.glosario.has(tal)) this.apunta('=' + tal, '', p0 + j.k);
     }
+    if(cual) this.contextos.set(cual, { p0, largo: ps.length, id0, id1: this.ids.n });
   }
   punto(d, trozos){
     const trozoA = this.tipoTrozo.length, posA = this.campo.n;
     for(const t of trozos) this.trozo(t);
-    this.docs.push({ ...d, anchor: copia(d.anchor), trozoA, trozoB: this.tipoTrozo.length, posA, posB: this.campo.n, i: this.docs.length });
+    this.docs.push(new Punto(this.de, { ...d, anchor: copia(d.anchor), trozoA, trozoB: this.tipoTrozo.length, posA, posB: this.campo.n, i: this.docs.length }));
   }
+  temaHecho(){ this.hasta = { ids: this.ids.n, campo: this.campo.n, trozos: this.iniTrozo.n, docs: this.docs.length }; }
   glosa(g){
     for(const [sigla, sig] of Object.entries(g || {})){
       if(typeof sig !== 'string' || sigla.length < 2) continue;
@@ -157,10 +173,12 @@ class Constructor {
       }
     }
   }
-  /* Ordena las apariciones por palabra (contando, sin ordenar): `post[ini[id]…ini[id+1]]`
+  /* El índice de los temas ya leídos enteros. Los textos y los puntos son los mismos de una
+     vez a la siguiente; lo demás se calcula, que son milésimas.
+     Ordena las apariciones por palabra (contando, sin ordenar): `post[ini[id]…ini[id+1]]`
      son las posiciones de la palabra `id`, de menor a mayor. */
   acaba(){
-    const n = this.nombres.length, N = this.ids.n;
+    const n = this.nombres.length, N = this.hasta.ids;
     const ini = new Int32Array(n + 1);
     for(let k = 0; k < N; k++) ini[this.ids.a[k] + 1]++;
     for(let k = 0; k < n; k++) ini[k + 1] += ini[k];
@@ -168,23 +186,22 @@ class Constructor {
     for(let k = 0; k < N; k++) post[sig[this.ids.a[k]]++] = this.pos.a[k];
     const ix = {
       formas: this.formas, nombres: this.nombres, claves: this.claves, claveDeForma: this.claveDeForma,
-      ini, post, campo: this.campo.fin(), anclas: this.anclas, tipoTrozo: this.tipoTrozo,
-      iniTrozo: this.iniTrozo.fin(), glosario: this.glosario, siglas: this.siglas, orden: null, cache: new Map()
+      ini, post, campo: this.campo.a.slice(0, this.hasta.campo), anclas: this.anclas, tipoTrozo: this.tipoTrozo,
+      iniTrozo: this.iniTrozo.a.slice(0, this.hasta.trozos), glosario: this.glosario, siglas: this.siglas, orden: null, cache: new Map()
     };
-    ix.texto = lector(this.textos);
+    ix.texto = this.de.texto;
     /* posición → punto, y lo que mide cada punto (para no premiar a los largos) */
-    const D = this.docs.length;
+    const D = this.hasta.docs;
+    ix.docs = this.docs.slice(0, D);
     ix.docDe = new Uint16Array(ix.campo.length);
     ix.largo = new Float32Array(D); ix.largoTit = new Float32Array(D); ix.largoNum = new Float32Array(D);
-    for(const d of this.docs){
+    for(const d of ix.docs){
       ix.docDe.fill(d.i, d.posA, d.posB);
       for(let p = d.posA; p < d.posB; p++){
         const c = ix.campo[p];
         if(c === C.TITULO) ix.largoTit[d.i]++; else if(c === C.NUM) ix.largoNum[d.i]++; else if(c < C.CONTEXTO) ix.largo[d.i]++;
       }
     }
-    ix.docs = [];
-    for(const d of this.docs) ix.docs.push(new Punto(ix, d));
     return ix;
   }
 }
@@ -221,6 +238,7 @@ export function mandosRepetidos(box){
 }
 const esMando = (b, repetidos) => !b.hasAttribute('data-ref') && repetidos.has(clean(b.textContent));
 
+const RARO = /[^\x00-\u02ff\u2010-\u2027]/, HUECOS = /\s\s|[^\S ]/;      // casi ningún texto los tiene
 /* Recoge el texto de un elemento en trozos. Un trozo es un bloque (párrafo, fila de tabla,
    elemento de lista…): lo que se enseña junto. */
 class Recogedor {
@@ -244,7 +262,8 @@ class Recogedor {
   }
   hueco(){ if(this.buf && !this.buf.endsWith(' ')) this.buf += ' '; }
   pon(s, campo, st){
-    let x = s.normalize('NFC').replace(/\s+/g, ' ');
+    let x = RARO.test(s) ? s.normalize('NFC') : s;
+    if(HUECOS.test(x)) x = x.replace(/\s+/g, ' ');
     if(!this.buf){ x = x.trimStart(); if(!x) return; this.anclaTrozo = st.ancla; this.campoTrozo = st.base; }
     else if(this.buf.endsWith(' ') && x[0] === ' ') x = x.slice(1);
     if(!x) return;
@@ -346,7 +365,7 @@ function* indexaTema(B, tema, ti){
   const repetidos = mandosRepetidos(box);
   const adornos = new Set(box.querySelectorAll(ADORNO));      // de una vez: mirarlo elemento a elemento cuesta mucho más
 
-  const comun = { temaId: tema.id, temaNum: num, temaK: tema.k, temaTitulo: tema.titulo || '', bloque: blLabel, materiaId: mat ? mat.id : null };
+  const comun = { orden: ti * 65536, temaId: tema.id, temaNum: num, temaK: tema.k, temaTitulo: tema.titulo || '', bloque: blLabel, materiaId: mat ? mat.id : null };
   const hechos = [];            // { d, trozos } en orden de documento
   const porId = new Map();      // id → punto
   const tapados = new Set();    // ids que no se ven: no sirven de destino
@@ -481,7 +500,9 @@ function* indexaTema(B, tema, ti){
 
   /* Contexto: de qué tema, apartado y norma es cada punto. No hace que un punto salga, pero
      deja pedir «artículo 59 del EBEP» aunque la tarjeta no repita «EBEP». */
-  const significados = (t) => (t.match(/[\p{L}\p{N}.]{2,}/gu) || [])
+  const yaDicho = new Map();
+  const significados = (t) => { let s = yaDicho.get(t); if(s === undefined) yaDicho.set(t, s = buscaSignificados(t)); return s; };
+  const buscaSignificados = (t) => (t.match(/[\p{L}\p{N}.]{2,}/gu) || [])
     .flatMap(s => B.glosario.get(s) || B.glosario.get(s.replace(/\./g, '')) || []).map(s => s.split(/[(:;]/)[0]).join(' ');
   /* Un tema con varias normas las nombra todas en su título. Lo que también dice el título de
      un apartado es de ESE apartado: sus vecinos no lo heredan («Ley 4/2023» no es el contexto
@@ -499,6 +520,7 @@ function* indexaTema(B, tema, ti){
   };
   const heredados = new Map();
   const vistas = new Set(), guardados = new Map();
+  let nOrden = 0;
   for(const x of hechos){
     /* mismo destino y mismo título: es el mismo punto pintado dos veces */
     const cl = x.d.anchor + '\u0001' + x.d.title;
@@ -522,20 +544,91 @@ function* indexaTema(B, tema, ti){
     if(texto) x.trozos.push({ texto, ancla: '', campo: C.CONTEXTO, marcas });
     x.d.padre = x.padre && guardados.has(x.padre) ? guardados.get(x.padre) : -1;
     guardados.set(x, B.docs.length);
+    x.d.orden += nOrden++;
     B.punto(x.d, x.trozos);
     yield;
   }
+  B.temaHecho();
 }
 
 /* ---------- caché y precalentado ---------- */
 let INDEX = null;
+/* El índice a medio hacer: { B, quedan: [posición de cada tema sin acabar], gen, deQuien (el tema
+   que se está leyendo), aMedias: tema → lo que se ha dejado a medias por otro más urgente, leidos,
+   foto, deFoto }. */
+let OBRA = null;
+let foco = () => null;                   // qué tiene abierto el usuario: { temaId, materiaId }
+let interes = null;                      // lo que se está buscando mientras tanto: { res, dentro, materiaId }
+/* La ventana dice qué hay abierto: se empieza a leer por ahí. */
+export function enfoca(fn){ foco = fn; }
 
-function entero(){
-  if(INDEX) return INDEX;
-  const temas = allTemas(), B = new Constructor(temas);
-  for(let i = 0; i < temas.length; i++) for(const _ of indexaTema(B, temas[i], i));
-  return INDEX = B.acaba();
+const obra = () => OBRA || (OBRA = { B: new Constructor(allTemas()), quedan: allTemas().map((_, i) => i), gen: null, deQuien: -1, aMedias: new Map(), urge: null, leidos: 0, foto: null, deFoto: -1 });
+
+/* ¿Están todas las palabras en lo que el tema trae escrito en su motor? Es mirar por encima,
+   sin pintarlo: solo sirve para leer antes el que más pinta tiene. */
+function trae(tema, res){
+  const faltan = new Set(res), mira = (x, n) => {
+    if(typeof x === 'string'){ for(const r of faltan) if(r.test(x)) faltan.delete(r); }
+    else if(x && typeof x === 'object' && n < 7) for(const k in x){ if(!faltan.size) return; mira(x[k], n + 1); }
+  };
+  const m = tema.engine || {};
+  mira(m.sections, 0);
+  if(m.source !== m.sections) mira(m.source, 0);
+  return !faltan.size;
 }
+/* Qué tema toca leer: el abierto; los que se titulan como lo buscado; los que lo traen; los de
+   su materia; y, a igualdad, en el orden del temario. */
+function siguiente(o){
+  let f = null;
+  try { f = foco(); } catch(e){}
+  const temas = allTemas(), q = interes, tope = ahora() + 60;      // mirar por encima son milésimas; por si acaso, con tope
+  let mejor = 0, max = -1;
+  o.quedan.forEach((ti, k) => {
+    const t = temas[ti], mat = materiaOf(t), id = mat ? mat.id : null;
+    let v = 0;
+    if(f && f.temaId === t.id) v += 64;
+    if(q && q.materiaId && q.materiaId === id) v += 32;
+    if(q && q.res.length){
+      const titulo = [t.k, t.titulo].join(' ');
+      if(q.res.every(r => r.test(titulo))) v += 16;
+      if(!q.dentro.has(ti) && ahora() < tope) q.dentro.set(ti, trae(t, q.res));
+      if(q.dentro.get(ti)) v += 8;
+    }
+    if(f && f.materiaId && f.materiaId === id) v += 4;
+    if(ti === o.deQuien) v += 2; else if(o.aMedias.has(ti)) v += 1;
+    if(v > max){ max = v; mejor = k; }
+  });
+  return o.quedan[mejor];
+}
+/* Un paso más. Devuelve false cuando ya está todo. */
+function avanza(o){
+  /* Se busca otra cosa: puede haber un tema más urgente que el que se está leyendo. */
+  if(!o.gen || o.urge !== interes){
+    if(!o.quedan.length){ INDEX = o.B.acaba(); INDEX.entero = true; OBRA = null; interes = null; return false; }
+    const ti = siguiente(o);
+    o.urge = interes;
+    if(ti !== o.deQuien){
+      if(o.gen) o.aMedias.set(o.deQuien, o.gen);
+      o.gen = o.aMedias.get(ti) || indexaTema(o.B, allTemas()[ti], ti);
+      o.aMedias.delete(ti); o.deQuien = ti;
+    }
+  }
+  if(o.gen.next().done){ o.quedan.splice(o.quedan.indexOf(o.deQuien), 1); o.gen = null; o.deQuien = -1; o.leidos++; }
+  return true;
+}
+function entero(){
+  if(!INDEX){ const o = obra(); while(avanza(o)); }
+  return INDEX;
+}
+/* Lo leído hasta ahora. */
+function loQueHay(){
+  if(INDEX) return INDEX;
+  const o = obra();
+  if(o.deFoto !== o.leidos){ o.foto = o.B.acaba(); o.deFoto = o.leidos; }
+  return o.foto;
+}
+const indiceDe = (opciones) => opciones && opciones.parcial ? loQueHay() : entero();
+
 /* Construye (y cachea) el índice completo de forma SÍNCRONA y devuelve sus puntos. Es el
    camino de respaldo: normalmente el índice ya está listo por `warmIndex`. */
 export function buildIndex(){ return entero().docs; }
@@ -543,8 +636,9 @@ export function buildIndex(){ return entero().docs; }
 /* Precalentado NO bloqueante: avanza punto a punto, en tramos cortos, y cede el hilo.
    Si una búsqueda dispara `buildIndex` a mitad, este se para (ya hay índice completo).
    Con `alAcabar` hay alguien esperando: va seguido, sin aguardar huecos, pero sigue
-   cediendo el hilo entre tramos, y avisa al terminar. */
-let calentando = 0, esperando = [];
+   cediendo el hilo entre tramos, y avisa al terminar. `alAvanzar` se llama cada vez que se
+   acaba de leer un tema. */
+let calentando = 0, esperando = [], mirando = [];
 /* Cede el hilo y sigue: un mensaje, que no tiene la espera mínima de `setTimeout`. */
 const enseguida = (fn) => {
   if(typeof MessageChannel === 'undefined'){ setTimeout(fn, 0); return; }
@@ -561,46 +655,60 @@ let ultimoGesto = -1e9;
 const gesto = () => { ultimoGesto = ahora(); };
 const GESTOS = ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'scroll', 'keydown'];
 const vigila = (si) => GESTOS.forEach(g => window[si ? 'addEventListener' : 'removeEventListener'](g, gesto, { passive: true, capture: true }));
-const avisa = () => { vigila(false); const l = esperando; esperando = []; l.forEach(fn => fn()); };
+const avisa = () => { vigila(false); const l = esperando; esperando = []; mirando = []; l.forEach(fn => fn()); };
 
 export const indiceListo = () => !!INDEX;
-export function warmIndex(alAcabar){
+/* Cuántos temas hay leídos, y de cuántos. */
+export const temasLeidos = () => INDEX ? [allTemas().length, allTemas().length] : [OBRA ? OBRA.leidos : 0, allTemas().length];
+export function warmIndex(alAcabar, alAvanzar){
   if(INDEX){ if(typeof alAcabar === 'function') alAcabar(); return; }
   if(typeof alAcabar === 'function' && !esperando.includes(alAcabar)) esperando.push(alAcabar);
+  if(typeof alAvanzar === 'function' && !mirando.includes(alAvanzar)) mirando.push(alAvanzar);
   if(calentando) return;
   vigila(true);
   const turno = calentando = Math.random() + 1;
-  const temas = allTemas(), B = new Constructor(temas);
-  let i = 0, gen = null;
+  let vistos = OBRA ? OBRA.leidos : 0;
   const paso = (hueco) => {
     if(calentando !== turno) return;
-    if(INDEX){ calentando = 0; avisa(); return; }
+    const o = INDEX ? null : obra();
     /* En una página que se repinta sin parar los huecos son de pocos milisegundos y en un equipo
        lento no se acabaría nunca: si nadie la está tocando, se toma un tramo entero. */
     const fin = ahora() + (esperando.length || tranquila() ? TRAMO : hueco && hueco.timeRemaining ? Math.max(4, hueco.timeRemaining() - 4) : 8);
     do {
-      if(!gen){
-        if(i >= temas.length){ INDEX = B.acaba(); calentando = 0; avisa(); return; }
-        gen = indexaTema(B, temas[i], i); i++;
-      }
-      if(gen.next().done) gen = null;
+      if(INDEX || !avanza(o)){ calentando = 0; avisa(); return; }
+      if(o.leidos !== vistos){ vistos = o.leidos; if(mirando.length){ mirando.forEach(fn => fn()); break; } }
     } while(ahora() < fin);
     enHueco(paso, true);
   };
   enHueco(paso);
 }
 
+/* Quien esperaba ya no tiene prisa (ha cerrado la ventana): se sigue solo en los huecos. */
+export function sinPrisa(fn){ esperando = esperando.filter(x => x !== fn); }
+
 export function invalidateIndex(){
-  INDEX = null; calentando = 0;
+  INDEX = null; OBRA = null; interes = null; calentando = 0;
   if(esperando.length) warmIndex();      // alguien lo espera: se vuelve a empezar
 }
 
 /* ---------- búsqueda ---------- */
 /* Búsqueda completa: `{ resultados:[{ e, s }], … }`. Ver `buscarEn` (search-query.js). */
-export function buscar(consulta, opciones){ return buscarEn(entero(), consulta, opciones); }
+/* Con `parcial`, busca en los temas ya leídos sin esperar a los demás, y lo que se busca decide
+   cuáles se leen antes; si aún faltan, el resultado trae `parcial: true`. */
+export function buscar(consulta, opciones){
+  if(opciones && opciones.parcial && !INDEX) interesa(String(consulta || ''), opciones.materiaId || null);
+  return buscarEn(indiceDe(opciones), consulta, opciones);
+}
+const LETRAS = { a: '[aáàâä]', e: '[eéèêë]', i: '[iíìîï]', o: '[oóòôö]', u: '[uúùûü]', n: '[nñ]', c: '[cçz]' };
+function interesa(q, materiaId){
+  if(interes && interes.q === q && interes.materiaId === materiaId) return;
+  const ws = palabras(q).filter(p => p.clave.length > 1 && !VACIAS.has(p.forma) && !esGenerica(p.forma));
+  interes = { q, materiaId, dentro: new Map(), res: [...new Set(ws.map(p => p.clave))].slice(0, 6)
+    .map(k => new RegExp('(?<![\\p{L}\\p{N}])' + k.replace(/[^a-z0-9]/g, '\\$&').replace(/[aeiounc]/g, l => LETRAS[l]), 'iu')) };
+}
 
 /* Para un resultado: adónde lleva y qué frase enseñar, con lo buscado señalado. */
-export function detalle(e, consulta, opciones){ return detalleDe(entero(), e, consulta, opciones); }
+export function detalle(e, consulta, opciones){ return detalleDe(indiceDe(opciones), e, consulta, opciones); }
 
 /* Los puntos, de mejor a peor. `scopeMateriaId` (opcional) acota a una materia. */
 export function searchContent(query, limit = 30, scopeMateriaId = null){

@@ -33,7 +33,13 @@ export function otroGenero(k){
 
 /* Los operadores de código también se buscan: cuentan como una palabra si van enteros. */
 const OPERADOR = '===|!==|==|!=|<=|>=|&&|\\|\\||=>|->|<>|\\?\\?|\\+\\+|\\+=|-=|\\*=|/=|<<|>>';
-const RE_PALABRA = /[\p{L}\p{N}\p{M}]+|[=!<>&|?+*/%-]{2,}/gu;
+/* Una palabra es una tirada de letras, cifras y tildes sueltas; un operador, dos signos o más.
+   Se mira carácter a carácter en una tabla: al indexar pasa por aquí todo el temario, y con una
+   expresión regular tardaba el triple. 1 = de palabra, 2 = de operador, 3 = otra cosa. */
+const TIPO = new Uint8Array(65536);
+const tipoDe = (c) => TIPO[c] || (TIPO[c] = /[\p{L}\p{N}\p{M}]/u.test(String.fromCharCode(c)) ? 1 : c < 128 && '=!<>&|?+*/%-'.includes(String.fromCharCode(c)) ? 2 : 3);
+/* Letras de fuera del plano básico (𝑛): van en dos mitades, y cuentan como una letra. */
+const alta = (t, i) => { const c = t.codePointAt(i); return c > 65535 && /[\p{L}\p{N}\p{M}]/u.test(String.fromCodePoint(c)); };
 const ES_OPERADOR = new RegExp('^(?:' + OPERADOR + ')$');
 export const esOperador = (forma) => ES_OPERADOR.test(forma);
 /* «n²» se teclea «n2» o «n^2»: es la misma palabra. */
@@ -51,42 +57,54 @@ const ALFANUM = /[\p{L}\p{N}]/u;
              «:hover», «@media», «.net», «<div», «--color». En «C#» y «C++» el símbolo
              es parte del nombre y va en la propia `forma`: «C» no es «C#». */
 export function palabras(texto, sabidas){
-  const t = String(texto || '').replace(/×/g, 'x');
-  const out = [];
-  RE_PALABRA.lastIndex = 0;
-  let m;
-  while((m = RE_PALABRA.exec(t))){
-    const i = m.index;
-    let f = i + m[0].length;
-    const c0 = t.charCodeAt(i);             // casi todo son letras: se descarta con una comparación
-    if(c0 < 48 || (c0 > 59 && c0 < 64) || c0 === 124){ if(ES_OPERADOR.test(m[0])) out.push({ i, f, forma: m[0], clave: '', signo: '' }); continue; }
+  let t = String(texto || '');
+  if(t.includes('×')) t = t.replace(/×/g, 'x');
+  const out = [], n = t.length;
+  for(let sig = 0; sig < n;){
+    const i = sig, c0 = t.charCodeAt(i);
+    const ti = TIPO[c0] || tipoDe(c0);
+    let f = i + 1;
+    if(ti === 3 && !(c0 >= 0xd800 && c0 < 0xdc00 && alta(t, i))){ sig = f; continue; }
+    if(ti === 2){
+      while(f < n && tipoDe(t.charCodeAt(f)) === 2) f++;
+      sig = f;
+      if(f - i > 1 && ES_OPERADOR.test(t.slice(i, f))) out.push({ i, f, forma: t.slice(i, f), clave: '', signo: '' });
+      continue;
+    }
+    if(ti === 3) f++;
+    while(f < n){
+      const c = t.charCodeAt(f), k = TIPO[c] || tipoDe(c);
+      if(k === 1) f++; else if(k === 3 && c >= 0xd800 && c < 0xdc00 && alta(t, f)) f += 2; else break;
+    }
+    sig = f;
+    const w = t.slice(i, f);
     /* «32x26» son tres palabras, como «32 × 26» */
-    const medida = c0 < 58 && c0 > 48 && m[0].length > 2 && /^([1-9]\d*)[xX](\d+)$/.exec(m[0]);
+    const medida = c0 < 58 && c0 > 48 && w.length > 2 && /^([1-9]\d*)[xX](\d+)$/.exec(w);
     if(medida){
       let j = i;
       for(const x of [medida[1], 'x', medida[2]]){ out.push({ i: j, f: j + x.length, forma: x, clave: x, signo: '' }); j += x.length; }
       continue;
     }
-    let ya = sabidas && sabidas.get(m[0]);
+    let ya = sabidas && sabidas.get(w);
     if(!ya){
-      let min = m[0].toLowerCase();
+      let min = w.toLowerCase();
       if(EXPONENTE.test(min)) min = min.replace(EXPONENTE, (s) => s.normalize('NFKD'));
       const fo = sinTildes(min);
       ya = { forma: fo, clave: claveDe(min, fo) };
-      if(sabidas) sabidas.set(f - i < 13 ? m[0] : m[0].split('').join(''), ya);     // copia: ver `copia` en content-index.js
+      if(sabidas) sabidas.set(f - i < 13 ? w : w.split('').join(''), ya);     // copia: ver `copia` en content-index.js
     }
     let forma = ya.forma, clave = ya.clave;       // si siguen siendo estas, se devuelve también `ya`
     let signo = '';
     if(forma.length <= 2 && LETRA.test(forma)){
       const s = t[f] === '#' ? '#' : (t[f] === '+' && t[f + 1] === '+' ? '++' : '');
-      if(s && !ALFANUM.test(t[f + s.length] || ' ')){ forma += s; f += s.length; clave = claveDe(t.slice(i, f).toLowerCase(), forma); RE_PALABRA.lastIndex = f; }
+      if(s && !ALFANUM.test(t[f + s.length] || ' ')){ forma += s; f += s.length; clave = claveDe(t.slice(i, f).toLowerCase(), forma); sig = f; }
     }
-    if(t[f] === '^' && /\p{L}$/u.test(m[0])){
+    if(t[f] === '^' && /\p{L}$/u.test(w)){
       const e = /^\^(\d+)/.exec(t.slice(f, f + 5));
-      if(e){ forma += e[1]; clave = forma; f += e[0].length; RE_PALABRA.lastIndex = f; }
+      if(e){ forma += e[1]; clave = forma; f += e[0].length; sig = f; }
     }
     const a = i ? t[i - 1] : '';
-    if(a && a !== ' ' && ':@.#$<&/-'.includes(a) && LETRA.test(m[0][0])){
+    if(a && a !== ' ' && ':@.#$<&/-'.includes(a) && LETRA.test(w[0])){
       const b = i > 1 ? t[i - 2] : '';
       if(a === ':' || a === '@' || a === '$' || a === '<' || a === '&') signo = a + forma;
       else if((a === '.' || a === '#') && !ALFANUM.test(b)) signo = a + forma;
@@ -102,6 +120,7 @@ export function palabras(texto, sabidas){
    «CC.AA.» → «ccaa»). Devuelve [{ k, n, junta }]: empieza en la palabra k y abarca n. */
 export function juntas(texto, ps){
   const out = [];
+  if(!/\p{L}[-.]\p{L}/u.test(texto)) return out;         // casi nunca lo hay: ni se mira palabra a palabra
   for(let k = 0; k < ps.length - 1; k++){
     let j = k, sep = '';
     while(j + 1 < ps.length && ps[j + 1].i === ps[j].f + 1 && /^[a-z]+$/.test(ps[j].forma) && /^[a-z]+$/.test(ps[j + 1].forma)){
@@ -155,6 +174,16 @@ const DE_PREGUNTA = new Set((
   + 'significa significado sirve sirven funcion funciona diferencia diferencias ejemplo ejemplos cosa cosas dan da puede pueden puedo puedes debe deben '
   + 'usa usan usar utiliza existe existen hago quiere decir llama llaman ocurre pasa'
 ).split(' '));
+
+/* Palabras con las que se pide algo de otra cosa: «tipos de X», «ventajas de X», «ejemplo de X».
+   Dicen qué se quiere saber, no de qué: el punto que lo cuenta puede no llevarlas. Ayudan a
+   ordenar, pero solo se exigen si son lo único que se busca. */
+const GENERICAS = new Set((
+  'tipo tipos concepto conceptos definicion definiciones ejemplo ejemplos diferencia diferencias caracteristica caracteristicas ventaja ventajas '
+  + 'desventaja desventajas inconveniente inconvenientes lista listas listado clasificacion significado resumen explicacion funcionamiento '
+  + 'comparacion comparativa finalidad utilidad'
+).split(' '));
+export const esGenerica = (forma) => GENERICAS.has(forma);
 
 const QWORDS = /(^|\s)(qu[eé]|cu[aá]l(?:es)?|c[oó]mo|por\s*qu[eé]|d[oó]nde|cu[aá]ndo|cu[aá]nt[oa]s?|qui[eé]n(?:es)?|para\s*qu[eé])(\s|$|\?)/i;
 

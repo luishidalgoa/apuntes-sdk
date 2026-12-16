@@ -29,15 +29,28 @@ Cómo consume una app una versión (en su `package.json`):
     sus buenos resultados van primero, bajo «En este tema». Si en la materia no hay nada y fuera sí,
     se dice y se ofrece. La frase enseñada es la que contiene lo buscado. Mientras se escribe, la
     lista no se vacía por una palabra a medias. «Ver más» ya no borra la respuesta de la IA.
+  - **Primero, el sitio que trata de lo buscado.** Un tema o un apartado va delante si se titula así
+    o si lo buscado se concentra en él, y detrás quedan los que solo lo mencionan. El apartado que
+    se titula como lo buscado se ve entre los tres primeros de su tema.
+  - **«Tipos de…», «ventajas de…», «ejemplo de…»** ayudan a ordenar, pero no se exigen si queda otra
+    palabra con contenido («tipos de join»). Si son lo único que se busca, cuentan.
+  - **«Ver más» llega a todo**: pocos resultados de entrada, y detrás todos los puntos que tienen
+    todas las palabras.
   - **Al llegar**: si lo buscado está en un desplegable cerrado, se abre y se va a la frase. En
     móvil, un punto más alto que la pantalla ya no empieza tapado por la cabecera.
   - Para el lector de pantalla, la lista solo contiene resultados, y consta si está abierta.
-  - Preparar el índice ya no congela la página: va a trozos, también si se busca nada más abrir.
-    Como ahora lee todo el texto, en un equipo muy lento tarda más que antes en estar listo.
+  - **Busca desde el principio.** Preparar el índice ya no congela la página: va a trozos, y
+    mientras tanto se busca en los temas ya leídos, con el aviso «Buscando también en los demás
+    temas…». Se leen antes el tema abierto, los que traen lo buscado y los de su materia. Al
+    completarse la lista no se mueven ni la fila marcada ni el desplazamiento. Como ahora lee todo
+    el texto, en un equipo muy lento tarda más que antes en terminar.
+  - Lo que se teclea justo después de abrir la ventana ya no se pierde en un equipo lento.
+  - El atajo se lee «Ctrl K» en Windows y Linux y «⌘ K» en un Mac, sin que se monten los signos.
 - **`verify` avisa de lo que no se encuentra**: `buscador-titulo`, `buscador-sin-destino` y
   `buscador-sin-indexar`. Son avisos, no errores. Suma unos segundos a la comprobación.
 - API: nueva `buscar()`; `buildIndex`, `warmIndex`, `invalidateIndex` y `searchContent` siguen igual.
-  `warmIndex` admite una función a la que avisar al acabar. Las entradas ya no tienen `_sub` ni
+  `buscar` devuelve también `resto` (lo que hay tras «Ver más») y con `parcial: true` busca en lo ya
+  leído. `warmIndex` admite una función a la que avisar al acabar y otra a la que avisar tras cada tema. Las entradas ya no tienen `_sub` ni
   `_vis` (eran internos).
 - Enlaces a un ancla con espacios o signos: el router los descodifica. `revealAnchor` abre el
   desplegable (`<details>`) que tape el destino, y lo que es más alto que la ventana se enseña desde
