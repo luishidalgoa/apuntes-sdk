@@ -8,20 +8,21 @@ import { registerLayer } from './modal-stack.js';
 import { closeExam } from '../views/examen.js';
 import { buscar, detalle, warmIndex, indiceListo } from './content-index.js';
 import { isQuestion, keyTerms, askTemario } from './search-ask.js';
-import { revealAnchor } from './panels.js';
+import { revealAnchor, buscaAlLlegar } from './panels.js';
 import { esc } from './dom.js';
 import { navigate, parseHash, href } from '../router.js';
 import { temaById, materiaOf, hasMaterias } from '../registry.js';
 
 export const SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>';
 
-let overlay, input, resultsEl, estadoEl, activeIdx = -1;
+let overlay, input, resultsEl, antesEl, listaEl, estadoEl, activeIdx = -1;
 let res = null;            // lo último que devolvió `buscar`
 let grupos = [];           // sus resultados, por tema
 let abiertos = new Set();  // temas con «Ver más» pulsado
 let todosLosTemas = false; // se ha pedido ver también los temas del final
 let tal = false;           // buscar lo tecleado sin corregir
-let lastQuery = '', citedRefs = [], asking = false;
+let lastQuery = '', citedRefs = [];
+let ia = null;             // lo preguntado a la IA: { q, pensando, html }. Sobrevive a repintar la lista
 const POR_TEMA = 3, TEMAS_A_LA_VISTA = 6;
 /* Contexto de materia: si abres el buscador DENTRO de una materia (su hub o un
    tema suyo), la búsqueda se acota a ella; un chip permite ampliar a todo el
@@ -45,13 +46,13 @@ export function mountSearch(app){
         <div class="search-top">
           <span class="search-ico">${SEARCH_ICON}</span>
           <input id="searchInput" class="search-input" type="text" autocomplete="off" autocapitalize="off"
-                 spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="searchResults"
+                 spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="srLista"
                  aria-label="Buscar en el temario"
                  placeholder="Busca un concepto, un punto, o pregunta (p. ej. ¿qué hace único a un AVL?)">
           <button class="search-esc" id="searchClose" type="button" aria-label="Cerrar">Esc</button>
         </div>
         <div class="sr-estado" id="srEstado" role="status" aria-live="polite"></div>
-        <div class="search-results" id="searchResults" role="listbox" aria-label="Resultados"></div>
+        <div class="search-results" id="searchResults"><div id="srAntes"></div><div id="srLista" role="listbox" aria-label="Resultados"></div></div>
         <div class="search-foot"><kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>↵</kbd> ir · <kbd>Esc</kbd> cerrar · <kbd>⌘K</kbd>/<kbd>/</kbd> abrir</div>
       </div>
     </div>`;
@@ -59,6 +60,8 @@ export function mountSearch(app){
   app.appendChild(overlay);
   input = overlay.querySelector('#searchInput');
   resultsEl = overlay.querySelector('#searchResults');
+  antesEl = overlay.querySelector('#srAntes');         // avisos y botones: no son opciones de la lista
+  listaEl = overlay.querySelector('#srLista');
   estadoEl = overlay.querySelector('#srEstado');
 
   overlay.querySelector('#searchClose').addEventListener('click', closeSearch);
@@ -104,7 +107,7 @@ export function openSearch(){
   overlay.hidden = false;
   document.body.classList.add('search-open');
   input.value = '';
-  tal = false;
+  tal = false; ia = null;
   runQuery('');
   setTimeout(() => input.focus(), 20);
 }
@@ -154,7 +157,8 @@ function verMas(cual, fila){
 }
 function goto(e){
   if(!e) return;
-  const r = { name: 'tema', temaId: e.temaId, anchor: detalle(e, lastQuery, opciones()).ancla };
+  const d = detalle(e, lastQuery, opciones()), r = { name: 'tema', temaId: e.temaId, anchor: d.ancla };
+  buscaAlLlegar(d.ancla, d.parrafo);
   closeSearch();
   const aqui = location.hash === href(r);
   closeExam(() => {                                    // con el examen abierto, antes se retira su entrada de historial
@@ -168,14 +172,22 @@ function gotoRef(i){ goto(citedRefs[i]); }
 const yaListo = () => { if(!overlay.hidden) runQuery(input.value); };
 const opciones = () => ({ materiaId: (scopeActive && scopeMateria) ? scopeMateria.id : null, tal });
 
+/* Pinta: lo que va antes de la lista y la lista. */
+function pinta(antes, lista = ''){
+  antesEl.innerHTML = antes;
+  listaEl.innerHTML = lista;
+  input.setAttribute('aria-expanded', lista ? 'true' : 'false');
+}
+
 function runQuery(q){
   lastQuery = q;
+  if(ia && ia.q !== q) ia = null;
   abiertos = new Set(); todosLosTemas = false;
   res = null; grupos = [];
   if(q.trim().length >= 2){
     if(!indiceListo()){
       /* Recién abierta la página. Se prepara cediendo el hilo, para no congelar la ventana. */
-      resultsEl.innerHTML = '<div class="sr-empty">Preparando el buscador…</div>';
+      pinta('<div class="sr-empty">Preparando el buscador…</div>');
       estadoEl.textContent = 'Preparando el buscador';
       activeIdx = -1;
       warmIndex(yaListo);
@@ -220,9 +232,9 @@ function askBarHtml(q){
   const chips = terms.map(t => `<span class="sr-ask-term">${esc(t)}</span>`).join('');
   return `<div class="sr-ask">
       <div class="sr-ask-l"><span class="sr-ask-spark">✨</span><span class="sr-ask-txt">Parece una pregunta.${terms.length ? ' Detecté: ' + chips : ''}</span></div>
-      <button class="sr-ask-btn" data-ask type="button">Responder con IA</button>
+      <button class="sr-ask-btn" data-ask type="button"${ia && ia.pensando ? ' disabled' : ''}>${ia && ia.pensando ? 'Pensando…' : 'Responder con IA'}</button>
     </div>
-    <div class="sr-answer-slot" id="srAnswer"></div>`;
+    <div class="sr-answer-slot" id="srAnswer" role="status">${ia ? ia.html : ''}</div>`;
 }
 
 function answerHtml(answer, cited){
@@ -242,22 +254,26 @@ function answerHtml(answer, cited){
 }
 
 async function doAsk(q){
-  if(asking || !q || q.trim().length < 2) return;
-  asking = true;
-  const slot = resultsEl.querySelector('#srAnswer');
-  const btn = resultsEl.querySelector('[data-ask]');
-  if(btn){ btn.disabled = true; btn.textContent = 'Pensando…'; }
-  if(slot) slot.innerHTML = '<div class="sr-answer sr-answer-loading">✨ Pensando…</div>';
+  if((ia && ia.pensando) || !q || q.trim().length < 2) return;
+  const esta = ia = { q, pensando: true, html: '<div class="sr-answer sr-answer-loading">✨ Pensando…</div>' };
+  pintaRespuesta();
+  let html;
   try{
     const { answer, cited } = await askTemario(q);
-    if(slot) slot.innerHTML = answer ? answerHtml(answer, cited)
+    if(ia !== esta) return;                              // ya se está buscando otra cosa
+    html = answer ? answerHtml(answer, cited)
       : '<div class="sr-answer sr-answer-err">No encontré nada en el temario para esa pregunta.</div>';
   }catch(err){
-    if(slot) slot.innerHTML = `<div class="sr-answer sr-answer-err">La IA no está disponible ahora mismo (${esc(err.message)}). Mientras, tienes abajo los puntos detectados del temario.</div>`;
-  }finally{
-    asking = false;
-    if(btn){ btn.disabled = false; btn.textContent = 'Responder con IA'; }
+    html = `<div class="sr-answer sr-answer-err">La IA no está disponible ahora mismo (${esc(err.message)}). Mientras, tienes abajo los puntos detectados del temario.</div>`;
   }
+  if(ia !== esta) return;
+  esta.pensando = false; esta.html = html;
+  pintaRespuesta();
+}
+function pintaRespuesta(){
+  const slot = antesEl.querySelector('#srAnswer'), btn = antesEl.querySelector('[data-ask]');
+  if(slot) slot.innerHTML = ia.html;
+  if(btn){ btn.disabled = ia.pensando; btn.textContent = ia.pensando ? 'Pensando…' : 'Responder con IA'; }
 }
 
 /* Lo que hay que saber antes de leer los resultados: si se ha corregido una errata, si falta
@@ -274,14 +290,19 @@ function avisoHtml(q){
 function render(q){
   const scope = scopeChipHtml();
   if(!res){
-    resultsEl.innerHTML = scope + '<div class="sr-empty">Escribe al menos 2 letras. Busca por <b>concepto</b> (Dijkstra, montículo), por <b>número de punto</b> (4.3.1), por <b>artículo</b> (art. 14), o haz una <b>pregunta</b> y deja que la IA te lleve al punto.</div>';
+    pinta(scope + '<div class="sr-empty">Escribe al menos 2 letras. Busca por <b>concepto</b> (Dijkstra, montículo), por <b>número de punto</b> (4.3.1), por <b>artículo</b> (art. 14), o haz una <b>pregunta</b> y deja que la IA te lleve al punto.</div>');
     estadoEl.textContent = '';
     return;
   }
   const ask = isQuestion(q) ? askBarHtml(q) : '';
   const aviso = avisoHtml(q);
   if(!grupos.length){
-    resultsEl.innerHTML = (res.fuera ? '' : scope) + ask + (aviso || `<div class="sr-empty">Sin resultados para «${esc(q)}».</div>`);
+    if(!res.us.length){                                  // solo «de», «la»…: aún no hay nada que buscar
+      pinta(scope + `<div class="sr-empty">Sigue escribiendo: «${esc(q.trim())}» no basta para buscar.</div>`);
+      estadoEl.textContent = '';
+      return;
+    }
+    pinta((res.fuera ? '' : scope) + ask + (aviso || `<div class="sr-empty">Sin resultados para «${esc(q)}».</div>`));
     estadoEl.textContent = res.fuera ? 'Nada en esta materia; hay resultados en el resto del temario' : 'Sin resultados';
     return;
   }
@@ -300,7 +321,7 @@ function render(q){
     </div>`;
   }).join('');
   const temasMas = grupos.length - vistos.length;
-  resultsEl.innerHTML = scope + ask + aviso + html + (temasMas > 0 ? boton('*', `Ver ${cuantos(temasMas, 'tema más', 'temas más')}`) : '');
+  pinta(scope + ask + aviso, html + (temasMas > 0 ? boton('*', `Ver ${cuantos(temasMas, 'tema más', 'temas más')}`) : ''));
   estadoEl.textContent = cuantos(res.resultados.length, 'resultado', 'resultados') + ' en ' + cuantos(grupos.length, 'tema', 'temas')
     + (res.correccion ? '. Buscando ' + res.correccion.a : '') + (res.faltan.length ? '. Falta ' + res.faltan.join(', ') : '');
 }

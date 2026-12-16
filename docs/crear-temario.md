@@ -451,6 +451,9 @@ figuras, código) y el texto de `engine.source`, aunque no esté a la vista.
   menos dicen y avisa de cuál falta; si no queda nada razonable, «Sin resultados».
 - Pesan más el número y el título, luego las negritas, luego el texto. El nombre
   del tema no hace salir todos sus puntos: sale el tema.
+- En un tema con **varias normas**, cada punto es de la norma de su apartado
+  (`.apartado-head`): pon su nombre completo en ese título («Ley 4/2023, de…»).
+- Los operadores de código («===», «&&») se buscan enteros.
 - Las siglas del `glossary` se encuentran también por su significado.
 - El texto que solo aparece tras pulsar algo (un simulador, por ejemplo) **no**
   se indexa: si importa, escríbelo también en la tarjeta.

@@ -17,7 +17,7 @@ globalThis.HTMLElement = window.HTMLElement;
 globalThis.CSS = { escape: (s) => String(s).replace(/["\\]/g, '\\$&') };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
 globalThis.matchMedia = window.matchMedia = () => ({ matches: true, addEventListener(){}, removeEventListener(){}, addListener(){}, removeListener(){} });
-globalThis.location = { hash: '#/' };
+globalThis.location = { hash: '#/', protocol: 'http:' };
 globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
 globalThis.localStorage = { getItem: () => null, setItem(){}, removeItem(){}, key: () => null, length: 0 };
 window.scrollTo = () => {};
@@ -31,6 +31,7 @@ const indice = await import('../../src/core/content-index.js');
 const { buildIndex, warmIndex, invalidateIndex, searchContent, buscar, detalle, indiceListo } = indice;
 const { retrieve, isQuestion, keyTerms } = await import('../../src/core/search-ask.js');
 const { mountSearch, openSearch } = await import('../../src/core/search-ui.js');
+const { revealAnchor, buscaAlLlegar } = await import('../../src/core/panels.js');
 const { parseHash } = await import('../../src/router.js');
 
 let fallos = 0, pasadas = 0;
@@ -232,7 +233,95 @@ ok(/En este tema/.test($('.sr-cab').textContent), 'B16 lo del tema abierto, bajo
 tecla('Enter');
 ok(location.hash === '#/tema/estilos/e-raid', 'B16 Intro lleva al punto (' + location.hash + ')');
 
-seccion('B17 · verify avisa de lo que no se encuentra');
+seccion('B17 · cada artículo con su norma');
+const apartado = (id, titulo) => `<div class="apartado-head" id="${id}"><h2>${titulo}</h2></div>`;
+const LEYES = tema('leyes', 1, 'leyes', 'Igualdad, Ley 4/2023 y Ley del Registro',
+  apartado('ap-a', 'Ley Orgánica 3/2007 de igualdad efectiva') + banda('b-a', 'I', 'Principios')
+  + tarjeta('art-IG-14', 'Art. 14', 'Criterios', '<p>Los poderes actúan.</p>') + tarjeta('art-IG-15', 'Art. 15', 'Transversalidad', '<p>El principio informa.</p>')
+  + apartado('ap-b', 'Ley 4/2023 de personas trans') + banda('b-b', 'I', 'Medidas')
+  + tarjeta('art-TR-14', 'Art. 14', 'Empleo', '<p>Se fomenta el empleo.</p>') + tarjeta('art-TR-15', 'Art. 15', 'Negociación', '<p>Se negocia. Véase la Ley Orgánica 3/2007 de igualdad efectiva.</p>'));
+const CARTA = tema('carta', 2, 'leyes', 'La Constitución', banda('b-c', 'I', 'Derechos')
+  + tarjeta('art-14', 'Art. 14', 'Igualdad ante la ley', '<p>Sin discriminación.</p>')
+  + tarjeta('art-DP', 'Art. 54', 'El Defensor del Pueblo', '<p>Alto comisionado. Su mandato es de cinco años.</p>')
+  + tarjeta('art-RE', 'Art. 80', 'Régimen del personal', '<p>La jornada dura siete horas. El defensor de oficio cobra aparte y el pueblo donde se vive no cuenta.</p>'));
+const CODIGO = tema('codigo', 3, 'oficio', 'Código', banda('b-k', 'I', 'Operadores y medidas')
+  + tarjeta('k-igual', '1.1', 'Comparar', '<p>Con <code>a === b</code> se compara sin convertir; <code>a != b</code> dice si difieren.</p>')
+  + tarjeta('k-y', '1.2', 'Enlazar condiciones', '<p>Se escribe <code>x &amp;&amp; y</code>.</p>')
+  + tarjeta('k-icono', '1.3', 'Iconos', '<p>El icono mide 32x26 y el otro 64 × 64.</p>')
+  + tarjeta('k-rapida', '1.4', 'Ordenación rápida', '<p>En inglés, Quick Sort. Su peor caso es O(n²).</p>')
+  + tarjeta('k-neutra', '1.5', 'Neutralidad tecnológica', '<p>No se impone un producto.</p>')
+  + tarjeta('k-tec', '1.6', 'Tecnología', '<p>La tecnología avanza. Más tecnología, otra tecnología.</p>')
+  + tarjeta('k-burb', '1.7', 'Burbuja', '<p>Compara vecinos. Es el más lento de todos los que se estudian aquí, y aun así cae siempre. Como algoritmo, es estable.</p>') + tarjeta('k-alg', '1.8', 'Qué es un algoritmo', '<p>Pasos finitos.</p>')
+  + tarjeta('k-det', '1.9', 'Con ejemplo', '<p>Esto queda a la vista.</p><details><summary>Ejemplo</summary><p>La marmota duerme en su madriguera de invierno.</p></details>'));
+setRegistry([LEYES, CARTA, CODIGO]);
+invalidateIndex(); buildIndex();
+for(const [q, a] of [['artículo 14 ley orgánica 3/2007', 'art-IG-14'], ['art 15 ley 4/2023', 'art-TR-15'], ['art 14 ley 4/2023', 'art-TR-14'], ['articulo 14 constitucion', 'art-14']])
+  ok(primero(q) === a, `B17 «${q}» → ${a} (sale ${primero(q)})`);
+ok(primero('ley orgánica 3/2007 de igualdad efectiva') === 'ap-a', 'B17 el nombre entero de una norma lleva a su apartado');
+
+seccion('B18 · código, medidas y palabras partidas');
+for(const [q, a] of [['===', 'k-igual'], ['!=', 'k-igual'], ['&&', 'k-y'], ['32x26', 'k-icono'], ['32 x 26', 'k-icono'], ['64x64', 'k-icono'],
+  ['quicksort', 'k-rapida'], ['quick sort', 'k-rapida'], ['O(n^2)', 'k-rapida'], ['O(n2)', 'k-rapida'], ['O(n²)', 'k-rapida']])
+  ok(primero(q) === a, `B18 «${q}» → ${a} (sale ${primero(q)})`);
+ok(!anclas('==').length, 'B18 «==» no es «===»');
+
+seccion('B19 · erratas con más de una corrección posible');
+ok(primero('neutralidad tecnologca') === 'k-neutra', 'B19 se elige la que casa con el resto, no la más usada');
+ok(buscar('algoritmo burbja').correccion?.a === 'burbuja' && anclas('algoritmo burbja').includes('k-burb'), 'B19 también si las dos palabras están separadas');
+ok(!anclas('zanahoria burbjas moradas').length, 'B19 pero no se inventa lo que no hay');
+
+seccion('B20 · preguntas con una coincidencia casual');
+for(const q of ['¿cuánto dura el mandato del defensor del pueblo?', '¿cuánto dura el defensor del pueblo?'])
+  ok(anclas(q).slice(0, 2).includes('art-DP'), `B20 «${q}» enseña el artículo del Defensor (sale ${anclas(q)})`);
+ok(retrieve('¿cuánto dura el defensor del pueblo?').some(e => e.anchor === 'art-DP'), 'B20 y también le llega a la IA');
+
+seccion('B21 · letra a letra');
+for(const q of ['neutralidad te', 'ordenación rá', 'defensor del pu', 'defensor xq'])
+  ok(anclas(q).length > 0, `B21 «${q}» no deja la lista vacía`);
+igual(buscar('defensor xq').faltan, ['xq'], 'B21 y avisa si lo último no está');
+
+seccion('B22 · la respuesta de la IA y el resto de la ventana');
+let contesta = null;                                  // la IA de mentira contesta cuando se le dice
+globalThis.fetch = window.fetch = () => new Promise(r => { contesta = (t) => r({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: t } }] }) }); });
+$('#searchOverlay').hidden = true;
+location.hash = '#/';
+setRegistry([...TEMAS, muchos]); invalidateIndex(); buildIndex();
+openSearch();
+teclea('¿qué es una arandela?');
+ok($('#searchInput').getAttribute('aria-expanded') === 'true', 'B22 con resultados, la lista consta como abierta');
+ok($$('[role="listbox"] button').every(b => b.getAttribute('role') === 'option') && $('[data-ask]') && !$('[data-ask]').closest('[role="listbox"]'), 'B22 en la lista solo hay opciones');
+pulsa($('[data-ask]'));
+pulsa($('.sr-mas'));                                  // mientras piensa
+ok(/Pensando/.test($('#srAnswer').textContent), 'B22 «Ver más» no borra que está pensando');
+await espera(10); contesta('Una pieza plana.'); await espera(20);
+ok(/Una pieza plana/.test($('#srAnswer').textContent), 'B22 ni pierde la respuesta que llega después');
+teclea('¿qué es una tuerca?');
+ok(!/pieza plana/.test($('#searchResults').textContent), 'B22 otra pregunta no hereda la respuesta');
+pulsa($('[data-ask]')); await espera(10);
+teclea('¿qué es una arandela?'); contesta('Respuesta tardía.'); await espera(20);
+ok(!/tardía/.test($('#searchResults').textContent), 'B22 una respuesta tardía no se pinta en otra búsqueda');
+teclea('zarzuela');
+ok($('#searchInput').getAttribute('aria-expanded') === 'false', 'B22 sin resultados, cerrada');
+
+seccion('B23 · lo que está dentro de un desplegable cerrado');
+setRegistry([LEYES, CARTA, CODIGO]); invalidateIndex(); buildIndex();
+const hoja = document.createElement('div');
+document.body.appendChild(hoja);
+CODIGO.renderContent(hoja);
+const det = hoja.querySelector('details'), e23 = buscar('marmota madriguera').resultados[0].e;
+const abierto = () => !!det.open || det.hasAttribute('open');
+let visto = null;
+window.HTMLElement.prototype.scrollIntoView = function(){ visto = this; };
+const llega = (q) => { const d = detalle(e23, q); buscaAlLlegar(d.ancla, d.parrafo); revealAnchor(d.ancla); };
+revealAnchor('k-det');
+ok(!abierto(), 'B23 llegar al punto sin más no lo abre');
+llega('vista');
+ok(!abierto(), 'B23 si lo buscado está a la vista, no se abre nada');
+llega('marmota madriguera');
+ok(abierto() && visto.tagName === 'P' && /marmota/.test(visto.textContent), 'B23 si está dentro, se abre y se va a la frase');
+hoja.remove();
+
+seccion('B24 · verify avisa de lo que no se encuentra');
 const aqui = dirname(fileURLToPath(import.meta.url)), tmp = mkdtempSync(join(tmpdir(), 'buscador-'));
 try {
   mkdirSync(join(tmp, 'src'));
@@ -242,9 +331,9 @@ try {
   writeFileSync(join(tmp, 'src', 'registry.js'), `export const TEMAS = [${JSON.stringify(banda('b-v', 'I', 'Ferretería') + doble + vago)}].map(h => ({ id:'v', k:'Tema 1', titulo:'V', descripcion:'d',
     engine:{ sections:{}, source:{}, labelFor:k => k, keySplit:'first' }, renderContent(el){ el.innerHTML = h; } }));`);
   const r = spawnSync(process.execPath, [resolve(aqui, '../verify.mjs'), join(tmp, 'src', 'registry.js')], { encoding: 'utf8', cwd: tmp, timeout: 60000 });
-  ok(/buscador-titulo[^\n]*1 punto[^\n]*Qué es/.test(r.stdout), 'B17 un título que no dice de qué va');
-  ok(/buscador-sin-indexar[^\n]*Murciélago perdido/.test(r.stdout), 'B17 texto que no entra en el índice');
-  ok(!/error[^\n]*buscador/.test(r.stdout), 'B17 como aviso, no como error');
+  ok(/buscador-titulo[^\n]*1 punto[^\n]*Qué es/.test(r.stdout), 'B24 un título que no dice de qué va');
+  ok(/buscador-sin-indexar[^\n]*Murciélago perdido/.test(r.stdout), 'B24 texto que no entra en el índice');
+  ok(!/error[^\n]*buscador/.test(r.stdout), 'B24 como aviso, no como error');
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 
 console.log(fallos ? `\n${fallos} fallos, ${pasadas} comprobaciones correctas.` : `\nTodo en verde: ${pasadas} comprobaciones.`);

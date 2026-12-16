@@ -20,8 +20,11 @@ import { buscarEn, detalleDe } from './search-query.js';
 
 export { normalize };
 
-/* Campos. El orden es el índice de la tabla de pesos de `search-query.js`. */
-export const CAMPO = { NUM: 0, TITULO: 1, DESTACADO: 2, CUERPO: 3, CODIGO: 4, LITERAL: 5, SUELTO: 6, CONTEXTO: 7 };
+/* Campos. El orden es el índice de la tabla de pesos de `search-query.js`. Del contexto hay
+   varios: la norma del propio punto (la de su clave), su banda y su apartado, el tema, y lo
+   que dice todo eso cuando el punto ya tiene norma propia (un artículo del RGPD dentro del
+   apartado de la LO 3/2018 no es de la LO 3/2018). */
+export const CAMPO = { NUM: 0, TITULO: 1, DESTACADO: 2, CUERPO: 3, CODIGO: 4, LITERAL: 5, SUELTO: 6, CONTEXTO: 7, CONTEXTO_BANDA: 8, CONTEXTO_TEMA: 9, CONTEXTO_AJENO: 10 };
 const C = CAMPO;
 
 function temaNumber(t, i){
@@ -114,10 +117,15 @@ class Constructor {
       const p = ps[k], pos = p0 + k;
       while(marcas && mk < marcas.length && marcas[mk][0] <= p.i) cp = marcas[mk++][1];
       this.campo.push(cp);
-      this.apunta(p.forma, p.clave, pos);
+      /* Casi todas las palabras se repiten: lo averiguado la primera vez se queda en `ya`. */
+      const ya = p.ya;
+      if(ya){
+        if(ya.id === undefined){ ya.id = this.id(p.forma, p.clave); ya.sigla = this.glosario.has(t.slice(p.i, p.f)); }
+        this.ids.push(ya.id); this.pos.push(pos);
+      } else this.apunta(p.forma, p.clave, pos);
       if(p.signo) this.apunta(p.signo, '', pos);
       /* Sigla del glosario escrita tal cual («PAGe», no «page»). */
-      if(p.f - p.i < 14){
+      if(ya ? ya.sigla : p.f - p.i < 14){
         const tal = t.slice(p.i, p.f);
         if(this.glosario.has(tal)) this.apunta('=' + tal, '', pos);
       }
@@ -172,7 +180,7 @@ class Constructor {
       ix.docDe.fill(d.i, d.posA, d.posB);
       for(let p = d.posA; p < d.posB; p++){
         const c = ix.campo[p];
-        if(c === C.TITULO) ix.largoTit[d.i]++; else if(c === C.NUM) ix.largoNum[d.i]++; else if(c !== C.CONTEXTO) ix.largo[d.i]++;
+        if(c === C.TITULO) ix.largoTit[d.i]++; else if(c === C.NUM) ix.largoNum[d.i]++; else if(c < C.CONTEXTO) ix.largo[d.i]++;
       }
     }
     ix.docs = [];
@@ -391,7 +399,7 @@ function* indexaTema(B, tema, ti){
         porId.set(el.id, x);
         tEl.remove();
         recoge(el, x.trozos, { ancla: el.id, campo: C.SUELTO, punto: x });
-        if(clase(el, 'apartado-head')){ apartado = x; banda = null; x.padre = elTema; }
+        if(clase(el, 'apartado-head')){ apartado = x; banda = null; x.padre = elTema; x.esApartado = true; }
       } else {
         const p = contenedor();
         recoge(el, p.trozos, { ancla: p.d.anchor, campo: C.SUELTO, punto: p });
@@ -475,18 +483,43 @@ function* indexaTema(B, tema, ti){
      deja pedir «artículo 59 del EBEP» aunque la tarjeta no repita «EBEP». */
   const significados = (t) => (t.match(/[\p{L}\p{N}.]{2,}/gu) || [])
     .flatMap(s => B.glosario.get(s) || B.glosario.get(s.replace(/\./g, '')) || []).map(s => s.split(/[(:;]/)[0]).join(' ');
+  /* Un tema con varias normas las nombra todas en su título. Lo que también dice el título de
+     un apartado es de ESE apartado: sus vecinos no lo heredan («Ley 4/2023» no es el contexto
+     de los artículos de la LO 1/2004 por ir en el mismo tema). */
+  const clavesDe = (s) => new Set(palabras(s).map(p => p.clave));
+  const deApartado = new Map(hechos.filter(x => x.esApartado).map(x => [x, clavesDe(x.d.title)]));
+  const delTema = [tema.titulo, String(tema.k || '').replace(/^Tema\s+\d+\s*·?/, '')].filter(Boolean).join(' · ');
+  const heredado = (ap) => {
+    const suyo = deApartado.get(ap);
+    if(!suyo) return delTema;
+    return delTema.split(/\s+/).filter(w => {
+      const ps = palabras(w), es = (c) => ps.every(p => c.has(p.clave));
+      return !ps.length || es(suyo) || ![...deApartado.values()].some(es);
+    }).join(' ');
+  };
+  const heredados = new Map();
   const vistas = new Set(), guardados = new Map();
   for(const x of hechos){
     /* mismo destino y mismo título: es el mismo punto pintado dos veces */
     const cl = x.d.anchor + '\u0001' + x.d.title;
     if(x.d.kind !== 'tema'){ if(vistas.has(cl)) continue; vistas.add(cl); }
-    const ctx = [];
-    if(x !== elTema) ctx.push(tema.titulo, String(tema.k || '').replace(/^Tema\s+\d+\s*·?/, ''));
-    for(let p = x.padre; p && p !== elTema; p = p.padre) ctx.push(...p.trozos.filter(t => t.campo === C.TITULO || t.campo === C.DESTACADO).map(t => t.texto));
-    (x.claves || []).slice(0, 1).forEach(k => ctx.push(k.replace(/[\d._-]+/g, ' ')));
-    let t = clean(ctx.filter(Boolean).join(' · '));
-    t = clean(t + ' ' + significados(t));
-    if(t) x.trozos.push({ texto: t, ancla: '', campo: C.CONTEXTO });
+    const ctx = [[], [], []];                          // su norma, su banda y apartado, el tema
+    let ap = x;
+    while(ap && !ap.esApartado) ap = ap.padre;
+    if(!heredados.has(ap)) heredados.set(ap, heredado(ap));
+    (x.claves || []).slice(0, 1).forEach(k => ctx[0].push(k.replace(/[\d._-]+/g, ' ')));
+    for(let p = x.padre; p && p !== elTema; p = p.padre)
+      ctx[1].push(...p.trozos.filter(t => t.campo === C.TITULO || t.campo === C.DESTACADO).map(t => t.texto));
+    if(x !== elTema) ctx[2].push(heredados.get(ap));
+    let texto = '';
+    const marcas = [], normaPropia = !!significados(ctx[0].join(' '));
+    ctx.forEach((l, k) => {
+      const t = clean(l.filter(Boolean).join(' · '));
+      if(!t) return;
+      marcas.push([texto.length, k && normaPropia ? C.CONTEXTO_AJENO : C.CONTEXTO + k]);
+      texto += clean(t + ' ' + significados(t)) + ' · ';
+    });
+    if(texto) x.trozos.push({ texto, ancla: '', campo: C.CONTEXTO, marcas });
     x.d.padre = x.padre && guardados.has(x.padre) ? guardados.get(x.padre) : -1;
     guardados.set(x, B.docs.length);
     B.punto(x.d, x.trozos);
@@ -507,7 +540,7 @@ function entero(){
    camino de respaldo: normalmente el índice ya está listo por `warmIndex`. */
 export function buildIndex(){ return entero().docs; }
 
-/* Precalentado NO bloqueante: avanza punto a punto mientras quede hueco libre y cede el hilo.
+/* Precalentado NO bloqueante: avanza punto a punto, en tramos cortos, y cede el hilo.
    Si una búsqueda dispara `buildIndex` a mitad, este se para (ya hay índice completo).
    Con `alAcabar` hay alguien esperando: va seguido, sin aguardar huecos, pero sigue
    cediendo el hilo entre tramos, y avisa al terminar. */
@@ -519,23 +552,32 @@ const enseguida = (fn) => {
   c.port1.onmessage = () => { c.port1.close(); fn(); };
   c.port2.postMessage(0);
 };
-const enHueco = (fn) => esperando.length ? enseguida(fn)
+const tranquila = () => ahora() - ultimoGesto > 600;
+const enHueco = (fn, sigue) => esperando.length || (sigue && tranquila()) ? enseguida(fn)
   : ('requestIdleCallback' in window) ? requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 32);
 const ahora = () => (globalThis.performance ? performance.now() : Date.now());
-const avisa = () => { const l = esperando; esperando = []; l.forEach(fn => fn()); };
+const TRAMO = 40;                        // ms: por debajo de lo que se nota al pulsar
+let ultimoGesto = -1e9;
+const gesto = () => { ultimoGesto = ahora(); };
+const GESTOS = ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'scroll', 'keydown'];
+const vigila = (si) => GESTOS.forEach(g => window[si ? 'addEventListener' : 'removeEventListener'](g, gesto, { passive: true, capture: true }));
+const avisa = () => { vigila(false); const l = esperando; esperando = []; l.forEach(fn => fn()); };
 
 export const indiceListo = () => !!INDEX;
 export function warmIndex(alAcabar){
   if(INDEX){ if(typeof alAcabar === 'function') alAcabar(); return; }
   if(typeof alAcabar === 'function' && !esperando.includes(alAcabar)) esperando.push(alAcabar);
   if(calentando) return;
+  vigila(true);
   const turno = calentando = Math.random() + 1;
   const temas = allTemas(), B = new Constructor(temas);
   let i = 0, gen = null;
   const paso = (hueco) => {
     if(calentando !== turno) return;
     if(INDEX){ calentando = 0; avisa(); return; }
-    const fin = ahora() + (esperando.length ? 40 : hueco && hueco.timeRemaining ? Math.max(4, Math.min(12, hueco.timeRemaining())) : 8);
+    /* En una página que se repinta sin parar los huecos son de pocos milisegundos y en un equipo
+       lento no se acabaría nunca: si nadie la está tocando, se toma un tramo entero. */
+    const fin = ahora() + (esperando.length || tranquila() ? TRAMO : hueco && hueco.timeRemaining ? Math.max(4, hueco.timeRemaining() - 4) : 8);
     do {
       if(!gen){
         if(i >= temas.length){ INDEX = B.acaba(); calentando = 0; avisa(); return; }
@@ -543,7 +585,7 @@ export function warmIndex(alAcabar){
       }
       if(gen.next().done) gen = null;
     } while(ahora() < fin);
-    enHueco(paso);
+    enHueco(paso, true);
   };
   enHueco(paso);
 }

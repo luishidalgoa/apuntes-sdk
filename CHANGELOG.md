@@ -16,13 +16,24 @@ Cómo consume una app una versión (en su `package.json`):
   - **Palabras enteras.** «IP» ya no sale en «participar» o «principio». Valen singular, plural y
     género, y solo la última palabra puede ir a medias. Han de estar todas; si ningún punto las
     tiene, se quitan las que menos dicen y se avisa de cuál falta. Las erratas se corrigen solo si la
-    palabra no existe en el temario, con un botón para buscarla tal cual.
+    palabra no existe en el temario, con un botón para buscarla tal cual; si hay varias
+    correcciones posibles, gana la que casa con el resto de lo escrito.
   - **Artículos, números y signos**: «art 14», «artículo 12» dentro de «Arts. 9–15», «4.3.1»,
-    «39/2015», «RAID 5», «C#», «:hover», «aria-label». Siglas por el glosario de los temas.
+    «39/2015», «RAID 5», «C#», «:hover», «aria-label», «===», «&&», «32x26», «O(n²)» (también
+    «O(n^2)»), «quicksort» por «Quick Sort». Siglas por el glosario de los temas.
+  - **Cada artículo, con su norma.** En un tema con varias leyes, «artículo 14 ley 4/2023» da el de
+    esa ley, y el nombre entero de una norma lleva a su apartado.
+  - **Preguntas.** Un punto que tiene todas las palabras por casualidad ya no esconde a los que
+    responden; tampoco en lo que recibe la IA.
   - **Ventana por temas**, con tres resultados de cada uno y «Ver N más». Si estás leyendo un tema,
     sus buenos resultados van primero, bajo «En este tema». Si en la materia no hay nada y fuera sí,
-    se dice y se ofrece. La frase enseñada es la que contiene lo buscado.
+    se dice y se ofrece. La frase enseñada es la que contiene lo buscado. Mientras se escribe, la
+    lista no se vacía por una palabra a medias. «Ver más» ya no borra la respuesta de la IA.
+  - **Al llegar**: si lo buscado está en un desplegable cerrado, se abre y se va a la frase. En
+    móvil, un punto más alto que la pantalla ya no empieza tapado por la cabecera.
+  - Para el lector de pantalla, la lista solo contiene resultados, y consta si está abierta.
   - Preparar el índice ya no congela la página: va a trozos, también si se busca nada más abrir.
+    Como ahora lee todo el texto, en un equipo muy lento tarda más que antes en estar listo.
 - **`verify` avisa de lo que no se encuentra**: `buscador-titulo`, `buscador-sin-destino` y
   `buscador-sin-indexar`. Son avisos, no errores. Suma unos segundos a la comprobación.
 - API: nueva `buscar()`; `buildIndex`, `warmIndex`, `invalidateIndex` y `searchContent` siguen igual.

@@ -31,14 +31,20 @@ export function otroGenero(k){
   return '';
 }
 
-const RE_PALABRA = /[\p{L}\p{N}\p{M}]+/gu;
+/* Los operadores de código también se buscan: cuentan como una palabra si van enteros. */
+const OPERADOR = '===|!==|==|!=|<=|>=|&&|\\|\\||=>|->|<>|\\?\\?|\\+\\+|\\+=|-=|\\*=|/=|<<|>>';
+const RE_PALABRA = /[\p{L}\p{N}\p{M}]+|[=!<>&|?+*/%-]{2,}/gu;
+const ES_OPERADOR = new RegExp('^(?:' + OPERADOR + ')$');
+export const esOperador = (forma) => ES_OPERADOR.test(forma);
+/* «n²» se teclea «n2» o «n^2»: es la misma palabra. */
+const EXPONENTE = /(?<=\p{L})[⁰¹²³⁴⁵⁶⁷⁸⁹]+/u;
 const LETRA = /\p{L}/u;
 const ALFANUM = /[\p{L}\p{N}]/u;
 
 /* Parte `texto` en palabras. Devuelve [{ i, f, forma, clave, signo }]:
      i, f    dónde empieza y acaba en el texto original
      forma   minúsculas y sin tildes («Árboles» → «arboles»)
-     clave   su singular aproximado («arbol»)
+     clave   su singular aproximado («arbol»); vacía en los operadores («===»)
      (`sabidas`, opcional, es un Map donde recordar lo ya calculado: al indexar, casi todas
      las palabras se repiten.)
      signo   la palabra con el símbolo que lleva pegado, si cambia lo que es:
@@ -52,27 +58,42 @@ export function palabras(texto, sabidas){
   while((m = RE_PALABRA.exec(t))){
     const i = m.index;
     let f = i + m[0].length;
+    const c0 = t.charCodeAt(i);             // casi todo son letras: se descarta con una comparación
+    if(c0 < 48 || (c0 > 59 && c0 < 64) || c0 === 124){ if(ES_OPERADOR.test(m[0])) out.push({ i, f, forma: m[0], clave: '', signo: '' }); continue; }
+    /* «32x26» son tres palabras, como «32 × 26» */
+    const medida = c0 < 58 && c0 > 48 && m[0].length > 2 && /^([1-9]\d*)[xX](\d+)$/.exec(m[0]);
+    if(medida){
+      let j = i;
+      for(const x of [medida[1], 'x', medida[2]]){ out.push({ i: j, f: j + x.length, forma: x, clave: x, signo: '' }); j += x.length; }
+      continue;
+    }
     let ya = sabidas && sabidas.get(m[0]);
     if(!ya){
-      const min = m[0].toLowerCase(), fo = sinTildes(min);
+      let min = m[0].toLowerCase();
+      if(EXPONENTE.test(min)) min = min.replace(EXPONENTE, (s) => s.normalize('NFKD'));
+      const fo = sinTildes(min);
       ya = { forma: fo, clave: claveDe(min, fo) };
       if(sabidas) sabidas.set(f - i < 13 ? m[0] : m[0].split('').join(''), ya);     // copia: ver `copia` en content-index.js
     }
-    let forma = ya.forma, clave = ya.clave;
+    let forma = ya.forma, clave = ya.clave;       // si siguen siendo estas, se devuelve también `ya`
     let signo = '';
     if(forma.length <= 2 && LETRA.test(forma)){
       const s = t[f] === '#' ? '#' : (t[f] === '+' && t[f + 1] === '+' ? '++' : '');
-      if(s && !ALFANUM.test(t[f + s.length] || ' ')){ forma += s; f += s.length; clave = claveDe(t.slice(i, f).toLowerCase(), forma); }
+      if(s && !ALFANUM.test(t[f + s.length] || ' ')){ forma += s; f += s.length; clave = claveDe(t.slice(i, f).toLowerCase(), forma); RE_PALABRA.lastIndex = f; }
+    }
+    if(t[f] === '^' && /\p{L}$/u.test(m[0])){
+      const e = /^\^(\d+)/.exec(t.slice(f, f + 5));
+      if(e){ forma += e[1]; clave = forma; f += e[0].length; RE_PALABRA.lastIndex = f; }
     }
     const a = i ? t[i - 1] : '';
-    if(a && ':@.#$<&/-'.includes(a) && LETRA.test(m[0][0])){
+    if(a && a !== ' ' && ':@.#$<&/-'.includes(a) && LETRA.test(m[0][0])){
       const b = i > 1 ? t[i - 2] : '';
       if(a === ':' || a === '@' || a === '$' || a === '<' || a === '&') signo = a + forma;
       else if((a === '.' || a === '#') && !ALFANUM.test(b)) signo = a + forma;
       else if(a === '/' && b === '<') signo = '<' + forma;
       else if(a === '-' && b === '-') signo = '--' + forma;
     }
-    out.push({ i, f, forma, clave, signo });
+    out.push({ i, f, forma, clave, signo, ya: forma === ya.forma ? ya : null });
   }
   return out;
 }
@@ -142,6 +163,33 @@ export function isQuestion(q){
   const t = (q || '').trim();
   if(!t) return false;
   return t.endsWith('?') || QWORDS.test(t) || t.split(/\s+/).length >= 5;
+}
+
+/* ¿Se pregunta de verdad? Una consulta larga sin «qué», «cómo»… puede ser una frase del temario. */
+export const esPreguntaClara = (q) => /[¿?]/.test(q || '') || QWORDS.test((q || '').trim());
+
+/* Verbos de una pregunta: lo que va tras «cuánto», «quién», «cómo se», «si no»… («cuánto DURA
+   el mandato») y los infinitivos tras «en», «para», «a»… («cuánto tarda en CADUCAR»). El punto que responde puede decirlo con otra palabra, o no decirlo. */
+export function verbosDe(q){
+  const ws = normalize(q).match(/[a-z]+/g) || [], out = new Set();
+  let abre = false, antes = '';
+  for(const w of ws){
+    if(/^(?:quien|quienes|cuanto|cuando|como|donde|se|si|no|me|puede|pueden|puedo|debe|deben|tengo|hay)$/.test(w)) abre = true;
+    else { if(abre && w.length > 3 && !VACIAS.has(w) && RE_VERBO.test(w)) out.add(w); abre = false; }
+    if(/^(?:en|para|a|de|que)$/.test(antes) && /^[a-z]{3,}[aei]r$/.test(w)) out.add(w);
+    antes = w;
+  }
+  return out;
+}
+const RE_VERBO = /(?:[aei]r|[ae]n?|[aei]mos|[ai]do)$/;
+/* Palabras de la misma familia que un verbo: «caducar» → «caducidad», «elige» → «elegir».
+   Devuelve sus raíces (con el cambio de vocal) y una función que dice cuánto vale lo que va
+   detrás: más si es el mismo verbo, menos si es un derivado, 0 si no es de la familia. */
+export function familiaDe(verbo){
+  const raiz = verbo.replace(RE_VERBO, ''), otra = raiz.replace(/(ie|ue|i)([^aeiou]+)$/, (_, v, c) => (v === 'ue' ? 'o' : 'e') + c);
+  return { raices: [...new Set([raiz, otra])].filter(r => r.length > 3), vale: (fin) => {
+    return /^(?:[aei]r|[ae]n?|[ai]d[oa]s?|[aie]ndo)$/.test(fin) ? .7 : /^(?:[ai]cion(?:es)?|idad|[ai]miento)$/.test(fin) ? .4 : 0;
+  } };
 }
 
 /* términos de contenido de la pregunta (fuera palabras vacías). Conserva
