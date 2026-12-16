@@ -43,6 +43,46 @@ function clearExamTimer(){
   examTimer.parar();
   examTimer = examTimerSt = null;
 }
+/* Apunta y guarda la fracción de segundo que lleva corrida (se cierra el examen o
+   se va la página). */
+function guardarReloj(){
+  if(!examTimer || !examState || !examState.escritor || examState.escritor.ajeno()) return;
+  examTimerSt.f = examTimer.fraccion();
+  guardarEnCurso();
+}
+/* Pone en marcha el reloj de la pregunta a la vista, si le toca y no corre ya. Se
+   llama al pintarla y al reabrir el examen, que al cerrarse lo paró. */
+function arrancarReloj(){
+  if(examTimer || !examState || !examState.timed || examState.terminado) return;
+  const index = examState.index, st = examState.qstate[index];
+  const bar = examBody.querySelector('#examTimerBar');
+  const numEl = examBody.querySelector('#examTimerN');
+  if(!st || st.answered || !bar || !numEl) return;
+  const pintar = (s) => {
+    numEl.textContent = s + 's';
+    bar.style.width = (s / EXAM_TIME_LIMIT * 100) + '%';
+    if(s <= 10) bar.classList.add('low');
+  };
+  if(st.rest) pintar(st.rest);   // otra pestaña ha podido gastarle tiempo estando cerrado
+  examTimerSt = st;
+  examTimer = relojDe(() => {
+    const e = examState.escritor;
+    let otro = null;
+    if(e.ajeno()){
+      otro = recuperarEnCurso(currentScope);
+      if(!otro || sinReloj(otro) !== sinReloj(examState)){ alDia(); return; }
+      e.aceptar();
+    }
+    let remaining = (st.rest || EXAM_TIME_LIMIT) - 1;
+    const suyo = otro && otro.qstate[index].rest;
+    if(suyo && suyo < remaining) remaining = suyo;
+    st.rest = remaining;
+    st.f = 0;
+    if(remaining > 0) guardarEnCurso();
+    pintar(remaining);
+    if(remaining <= 0){ clearExamTimer(); onExamAnswer(-1); }
+  }, st.f || 0);
+}
 
 /* El examen en curso se guarda en cada cambio para retomarlo tras recargar. De cada
    pregunta va su huella; de cada pregunta vista, el orden de sus opciones, lo
@@ -69,7 +109,14 @@ function descartarEnCurso(){
 function alDia(){
   if(!examState || examState.terminado || !examState.escritor || !examState.escritor.ajeno()) return true;
   const otro = recuperarEnCurso(currentScope);
-  if(otro && sinReloj(otro) === sinReloj(examState)){ examState.escritor.aceptar(); return true; }   // solo ha corrido su reloj
+  if(otro && sinReloj(otro) === sinReloj(examState)){   // solo ha corrido su reloj: manda el más gastado
+    examState.qstate.forEach((st, k) => {
+      const suyo = st && otro.qstate[k];
+      if(suyo && suyo.rest && !(st.rest <= suyo.rest)){ st.rest = suyo.rest; st.f = suyo.f; }
+    });
+    examState.escritor.aceptar();
+    return true;
+  }
   clearExamTimer();
   examState = otro;
   if(examState) renderExamQuestion(); else showExamSetup(null);
@@ -410,31 +457,7 @@ function renderExamQuestion(){
     examBody.querySelectorAll('.exam-opt').forEach(btn => {
       btn.addEventListener('click', () => onExamAnswer(parseInt(btn.getAttribute('data-i'), 10)));
     });
-    if(timed){
-      let remaining = resta;
-      const bar = examBody.querySelector('#examTimerBar');
-      const numEl = examBody.querySelector('#examTimerN');
-      examTimerSt = st;
-      examTimer = relojDe(() => {
-        const e = examState.escritor;
-        let otro = null;
-        if(e.ajeno()){
-          otro = recuperarEnCurso(currentScope);
-          if(!otro || sinReloj(otro) !== sinReloj(examState)){ alDia(); return; }
-          e.aceptar();
-        }
-        remaining--;
-        const suyo = otro && otro.qstate[index].rest;
-        if(suyo && suyo < remaining) remaining = suyo;
-        st.rest = remaining;
-        st.f = 0;
-        if(remaining > 0) guardarEnCurso();
-        numEl.textContent = remaining + 's';
-        bar.style.width = (remaining / EXAM_TIME_LIMIT * 100) + '%';
-        if(remaining <= 10) bar.classList.add('low');
-        if(remaining <= 0){ clearExamTimer(); onExamAnswer(-1); }
-      }, st.f || 0);
-    }
+    arrancarReloj();
   }
 }
 
@@ -587,11 +610,7 @@ export function mountExamOverlay(shell){
   overlay.querySelector('#examNewBtn').addEventListener('click', nuevoExamen);
   installSheetDrag(overlay.querySelector('.exam-sheet-grip'), sheet);
   /* La página se va: se apunta la fracción de segundo que llevaba corrida. */
-  if(window.addEventListener) window.addEventListener('pagehide', () => {
-    if(!examTimer || !examState || !examState.escritor || examState.escritor.ajeno()) return;
-    examTimerSt.f = examTimer.fraccion();
-    guardarEnCurso();
-  });
+  if(window.addEventListener) window.addEventListener('pagehide', guardarReloj);
   registerLayer({ isOpen: () => overlay.classList.contains('open'), close: closeExam, priority: 30 });
 }
 
@@ -615,8 +634,7 @@ export function openExam(context = {}){
     examState = recuperarEnCurso(materiaId);   // lo ha podido empezar otra pestaña
     if(examState){ renderExamQuestion(); examBody.scrollTop = 0; }
     else showExamSetup(context.temaId || null);
-  } else alDia();
-  // mismo ámbito + examen en curso → reanudar (se conserva el cuerpo)
+  } else if(alDia()) arrancarReloj();   // closeExam lo paró; el cuerpo se conserva
   const mat = materiaId ? materiaOf({ materia: materiaId }) : null;
   titleEl.textContent = mat ? ('Examen · ' + mat.label) : 'Examen';
   syncNewBtn();
@@ -625,6 +643,7 @@ export function openExam(context = {}){
 }
 
 export function closeExam(){
+  guardarReloj();
   clearExamTimer();   // pausa el temporizador mientras está oculto
   overlay.classList.remove('open');
   sheet.style.transform = '';

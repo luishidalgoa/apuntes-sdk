@@ -7,6 +7,13 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## Sin publicar
+
+- Examen con temporizador: cerrar el examen y volver a abrirlo sin recargar dejaba el reloj
+  parado para siempre. Ahora sigue desde donde estaba (cerrado no corre) y se agota a su
+  hora. Cerrar a mitad de un segundo no regala la fracción, tampoco si después se recarga,
+  y si la misma pregunta siguió corriendo en otra pestaña se reabre con lo que quedaba allí.
+
 ## v0.19.1 — el examen a medias aguanta recargar la página
 
 **Un examen a medias aguanta recargar la página** y cerrar la pestaña.
