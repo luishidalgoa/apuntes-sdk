@@ -294,11 +294,45 @@ referencias `.ref-tag` que hubiera en los apartados y no estén ya en el `desc`,
 - **Respaldo**: sin `desc` (o si es solo la `crit-q`) y cuando algún `artNums` no tiene
   `source` con `paragraphs` (p. ej. `source === sections`), la tarjeta se pinta con sus
   apartados. `verify` lo lista (`lectura-resumen-respaldo`). Sin `artNums`, el respaldo
-  de lectura de siempre.
-- Valores: `'apartados'` (por defecto) o `'resumen'`; otro no se aplica y es **error**
+  de lectura de siempre. Si en ese tema quieres el resumen también sin literal aparte,
+  usa `cuerpo: 'resumen-desarrollo'`.
+- Valores: `'apartados'` (por defecto), `'resumen'` o `'resumen-desarrollo'` (abajo); otro no se aplica y es **error**
   (`lectura-cuerpo-invalido`). Sin `variante: 'lectura'`, `cuerpo` no hace nada.
 - Los botones del pie van vacíos (rótulo por `data-lab` y CSS), como el resto de lo que
   la vista mete en la tarjeta.
+
+##### Resumen con desarrollo (`cuerpo: 'resumen-desarrollo'`)
+
+Para temas **sin ley literal aparte**, donde los apartados de `sections` *son* el texto
+(p. ej. `source === sections`) pero el `desc` es un resumen que se lee solo. La tarjeta se
+ve igual que con `cuerpo: 'resumen'` (número y título, `desc` entero, `extra`, «Pista de
+examen»), y el pie cambia:
+
+- **«Ver el desarrollo»** despliega ahí mismo, debajo del pie, los apartados tal como los
+  pinta la lectura de siempre (tablas, listas, láminas y widgets incluidos). Se cierra con
+  el mismo botón («Cerrar el desarrollo») o con el que hay al final.
+- **Acceso por apartado**: un botón por apartado, que abre el desarrollo y va a él. Cualquier
+  ancla de dentro (enlace directo o referencia en modo «Saltar», a un apartado o a la sección
+  entera, y el marcapáginas) también lo abre. El índice y la barra de rastro llevan a la
+  tarjeta sin abrirla. Un resultado del buscador lleva al apartado donde está la palabra si
+  no se lee con la tarjeta cerrada.
+- Las **referencias** que viven en los apartados salen en el pie mientras está cerrado;
+  abierto, están en su frase.
+- Un subrayado guardado dentro de un desarrollo cerrado se avisa en el botón («· con
+  subrayados»). Al imprimir, el desarrollo sale abierto.
+
+```js
+const engine = { sections, source: sections, labelFor, keySplit,
+                 card: { variante: 'lectura', cuerpo: 'resumen-desarrollo' } };
+```
+
+Es un valor aparte a propósito: con `'resumen'`, una tarjeta sin literal sigue pintándose
+con sus apartados, así que ningún tema publicado cambia al actualizar el SDK. Con
+`'resumen-desarrollo'` se decide tarjeta a tarjeta: si todos sus `artNums` tienen `source`
+con `paragraphs`, es idéntica a `'resumen'` («Ver el texto literal»); si alguno no, lleva
+desarrollo (y dentro, los números de los que sí tienen literal lo siguen abriendo). Sin
+`desc` (o si es solo la `crit-q`), la lectura de siempre con sus apartados; sin `artNums` o
+sin ninguna clave en `sections`, el respaldo de siempre.
 
 ##### Resto de la lectura
 
@@ -883,6 +917,43 @@ ni siquiera se ve: no lo dibujes.
 Un tema técnico no está terminado hasta que cada término de código de sus tarjetas
 tiene su muestra pulsable (etiqueta, propiedad, método, cláusula…). La regla, el formato
 del diccionario y los comportamientos de la ventana están en docs/SKILL-ejemplos-pulsables.md.
+
+### 9.5 Portada en la estantería
+
+Si la app pinta sus materias como estantería (`appConfig.estanteria`), **todo tema nuevo
+lleva su portada** en `src/portadas/<id>.svg`, con el mismo `id` que el manifiesto. Sin
+ella el tema sale con su numeral en grande y `verify` avisa (`sin-portada`).
+
+La app junta esos ficheros en el mapa que pasa al SDK:
+
+```js
+const svgs = import.meta.glob('./portadas/*.svg', { query: '?raw', import: 'default', eager: true });
+const portadas = Object.fromEntries(
+  Object.entries(svgs).map(([ruta, svg]) => [ruta.match(/([^/]+)\.svg$/)[1], svg]));
+createApp({ /* … */ estanteria: { portadas } }, TEMAS);
+```
+
+(Un tema también puede traerla en su manifiesto, en `portada`, que manda sobre el mapa.)
+
+Contrato del SVG:
+
+- `viewBox="0 0 120 100"`, sin `width` ni `height`: el tamaño lo pone la vista.
+- Solo trazo: `fill="none"` y `stroke="currentColor"`. `fill="currentColor"` únicamente
+  para puntos y letras. Ningún color fijo: la tinta la pone la tapa.
+- Sin `id`, sin `<style>`, sin `<script>` y sin recursos externos (imágenes, fuentes,
+  `href`): el SVG se incrusta tal cual, junto a otros veinte, en la misma página.
+
+Cómo dibujarla:
+
+- **Un objeto reconocible** del tema, o dos que formen uno: un chip para informática
+  básica, un sobre con arroba para correo, una tabla con lupa para SQL. No un esquema
+  del temario ni el título escrito.
+- **Trazo uniforme**, de 2 unidades (es el que pone la vista), con extremos y uniones
+  redondos. Como mucho un detalle secundario más fino.
+- Que llene la caja dejando unas 6 unidades de margen, centrado. Debe entenderse a
+  90 px de ancho, que es como se ve en el móvil: pocas piezas y grandes. Si lleva
+  letras, tres como máximo y de 17 unidades o más.
+- Mírala junto a las que ya hay antes de darla por buena: mismo peso, mismo tamaño.
 
 ## 10. Escape hatch — cuando los helpers no llegan
 

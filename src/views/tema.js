@@ -318,7 +318,7 @@ export const temaViewFactory = {
         /* En modo colocar, el clic elige el artículo (y no dispara refs/paneles). */
         content.addEventListener('click', (e) => {
           if(!placing) return;
-          if(e.target.closest('.disclosure')) return;   // dejar desplegar/plegar para navegar
+          if(e.target.closest('.disclosure, .lec-des, .lec-des-ap')) return;   // dejar desplegar/plegar para navegar
           if(e.target.closest('.mark-btn')) return;      // la estrella no coloca marcapáginas
           if(e.target.closest('.lec-tramo')) return;     // inicio y fin del tramo no colocan
           if(e.target.closest('.bm-tab')) return;        // la propia pestañita no re-coloca

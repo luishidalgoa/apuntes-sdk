@@ -161,15 +161,21 @@ function partePregunta(desc){
      · 'apartados' (por defecto): la lectura de siempre, con los apartados de `sections`.
      · 'resumen': para temas con la ley literal aparte. El cuerpo es el `desc` entero
        (con `extra`), los apartados se quedan en el DOM con `hidden` (subrayados, anclas)
-       y al pie van los accesos al texto literal y las referencias que vivían en ellos. */
-const CUERPOS = ['apartados', 'resumen'];
-/* ¿Puede esta tarjeta ir con cuerpo de resumen? '' si puede; si no, el motivo. */
-function sinResumen(ctx, card){
+       y al pie van los accesos al texto literal y las referencias que vivían en ellos.
+     · 'resumen-desarrollo': como 'resumen', pero también para las tarjetas cuyos apartados SON
+       el texto (`source` sin `paragraphs`, p. ej. `source === sections`). Una tarjeta con texto
+       literal para todos sus `artNums` se pinta exactamente igual que con 'resumen'; las demás
+       llevan al pie «Ver el desarrollo»: el botón despliega ahí mismo los apartados (que se
+       pueden cerrar) y, por cada apartado, un acceso que los abre y va a él. */
+const CUERPOS = ['apartados', 'resumen', 'resumen-desarrollo'];
+const tieneLiteral = (ctx, k) => !!(ctx.source && ctx.source[k] && ctx.source[k].paragraphs);
+/* ¿Puede esta tarjeta ir con cuerpo de resumen? '' si puede; si no, el motivo.
+   `desarrollo`: la opción 'resumen-desarrollo', que no exige texto literal. */
+function sinResumen(ctx, card, desarrollo){
   const d = card.desc == null ? '' : String(card.desc);
   const q = partePregunta(d);
   if(!plano(q ? q[1] : d)) return 'sin-desc';
-  const literal = (k) => !!(ctx.source && ctx.source[k] && ctx.source[k].paragraphs);
-  if(!card.artNums.filter(k => ctx.sections[k]).every(literal)) return 'sin-literal';
+  if(!desarrollo && !card.artNums.filter(k => ctx.sections[k]).every(k => tieneLiteral(ctx, k))) return 'sin-literal';
   return '';
 }
 const enAtributo = (s) => String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
@@ -218,10 +224,22 @@ function rotuloReferencia(ctx, clave, texto){
   }
   return lab;
 }
+/* Referencias salientes de los apartados ocultos que no estén ya a la vista. */
+function refsDelPie(ctx, puntosHtml, visibleHtml){
+  const vistas = new Set(referenciasDe(visibleHtml).map(r => r[0]));
+  const refs = [];
+  for(const [clave, texto] of referenciasDe(puntosHtml)){
+    if(vistas.has(clave)) continue;
+    vistas.add(clave);
+    const rotulo = rotuloReferencia(ctx, clave, texto);
+    refs.push('<button type="button" class="ref-tag lec-ref" data-ref="' + clave + '" data-lab="' + enAtributo(rotulo) + '" aria-label="Referencia: ' + enAtributo(rotulo) + '"></button>');
+  }
+  return refs.length ? '<div class="lec-refs" role="group" aria-label="Referencias" data-lab="Referencias">' + refs.join('') + '</div>' : '';
+}
 /* Pie de la tarjeta con cuerpo de resumen. Todo botones VACÍOS (el rótulo va por
    `data-lab` y lo pinta el CSS): un nodo de texto aquí contaría para los subrayados. */
 function pieResumen(ctx, card, puntosHtml, visibleHtml){
-  const claves = card.artNums.filter(k => ctx.source && ctx.source[k] && ctx.source[k].paragraphs);
+  const claves = card.artNums.filter(k => tieneLiteral(ctx, k));
   const boton = (cls, ref, lab, aria) => '<button type="button" class="' + cls + '" data-ref="' + enAtributo(ref) + '"'
     + (lab != null ? ' data-lab="' + enAtributo(lab) + '"' : '') + ' aria-label="' + enAtributo(aria) + '" title="' + enAtributo(aria) + '"></button>';
   let h = boton('lec-lit', claves.length > 1 ? 'multi:' + claves.join('|') : claves[0], null, 'Ver el texto literal');
@@ -235,16 +253,32 @@ function pieResumen(ctx, card, puntosHtml, visibleHtml){
       + '</div>';
   }).join('');
   h += filas;
-  /* Referencias salientes de los apartados ocultos que no estén ya a la vista. */
-  const vistas = new Set(referenciasDe(visibleHtml).map(r => r[0]));
-  const refs = [];
-  for(const [clave, texto] of referenciasDe(puntosHtml)){
-    if(vistas.has(clave)) continue;
-    vistas.add(clave);
-    const rotulo = rotuloReferencia(ctx, clave, texto);
-    refs.push('<button type="button" class="ref-tag lec-ref" data-ref="' + clave + '" data-lab="' + enAtributo(rotulo) + '" aria-label="Referencia: ' + enAtributo(rotulo) + '"></button>');
-  }
-  if(refs.length) h += '<div class="lec-refs" role="group" aria-label="Referencias" data-lab="Referencias">' + refs.join('') + '</div>';
+  h += refsDelPie(ctx, puntosHtml, visibleHtml);
+  return '<div class="lec-pie">' + h + '</div>';
+}
+
+/* Pie de una tarjeta con desarrollo (`cuerpo: 'resumen-desarrollo'` sin texto literal). Botones
+   VACÍOS, como en `pieResumen`. `.lec-des` despliega y cierra los apartados (que están en el
+   `.puntos` de la propia tarjeta); `.lec-des-ap` los abre y va al apartado (`data-ir` = su id). */
+function pieDesarrollo(ctx, card, puntosHtml, visibleHtml){
+  const claves = card.artNums.filter(k => ctx.sections[k]);
+  const boton = (cls, lab, aria, extra) => '<button type="button" class="' + cls + '"' + (lab != null ? ' data-lab="' + enAtributo(lab) + '"' : '')
+    + ' aria-label="' + enAtributo(aria) + '" title="' + enAtributo(aria) + '"' + (extra || '') + '></button>';
+  let h = boton('lec-des', null, 'Ver el desarrollo', ' aria-expanded="false"');
+  h += claves.map(k => {
+    const aps = (ctx.sections[k] && ctx.sections[k].apartados) || [];
+    const lab = claves.length > 1 ? ctx.labelFor(k) : 'Por apartado';
+    if(!aps.length){
+      /* un punto de texto corrido: solo hace falta su acceso si hay varios artículos */
+      return claves.length < 2 ? '' : '<div class="lec-aps" role="group" data-lab="' + enAtributo(lab) + '" aria-label="Desarrollo: ' + enAtributo(ctx.labelFor(k)) + '">'
+        + boton('lec-des-ap', 'Ver', 'Ir a ' + ctx.labelFor(k) + ' en el desarrollo', ' data-ir="' + enAtributo(anchorId(k)) + '"') + '</div>';
+    }
+    if(aps.length < 2 && claves.length < 2) return '';
+    return '<div class="lec-aps" role="group" data-lab="' + enAtributo(lab) + '" aria-label="Desarrollo por apartado: ' + enAtributo(ctx.labelFor(k)) + '">'
+      + aps.map(ap => boton('lec-des-ap', ap.n, 'Ir a ' + ctx.labelFor(k) + ', apartado ' + plano(ap.n) + ', en el desarrollo', ' data-ir="' + enAtributo(anchorId(k, ap.n)) + '"')).join('')
+      + '</div>';
+  }).join('');
+  h += refsDelPie(ctx, puntosHtml, visibleHtml);
   return '<div class="lec-pie">' + h + '</div>';
 }
 
@@ -278,15 +312,20 @@ export function renderCard(ctx, card, cls, opts){
   }
   const lectura = variante === 'lectura';
   const unico = variante === 'texto-unico' || lectura;
-  let resumen = false, rastroCuerpo = '';
+  let resumen = false, desarrollo = false, rastroCuerpo = '';
   if(lectura){
     const cuerpo = card.cuerpo ?? (ctx.card && ctx.card.cuerpo);
     if(cuerpo != null && !CUERPOS.includes(cuerpo)){
       rastroCuerpo = ' data-cuerpo-invalido="' + enAtributo(typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo)) + '"';
-    } else if(cuerpo === 'resumen'){
-      const motivo = sinResumen(ctx, card);
+    } else if(cuerpo === 'resumen' || cuerpo === 'resumen-desarrollo'){
+      const motivo = sinResumen(ctx, card, cuerpo === 'resumen-desarrollo');
       if(motivo) rastroCuerpo = ' data-cuerpo-respaldo="' + motivo + '"';
-      else resumen = true;
+      else {
+        resumen = true;
+        /* 'resumen-desarrollo': la tarjeta con texto literal para todos sus artículos es de
+           resumen de siempre; la que no, enseña sus apartados bajo «Ver el desarrollo». */
+        desarrollo = cuerpo === 'resumen-desarrollo' && !card.artNums.filter(k => ctx.sections[k]).every(k => tieneLiteral(ctx, k));
+      }
     }
   }
   /* Tarjeta de respaldo en un TEMA de lectura: entra en el recorrido (índice, rastro,
@@ -307,7 +346,8 @@ export function renderCard(ctx, card, cls, opts){
   })).join('') : '';
   const detail = unico
     ? '<span class="u-compat" hidden><span class="chev">▸</span> ' + discLabel + '</span>'
-      + '<div class="puntos"' + (resumen ? ' hidden' : '') + '><div class="det-inner">' + filas + '</div></div>'
+      + '<div class="puntos"' + (resumen ? ' hidden' : '') + '><div class="det-inner">' + filas + '</div>'
+        + (desarrollo ? '<div class="lec-des-fin"><button type="button" class="lec-des" aria-expanded="false" aria-label="Cerrar el desarrollo" title="Cerrar el desarrollo"></button></div>' : '') + '</div>'
     : (hasDetail
       ? '<button class="disclosure"><span class="chev">▸</span> ' + discLabel + '</button><div class="det"><div class="det-inner">' + card.artNums.map(k => renderArtRow(ctx, k)).join('') + '</div></div>'
       : '');
@@ -361,9 +401,9 @@ export function renderCard(ctx, card, cls, opts){
     ? String(card.sig).replace(/^([A-Z]+)(?=\d)/, '<span class="sig-pref">$1</span>')
     : card.sig;
   const marca = unico
-    ? ' card--unico' + (lectura ? ' card--lectura' : '') + (resumen ? ' card--lec-resumen' : '') + '" data-mark-id="' + markIdAttr
+    ? ' card--unico' + (lectura ? ' card--lectura' : '') + (resumen ? ' card--lec-resumen' : '') + (desarrollo ? ' card--lec-desarrollo' : '') + '" data-mark-id="' + markIdAttr
       + '" data-variante="' + (lectura ? 'lectura' : 'texto-unico') + '"'
-      + (lectura ? ' data-nivel="' + nivel + '"' + (nivelMal ? ' data-nivel-invalido=""' : '') : '') + (resumen ? ' data-cuerpo="resumen"' : '') + rastroCuerpo + prio + rastros
+      + (lectura ? ' data-nivel="' + nivel + '"' + (nivelMal ? ' data-nivel-invalido=""' : '') : '') + (resumen ? ' data-cuerpo="' + (desarrollo ? 'resumen-desarrollo' : 'resumen') + '"' : '') + rastroCuerpo + prio + rastros
     : (respLectura ? ' card--lectura card--lec-resp' : '') + '" data-mark-id="' + markIdAttr + '"' + prio + rastros + varianteInvalida + (respaldo ? ' data-variante-respaldo="' + respaldo + '"' : '')
       + (respLectura ? ' data-nivel="' + nivel + '"' + (nivelMal ? ' data-nivel-invalido=""' : '') : '');
   return '<div class="node reveal"><div class="card ' + cls + marca + '>'
@@ -385,7 +425,8 @@ export function renderCard(ctx, card, cls, opts){
     + '</div>'
     + detail
     + (card.extra || '')
-    + (resumen ? pieResumen(ctx, card, filas, descHtml + trucoHtml + (card.extra || '')) : '')
+    + (desarrollo ? pieDesarrollo(ctx, card, filas, descHtml + trucoHtml + (card.extra || ''))
+      : resumen ? pieResumen(ctx, card, filas, descHtml + trucoHtml + (card.extra || '')) : '')
     + '</div></div>';
 }
 
