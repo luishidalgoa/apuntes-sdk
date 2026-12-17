@@ -333,6 +333,9 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
      quien llega de fuera (buscador, «Ir al tema», marcapáginas de la cabecera):
      se sube el título. Otro destino (un apartado) se centra. */
   const lec = card && card.classList.contains('card--lectura') ? card : null;
+  /* Un punto marcado «omitir» va plegado: quien llega a buscar algo suyo lo abre. Anterior,
+     Siguiente y el índice (flash:false) lo dejan plegado, que es para lo que se omite. */
+  if(lec && flash && lec.getAttribute('data-mark-level') === '-1') lec.classList.add('lec-abierta');
   /* Con cuerpo de resumen los apartados están ocultos: un ancla suya lleva a la tarjeta. Con
      desarrollo, toda ancla de dentro (buscador, enlace o referencia a la sección o a un
      apartado, marcapáginas) lo abre; el primer bloque se enseña desde el título y el resto,

@@ -693,3 +693,25 @@ li[data-ini][data-fin] > a{padding-right:56px !important}
   .card--lec-desarrollo > .puntos[hidden]{display:block !important}
   .lec-des-fin{display:none !important}
 }
+
+/* ---------- Puntos marcados «omitir»: plegados a una línea ----------
+   Solo en pantalla (en papel sale todo). Se abren con `.lec-abierta`. */
+.card.card--lectura .row1 > .lec-omit{display:none}
+@media screen{
+  .wrap.tema--lectura .card.card--lectura[data-mark-level="-1"]:not(.lec-abierta){
+    padding-top:10px;padding-bottom:10px;min-height:0;cursor:pointer}
+  .card.card--lectura[data-mark-level="-1"]:not(.lec-abierta) > :not(.card-head):not(.bm-tab):not(.note-panel),
+  .card.card--lectura[data-mark-level="-1"]:not(.lec-abierta) .card-head .body > :not(.row1):not(.note-panel){display:none !important}
+  .wrap.tema--lectura .card.card--lectura[data-mark-level="-1"]:not(.lec-abierta) .card-head{margin:0;padding-top:0;padding-bottom:0}
+  .wrap.tema--lectura .card.card--lectura[data-mark-level="-1"]:not(.lec-abierta) .row1{margin-top:0;margin-bottom:0}
+  .wrap.tema--lectura .card.card--lectura[data-mark-level="-1"]:not(.lec-abierta) .row1 > .name{
+    font-size:19px;line-height:1.35;font-weight:500;color:var(--ink-soft)}
+  .card.card--lectura[data-mark-level="-1"] .row1 > .lec-omit{display:inline-flex;order:11;flex:none;position:relative;
+    box-sizing:border-box;width:36px;height:36px;margin:-6px 0;padding:0;border:0;border-radius:3px;background:none;cursor:pointer;align-self:center}
+  .card.card--lectura .row1 > .lec-omit:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .card.card--lectura .row1 > .lec-omit::before{content:"";position:absolute;inset:8px;background:var(--mk,#2F6FB8);
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat}
+  .card.card--lectura.lec-abierta .row1 > .lec-omit::before{transform:rotate(180deg)}
+}
+@media screen and (max-width:859px){.card.card--lectura[data-mark-level="-1"] .row1 > .lec-omit{order:4}}

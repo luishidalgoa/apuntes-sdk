@@ -7,6 +7,10 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.22.0 — 2026-12-17
+
+- Vista de lectura: los puntos marcados «omitir» se pliegan a su título. Se abren con su flecha o tocando la fila, y solos al llegar desde el buscador o un enlace.
+
 ## v0.21.0 — buscador nuevo
 
 - **Buscador rehecho: encuentra lo que se busca y deja de mezclar.**
