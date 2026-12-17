@@ -7,7 +7,7 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
-## Sin publicar
+## v0.21.0 — buscador nuevo
 
 - **Buscador rehecho: encuentra lo que se busca y deja de mezclar.**
   - **Índice completo.** Cada punto lleva todo su texto (antes se cortaba a 700 caracteres):
