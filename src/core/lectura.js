@@ -299,6 +299,45 @@ export function mountLectura(root, tema, { signal } = {}){
       + '<button type="button" class="lec-t lec-t-ini" data-t="ini" aria-pressed="false" aria-label="Empiezo a estudiar aquí" title="Empiezo a estudiar aquí"></button>'
       + '<button type="button" class="lec-t lec-t-fin" data-t="fin" aria-pressed="false" aria-label="Termino de estudiar aquí" title="Termino de estudiar aquí"></button></span>');
   }
+  /* Puntos «omitir»: plegados a su título (lo hace el CSS por `data-mark-level`). El
+     usuario los abre con su botón o tocando la fila; al volver a omitir uno, se pliega. */
+  const rotularOmit = (c) => {
+    const b = c.querySelector('.lec-omit');
+    if(!b) return;
+    const abierta = c.classList.contains('lec-abierta');
+    const r = abierta ? 'Plegar este punto' : 'Abrir este punto';
+    b.setAttribute('aria-expanded', abierta ? 'true' : 'false');
+    b.setAttribute('aria-label', r); b.setAttribute('title', r);
+  };
+  for(const c of tarjetas){
+    const fila = c.querySelector('.row1');
+    if(!fila) continue;
+    fila.insertAdjacentHTML('beforeend', '<button type="button" class="lec-omit"></button>');
+    rotularOmit(c);
+  }
+  content.addEventListener('click', (e) => {
+    const c = e.target.closest('.card--lectura[data-mark-level="-1"]');
+    if(!c) return;
+    const boton = e.target.closest('.lec-omit');
+    if(!boton){
+      if(c.classList.contains('lec-abierta') || document.body.classList.contains('bookmark-placing')) return;
+      if(e.target.closest('button, a, [data-ref], abbr, input, textarea, .note-panel, .bm-tab')) return;
+    }
+    c.classList.toggle('lec-abierta');
+    rotularOmit(c);
+  }, { signal });
+  if(typeof MutationObserver !== 'undefined'){
+    const vigiaOmit = new MutationObserver((cambios) => {
+      for(const m of cambios){
+        const c = m.target;
+        if(!c.classList || !c.classList.contains('card--lectura')) continue;
+        if(m.attributeName === 'data-mark-level' && c.classList.contains('lec-abierta')) c.classList.remove('lec-abierta');
+        rotularOmit(c);
+      }
+    });
+    for(const c of tarjetas) vigiaOmit.observe(c, { attributes: true, attributeFilter: ['data-mark-level', 'class'] });
+    if(signal) signal.addEventListener('abort', () => vigiaOmit.disconnect());
+  }
   content.addEventListener('click', (e) => {
     const b = e.target.closest('.lec-t');
     if(!b) return;
