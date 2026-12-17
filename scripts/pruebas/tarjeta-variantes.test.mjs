@@ -1482,7 +1482,7 @@ seccion('P58 · desarrollo: subrayados guardados, buscador y glosario');
   ok(anclaDeResultado(d, 'ornitorrinco murcielago') === 'art-S-3', 'P58 varios términos: al apartado que más tiene, sin acentos');
   ok(anclaDeResultado(d, 'axolote') === 'art-W', 'P58 palabra en una sección sin apartados: a esa sección');
   ok(anclaDeResultado(d, 'jirafa') === d.anchor && anclaDeResultado(d, '') === d.anchor && anclaDeResultado(d, 'zzzz') === d.anchor, 'P58 palabra del desc, consulta vacía o sin coincidencia: el ancla de siempre');
-  ok(n && !n._sub && anclaDeResultado(n, 'murciélago') === n.anchor, 'P58 sin desarrollo el resultado no cambia');
+  ok(n && anclaDeResultado(n, 'Otro') === n.anchor && anclaDeResultado(n, 'murciélago') === 'art-S-3', 'P58 sin desarrollo también se llega al apartado, que está a la vista');
   ok(anclaDeResultado(null, 'x') === null, 'P58 sin entrada, sin ancla');
   invalidateIndex();
 }

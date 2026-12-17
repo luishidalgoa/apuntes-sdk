@@ -1077,6 +1077,7 @@ Si metes el `<button>` DENTRO de `.det`, queda **invisible** (el SDK colapsa
 | Síntoma | Causa | Arreglo |
 |---|---|---|
 | El tema no sale en el buscador | tarjetas con `.label` en vez de `.name` | usa el helper, o `.name` |
+| Un punto no sale al buscar lo que explica (`buscador-titulo`) | título que no dice de qué va («Qué es», «Para qué sirve») | nombra la cosa en el título: «Qué es un montículo» |
 | Una tarjeta no se puede priorizar / no sale en el plan | falta `data-mark-id` | añádelo (el helper lo pone) |
 | El plan de estudio muestra el punto sin número | número fuera de `.sig`/`.secn` | número en `.sig`, hermano de `.name` |
 | Las secciones no agrupan en el plan | `.band` **sin `id`** | pon `id` a cada banda |

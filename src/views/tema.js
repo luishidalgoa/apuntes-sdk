@@ -14,6 +14,7 @@ import { bindHighlighting, applyHighlightsInto, toggleHighlight, registerHighlig
 import { exportBackup, importBackup } from '../core/backup.js';
 import { registerLayer, registerExclusive } from '../core/modal-stack.js';
 import { openSearch, SEARCH_ICON } from '../core/search-ui.js';
+import { atajoBuscar } from '../core/atajo.js';
 import { mountResponsiveNav } from '../core/navbar.js';
 import { openExam } from './examen.js';
 import { openStudyPlan } from '../core/studyplan.js';
@@ -148,10 +149,10 @@ export const temaViewFactory = {
             <a class="btn ghost" href="${backHref}">${backLabel}</a>
             ${temasDropdownHtml(tema)}
           </div>
-          <button class="nav-search search-trigger" id="searchBtn" type="button" title="Buscar en el temario (⌘K / /)" aria-label="Buscar en el temario">
+          <button class="nav-search search-trigger" id="searchBtn" type="button" title="Buscar en el temario (${atajoBuscar()} o /)" aria-label="Buscar en el temario">
             <span class="hs-ico">${SEARCH_ICON}</span>
             <span class="hs-txt">Buscar en el temario…</span>
-            <span class="st-key">⌘K</span>
+            <span class="st-key">${atajoBuscar()}</span>
             <span class="nav-lab">Buscar</span>
           </button>
           <div class="nav-right">

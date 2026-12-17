@@ -70,11 +70,13 @@ const montar = (vista, route) => {
 };
 const materia = (id) => montar(materiaView, { name: 'materia', materiaId: id });
 const bookmarks = (m) => localStorage.setItem('tai-bookmarks', JSON.stringify(m));
+/* El atajo del buscador depende del teclado de quien lo mira: en la instantánea, siempre el mismo. */
+const sinAtajo = (h) => h.replace(/(?:Ctrl|⌘)(?:\u00a0|&nbsp;|&#160;)K/g, '⌘K');
 const foto = () => {
   const s = {};
-  s['materia:tec'] = materia('tec').root.innerHTML;
-  s['materia:leg'] = materia('leg').root.innerHTML;
-  s['portada'] = montar(temarioView, { name: 'hub' }).root.innerHTML;
+  s['materia:tec'] = sinAtajo(materia('tec').root.innerHTML);
+  s['materia:leg'] = sinAtajo(materia('leg').root.innerHTML);
+  s['portada'] = sinAtajo(montar(temarioView, { name: 'hub' }).root.innerHTML);
   return s;
 };
 
@@ -101,7 +103,7 @@ const PORTADAS = { a: '<svg viewBox="0 0 120 100" data-de="mapa"><circle cx="5" 
 setConfig({ ...BASE, estanteria: { portadas: PORTADAS } });
 
 seccion('E2 · con la opción: la portada #/ no cambia');
-ok(montar(temarioView, { name: 'hub' }).root.innerHTML === SNAP.portada, 'E2 la portada #/ ha cambiado');
+ok(sinAtajo(montar(temarioView, { name: 'hub' }).root.innerHTML) === SNAP.portada, 'E2 la portada #/ ha cambiado');
 
 seccion('E3 · estructura: barra, baldas por bloque y librillos');
 {

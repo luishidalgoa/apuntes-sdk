@@ -265,13 +265,68 @@ export function setDesarrollo(card, abierto){
 }
 
 /* ---------- salto a un ancla (modo Saltar, deep-links, preview) ---------- */
+/* Quien navega a un ancla puede decir qué párrafo busca: si está dentro de un desplegable
+   cerrado, al llegar se abre y se lleva a él; y si está a la vista pero tan abajo en una tarjeta
+   larga que no cabe en la pantalla, se baja hasta él. Vale para el siguiente salto a ese ancla. */
+let alLlegar = null;
+export function buscaAlLlegar(id, parrafo){ alLlegar = id && parrafo ? { id, parrafo } : null; }
+
+const sinHuecos = (s) => String(s || '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/* El elemento que guarda ese párrafo dentro de un desplegable cerrado, o null si está a la vista. */
+function enDesplegable(el, parrafo){
+  const p = sinHuecos(parrafo), raiz = el.closest('.card') || el;
+  if(!p) return null;
+  const busca = (donde) => [...donde.querySelectorAll('details:not([open])')].filter(d => sinHuecos(d.textContent).includes(p)).pop() || null;
+  const d = busca(raiz);
+  const baja = (x) => { for(let h; (h = [...x.children].find(c => sinHuecos(c.textContent).includes(p))); ) x = h; return x; };
+  if(!d){                                                     // lo que va suelto tras una banda no está dentro de ella
+    const lejos = p.length > 20 ? busca(document) : null;
+    return lejos && baja(lejos);
+  }
+  let fuera = d;
+  for(let x = d.parentElement; x && x !== raiz; x = x.parentElement) if(x.matches('details:not([open])')) fuera = x;
+  return sinHuecos(raiz.textContent).replace(sinHuecos(fuera.textContent), ' ').includes(p) ? null : baja(d);     // o también está a la vista
+}
+/* El elemento más pequeño de la tarjeta que guarda ese párrafo, si se ve; o null. */
+function dondeEsta(el, parrafo){
+  const p = sinHuecos(parrafo);
+  let x = el.closest('.card') || el;
+  if(p.length < 12 || !sinHuecos(x.textContent).includes(p)) return null;
+  for(let h; (h = [...x.children].find(c => sinHuecos(c.textContent).includes(p))); ) x = h;
+  return x.closest('[hidden], details:not([open])') ? null : x;
+}
+/* Las láminas de un desplegable recién abierto llegan después y empujan el párrafo: se vuelve
+   a él mientras cargan, salvo que ya se haya tocado la página. */
+function trasLasImagenes(caja, vuelve){
+  const imgs = [...caja.querySelectorAll('img')].filter(i => !i.complete), gestos = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+  if(!imgs.length) return;
+  const para = () => { imgs.forEach(i => i.removeEventListener('load', vuelve)); gestos.forEach(g => window.removeEventListener(g, para)); };
+  imgs.forEach(i => i.addEventListener('load', vuelve));
+  gestos.forEach(g => window.addEventListener(g, para, { passive: true }));
+  setTimeout(para, 4000);
+}
+/* Hasta dónde tapa la cabecera fija que haya arriba (la barra o el rastro, según la vista). */
+function tapaArriba(){
+  let y = 0;
+  document.querySelectorAll('.controls, .lec-rastro').forEach(b => {
+    const r = b.getBoundingClientRect(), pos = getComputedStyle(b).position;
+    if((pos === 'fixed' || pos === 'sticky') && r.height && r.top >= -1 && r.top < window.innerHeight / 3 && r.bottom > y) y = r.bottom;
+  });
+  return y;
+}
 export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
   // Por id de elemento (art-blocks, apartados, bandas) o, si no, por data-mark-id
   // (las tarjetas usan data-mark-id, no id) — así el Plan de estudio navega a ellas.
   const esc = (window.CSS && CSS.escape) ? CSS.escape(id) : String(id).replace(/["\\]/g, '\\$&');
   const el = document.getElementById(id) || document.querySelector('[data-mark-id="' + esc + '"]');
   if(!el) return false;
-  const card = el.closest('.card');
+  const parrafo = alLlegar && alLlegar.id === id ? alLlegar.parrafo : '';
+  const busca = parrafo ? enDesplegable(el, parrafo) : null;
+  alLlegar = null;
+  /* Un destino dentro de un desplegable cerrado no se vería. */
+  const dentro = busca || el;
+  for(let d = dentro.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+  const card = dentro.closest('.card');
   const det = card ? card.querySelector('.det, .arts-list') : null;
   const wasClosed = card && !card.classList.contains('open');
   /* Vista de lectura. El primer bloque con id de la tarjeta ES la tarjeta para
@@ -283,13 +338,29 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
      apartado, marcapáginas) lo abre; el primer bloque se enseña desde el título y el resto,
      centrado. Llegar a la tarjeta por su `data-mark-id` (índice, rastro) no lo abre. */
   const desarrollo = !!lec && lec.classList.contains('card--lec-desarrollo');
-  if(desarrollo && el.closest('.puntos[hidden]')) setDesarrollo(lec, true);
-  const tapado = !desarrollo && !!lec && lec.classList.contains('card--lec-resumen') && !!el.closest('.puntos[hidden]');
+  if(desarrollo && dentro.closest('.puntos[hidden]')) setDesarrollo(lec, true);
+  const tapado = !desarrollo && !!lec && lec.classList.contains('card--lec-resumen') && !!dentro.closest('.puntos[hidden]');
   const aTarjeta = !!lec && (el === lec || tapado || el === lec.querySelector('.puntos [id]'));
-  const destino = aTarjeta ? lec : el;
+  const destino = busca && !tapado ? busca : aTarjeta || tapado ? lec : el;
   if(saveReturn) lastScrollY = window.scrollY;
+  const lleva = () => {
+    /* Centrar algo más alto que la ventana enseñaría su mitad: se enseña desde arriba. */
+    const alto = destino.offsetHeight > window.innerHeight * .7;
+    destino.scrollIntoView({ behavior: 'instant', block: destino === lec || alto ? 'start' : 'center' });
+    if(alto){
+      const falta = tapaArriba() + 8 - destino.getBoundingClientRect().top;
+      if(falta > 0) window.scrollBy({ top: -falta, behavior: 'instant' });
+    }
+    /* La frase buscada, si ha quedado fuera de la pantalla (o bajo la barra de abajo). */
+    const frase = !busca && parrafo && destino.getBoundingClientRect ? dondeEsta(el, parrafo) : null;
+    if(frase && frase !== destino){
+      const r = frase.getBoundingClientRect();
+      if((r.width || r.height) && (r.bottom > window.innerHeight - 72 || r.top < tapaArriba())) frase.scrollIntoView({ behavior: 'instant', block: r.height > window.innerHeight * .7 ? 'start' : 'center' });
+    }
+  };
   const doScroll = () => {
-    destino.scrollIntoView({ behavior: 'instant', block: destino === lec ? 'start' : 'center' });
+    lleva();
+    if(busca) trasLasImagenes(busca.closest('details'), lleva);
     if(!flash) return;
     const flashEl = destino.closest('.art-block') || destino;
     flashEl.classList.add('flash');

@@ -7,6 +7,69 @@ Cómo consume una app una versión (en su `package.json`):
 `"apuntes-sdk": "git+https://github.com/luishidalgoa/apuntes-sdk.git#vX.Y.Z"`
 (el lockfile debe quedar en `git+https`, no `git+ssh`, para el `npm ci` de Vercel).
 
+## v0.21.0 — buscador nuevo
+
+- **Buscador rehecho: encuentra lo que se busca y deja de mezclar.**
+  - **Índice completo.** Cada punto lleva todo su texto (antes se cortaba a 700 caracteres):
+    desarrollo, tablas, chuletas, rótulos de figuras, código y el texto literal de `engine.source`.
+    Cada frase recuerda su apartado, y ahí lleva el resultado. El propio tema también sale.
+  - **Palabras enteras.** «IP» ya no sale en «participar» o «principio». Valen singular, plural y
+    género, y solo la última palabra puede ir a medias. Han de estar todas; si ningún punto las
+    tiene, se quitan las que menos dicen y se avisa de cuál falta. Las erratas se corrigen solo si la
+    palabra no existe en el temario, con un botón para buscarla tal cual; si hay varias
+    correcciones posibles, gana la que casa con el resto de lo escrito.
+  - **Artículos, números y signos**: «art 14», «artículo 12» dentro de «Arts. 9–15», «4.3.1»,
+    «39/2015», «RAID 5», «C#», «:hover», «aria-label», «===», «&&», «32x26», «O(n²)» (también
+    «O(n^2)»), «quicksort» por «Quick Sort». Siglas por el glosario de los temas.
+  - **Cada artículo, con su norma.** En un tema con varias leyes, «artículo 14 ley 4/2023» da el de
+    esa ley, y el nombre entero de una norma lleva a su apartado.
+  - **Preguntas.** Un punto que tiene todas las palabras por casualidad ya no esconde a los que
+    responden; tampoco en lo que recibe la IA.
+  - **Ventana por temas**, con tres resultados de cada uno y «Ver N más». Si estás leyendo un tema,
+    sus buenos resultados van primero, bajo «En este tema». Si en la materia no hay nada y fuera sí,
+    se dice y se ofrece. La frase enseñada es la que contiene lo buscado. Mientras se escribe, la
+    lista no se vacía por una palabra a medias. «Ver más» ya no borra la respuesta de la IA.
+  - **Primero, el sitio que trata de lo buscado.** Un tema o un apartado va delante si se titula así
+    o si lo buscado se concentra en él, y detrás quedan los que solo lo mencionan. El apartado que
+    se titula como lo buscado se ve entre los tres primeros de su tema.
+  - **«Tipos de…», «ventajas de…», «ejemplo de…»** ayudan a ordenar, pero no se exigen si queda otra
+    palabra con contenido («tipos de join»). Si son lo único que se busca, cuentan.
+  - **«Ventajas de X» da el punto que se titula «Ventajas» dentro de X**, aunque su texto no
+    repita la palabra: basta con que esté en el título de su apartado. Lo demás que solo habla de
+    X queda tras «Ver más».
+  - **Siglas dobladas** («CCAA», «RRHH») solo por dos palabras que el temario escribe juntas y en
+    plural: «control de acceso» ya no es «CCAA». La sigla de una norma («LOPD») lleva también al
+    apartado que la desarrolla con otro nombre («LO 3/2018 · Protección de datos»).
+  - **«Ver más» llega a todo**: pocos resultados de entrada, y detrás todos los puntos que tienen
+    todas las palabras.
+  - **Al llegar**: si lo buscado está en un desplegable cerrado, se abre y se va a la frase. En
+    móvil, un punto más alto que la pantalla ya no empieza tapado por la cabecera.
+  - Para el lector de pantalla, la lista solo contiene resultados, y consta si está abierta.
+  - **Busca desde el principio.** Preparar el índice ya no congela la página: va a trozos, y
+    mientras tanto se busca en los temas ya leídos, con el aviso «Buscando también en los demás
+    temas…». Se leen antes el tema abierto, los que traen lo buscado y los de su materia. Al
+    completarse la lista no se mueven ni la fila marcada ni el desplazamiento. Como ahora lee todo
+    el texto, en un equipo muy lento tarda más que antes en terminar.
+  - **Lo que ya se sabe se dice sin esperar al final.** Leída la materia, si no lo tiene y fuera sí,
+    se avisa ya. Una errata o una palabra que falta se resuelven con lo leído y se dice que es «de
+    momento», salvo que quede por leer un tema que trae lo buscado.
+  - **Abrir la ventana dentro de un tema largo ya no tarda segundos**: la página se fija con el
+    estilo del propio `body` (sin la clase `search-open`, que obligaba a repasar todo el tema) y se
+    guarda el hueco de la barra de desplazamiento.
+  - Al llegar a un punto largo, si la frase buscada queda fuera de la pantalla, se baja hasta ella.
+  - Lo que se teclea justo después de abrir la ventana ya no se pierde en un equipo lento.
+  - El atajo se lee «Ctrl K» en Windows y Linux y «⌘ K» en un Mac, sin que se monten los signos.
+- **`verify` avisa de lo que no se encuentra**: `buscador-titulo`, `buscador-sin-destino` y
+  `buscador-sin-indexar`. Son avisos, no errores. Suma unos segundos a la comprobación.
+- API: nueva `buscar()`; `buildIndex`, `warmIndex`, `invalidateIndex` y `searchContent` siguen igual.
+  `buscar` devuelve también `resto` (lo que hay tras «Ver más») y con `parcial: true` busca en lo ya
+  leído (`provisional: true` si lo que da es lo más parecido de momento). `warmIndex` admite una función a la que avisar al acabar y otra a la que avisar tras cada tema. Las entradas ya no tienen `_sub` ni
+  `_vis` (eran internos).
+- Enlaces a un ancla con espacios o signos: el router los descodifica. `revealAnchor` abre el
+  desplegable (`<details>`) que tape el destino, y lo que es más alto que la ventana se enseña desde
+  arriba en vez de centrado.
+- Prueba nueva: `scripts/pruebas/buscador.test.mjs`.
+
 ## v0.20.0 — navbar de escritorio en una sola barra
 
 - **Vista de lectura, escritorio: una sola cabecera.** Desde 1100 px la barra de navegación y la
