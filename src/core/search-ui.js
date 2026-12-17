@@ -112,12 +112,31 @@ export function mountSearch(app){
 
 function isTyping(el){ return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable); }
 
+/* Con el buscador abierto la página de debajo no se desplaza. Se hace con el estilo del propio
+   `body`, no con una clase: cambiarle una clase obliga al navegador a repasar el estilo de todo
+   el tema, que en uno largo y un equipo lento son segundos antes de ver la ventana (y otros
+   tantos al cerrarla). Y se guarda el hueco de la barra de desplazamiento, para que nada cambie
+   de ancho ni se recoloque. */
+let paginaAntes = null;
+function fijaPagina(si){
+  const b = document.body.style;
+  if(si){
+    if(paginaAntes) return;
+    const barra = window.innerWidth - document.documentElement.clientWidth;
+    paginaAntes = [b.overflow, b.paddingRight];
+    b.overflow = 'hidden';
+    if(barra > 0) b.paddingRight = barra + 'px';
+  } else if(!si && paginaAntes){
+    [b.overflow, b.paddingRight] = paginaAntes;
+    paginaAntes = null;
+  }
+}
 export function openSearch(){
   if(!overlay || !overlay.hidden) return;
   scopeMateria = currentMateria();
   scopeActive = !!scopeMateria;        // dentro de una materia → acota por defecto
   overlay.hidden = false;
-  document.body.classList.add('search-open');
+  fijaPagina(true);
   input.value = '';
   tal = false; ia = null;
   runQuery('');
@@ -127,7 +146,7 @@ export function closeSearch(){
   if(!overlay || overlay.hidden) return;
   overlay.hidden = true;
   sinPrisa(alAcabar);
-  document.body.classList.remove('search-open');
+  fijaPagina(false);
 }
 export function toggleSearch(){ overlay && overlay.hidden ? openSearch() : closeSearch(); }
 
@@ -197,10 +216,14 @@ function completa(){
   const t = ahora(), antes = grupos, fila = filas()[activeIdx];
   const r = fila && fila.dataset.r !== undefined ? grupos[+fila.dataset.g].rs[+fila.dataset.r].e : null;
   const mas = fila && fila.dataset.mas;
+  const era = deQue(res);
   res = buscar(lastQuery, opciones());
   if(!res.parcial && !grupos.length) return runQuery(input.value);
   grupos = porTema(res);
+  /* Lo que se enseñaba era lo más parecido de momento y ya no es eso lo que sale: se empieza de nuevo. */
+  if(deQue(res) !== era){ tocado = false; abiertos = new Set(); todosLosTemas = false; detalles = new Map(); }
   if(!tocado || !antes.length){
+    temasVistos = 0;                                     // sin tocar, la lista es la de ahora: no arrastra temas de antes
     render(lastQuery);
     activeIdx = grupos.length ? 0 : -1;
     paintActive();
@@ -230,6 +253,8 @@ function completa(){
   }
   pintado = ahora(); costo = pintado - t;
 }
+/* De qué son los resultados: de lo buscado, de una corrección o de quitar palabras. */
+const deQue = (x) => x ? [x.correccion ? x.correccion.a : '', x.faltan.join(' '), x.fuera ? 1 : 0].join('\u0001') : '';
 const aLaVista = (f) => { const a = f.getBoundingClientRect(), b = resultsEl.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom; };
 
 /* Pinta: lo que va antes de la lista y la lista. */
@@ -343,17 +368,18 @@ function pintaRespuesta(){
 /* Lo que hay que saber antes de leer los resultados: si se ha corregido una errata, si falta
    alguna palabra o si lo buscado solo está fuera de la materia. */
 function avisoHtml(q){
-  if(res.correccion) return `<div class="sr-aviso"><span>«${esc(res.correccion.de)}» no está en el temario. Buscando <b>${esc(res.correccion.a)}</b>.</span>
+  /* A medias, lo que se da es lo más parecido de momento: se dice así, sin darlo por perdido. */
+  if(res.correccion) return `<div class="sr-aviso"><span>${res.parcial ? `«${esc(res.correccion.de)}» no aparece de momento. Mientras se lee el resto, se busca` : `«${esc(res.correccion.de)}» no está en el temario. Buscando`} <b>${esc(res.correccion.a)}</b>.</span>
     <button class="sr-scope-btn" data-tal type="button">Buscar «${esc(res.correccion.de)}» tal cual</button></div>`;
-  if(res.resultados.length && res.faltan.length) return `<div class="sr-aviso"><span>Ningún punto tiene todas las palabras. ${res.faltan.length > 1 ? 'Estos no tienen' : 'A estos les falta'} ${comillas(res.faltan)}.</span></div>`;
-  if(!res.resultados.length && res.fuera && scopeMateria) return `<div class="sr-empty">En ${esc(scopeMateria.label)} no hay nada para «${esc(q)}».<br>En el resto del temario, sí: ${cuantos(res.fuera, 'resultado', 'resultados')}.
+  if(res.resultados.length && res.faltan.length) return `<div class="sr-aviso"><span>${res.parcial ? 'De momento, ningún punto' : 'Ningún punto'} tiene todas las palabras. ${res.faltan.length > 1 ? 'Estos no tienen' : 'A estos les falta'} ${comillas(res.faltan)}.</span></div>`;
+  if(!res.resultados.length && res.fuera && scopeMateria) return `<div class="sr-empty">En ${esc(scopeMateria.label)} no hay nada para «${esc(q)}».<br>En el resto del temario, sí${res.parcial ? '' : ': ' + cuantos(res.fuera, 'resultado', 'resultados')}.
     <div class="sr-fuera"><button class="sr-ask-btn" data-scope="all" type="button">Buscar en todo el temario</button></div></div>`;
   return '';
 }
 
 function render(q){
   const scope = scopeChipHtml();
-  sigueEl.hidden = !(res && res.parcial && grupos.length);
+  sigueEl.hidden = !(res && res.parcial && (grupos.length || res.fuera));
   if(!res){
     pinta(scope + '<div class="sr-empty">Escribe al menos 2 letras. Busca por <b>concepto</b> (Dijkstra, montículo), por <b>número de punto</b> (4.3.1), por <b>artículo</b> (art. 14), o haz una <b>pregunta</b> y deja que la IA te lleve al punto.</div>');
     estadoEl.textContent = '';
@@ -367,7 +393,7 @@ function render(q){
       estadoEl.textContent = '';
       return;
     }
-    if(res.parcial){
+    if(res.parcial && !res.fuera){
       pinta(scope + ask + `<div class="sr-empty">Buscando en el temario… ${temasLeidos().join(' de ')} temas.</div>`);
       estadoEl.textContent = 'Buscando en el temario';
       return;
@@ -396,7 +422,7 @@ function render(q){
   const temasMas = grupos.length - vistos.length;
   pinta(scope + ask + aviso, html + (temasMas > 0 ? boton('*', `Ver ${cuantos(temasMas, 'tema más', 'temas más')}`) : ''));
   if(res.parcial){ estadoEl.textContent = 'Ya hay resultados. Buscando también en los demás temas'; return; }
-  estadoEl.textContent = cuantos(res.resultados.length, 'resultado', 'resultados') + ' en ' + cuantos(conBuenos, 'tema', 'temas')
+  estadoEl.textContent = cuantos(res.resultados.length, 'resultado', 'resultados') + ' en ' + cuantos(new Set(res.resultados.map(r => r.e.temaId)).size, 'tema', 'temas')
     + (res.resto.length ? ', y ' + res.resto.length + ' más con «Ver más»' : '')
     + (res.correccion ? '. Buscando ' + res.correccion.a : '') + (res.faltan.length ? '. Falta ' + res.faltan.join(', ') : '');
 }

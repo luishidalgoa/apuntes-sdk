@@ -455,6 +455,8 @@ figuras, código) y el texto de `engine.source`, aunque no esté a la vista.
   menos dicen y avisa de cuál falta; si no queda nada razonable, «Sin resultados».
 - Las palabras de acompañamiento («tipos de…», «concepto», «ventajas»,
   «ejemplo»…) ayudan a ordenar, pero no se exigen si hay otra con contenido.
+- «Ventajas de X» da el punto titulado «Ventajas» que cuelga del apartado o la
+  banda «X»: el título del apartado cuenta como si estuviera en el punto.
 - Pesan más el número y el título, luego las negritas, luego el texto. El nombre
   del tema no hace salir todos sus puntos: sale el tema.
 - Va primero el sitio que **trata** de lo buscado: el tema o el apartado que se

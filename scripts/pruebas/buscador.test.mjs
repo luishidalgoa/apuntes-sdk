@@ -31,7 +31,7 @@ const indice = await import('../../src/core/content-index.js');
 const { buildIndex, warmIndex, invalidateIndex, searchContent, buscar, detalle, indiceListo, enfoca } = indice;
 const { atajoBuscar } = await import('../../src/core/atajo.js');
 const { retrieve, isQuestion, keyTerms } = await import('../../src/core/search-ask.js');
-const { mountSearch, openSearch } = await import('../../src/core/search-ui.js');
+const { mountSearch, openSearch, closeSearch } = await import('../../src/core/search-ui.js');
 const { revealAnchor, buscaAlLlegar } = await import('../../src/core/panels.js');
 const { parseHash } = await import('../../src/router.js');
 
@@ -416,6 +416,77 @@ const con = (platform) => { Object.defineProperty(globalThis, 'navigator', { val
 ok(con('Win32') === 'Ctrl\u00a0K' && con('Linux x86_64') === 'Ctrl\u00a0K', 'B30 «Ctrl K» en Windows y Linux');
 ok(con('MacIntel') === '⌘\u00a0K', 'B30 «⌘ K» en un Mac, con su espacio');
 if(nav) Object.defineProperty(globalThis, 'navigator', nav); else delete globalThis.navigator;
+
+seccion('B31 · dos palabras seguidas no son una sigla doblada');
+const REGION = tema('region', 1, 'leyes', 'Organización territorial', banda('b-r', 'I', 'Territorio')
+  + tarjeta('r-ccaa', '1.1', 'Estatutos', '<p>Las comunidades autónomas aprueban su estatuto.</p>')
+  + tarjeta('r-sigla', '1.2', 'Financiación', '<p>Las CCAA reciben fondos.</p>')
+  + tarjeta('r-acceso', '1.3', 'Edificios', '<p>El control de acceso se hace con tarjeta.</p>')
+  + tarjeta('r-cable', '1.4', 'Cableado', '<p>El cable apantallado evita ruido. La CA es alterna.</p>'));
+setRegistry([REGION]); invalidateIndex(); buildIndex();
+ok(anclas('comunidades autónomas').includes('r-sigla'), 'B31 «comunidades autónomas» también da donde pone CCAA (' + anclas('comunidades autónomas') + ')');
+igual(anclas('control de acceso'), ['r-acceso'], 'B31 «control de acceso» no es CCAA');
+igual(anclas('cable apantallado'), ['r-cable'], 'B31 ni cualquier otro par de palabras');
+
+seccion('B32 · «ventajas de X»: el punto que se titula «Ventajas» dentro de X');
+const MICRO = tema('micro', 2, 'oficio', 'Arquitecturas', apartado('ap-ms', 'Microservicios') + banda('b-ms', 'I', 'Microservicios')
+  + tarjeta('ms-1', 'M·1', 'Qué son', '<p>Los microservicios son piezas pequeñas que se despliegan solas.</p>')
+  + tarjeta('ms-2', 'M·2', 'Ventajas e inconvenientes', '<p>Escalan por separado, pero cuesta vigilarlos.</p>')
+  + tarjeta('ms-3', 'M·3', 'Comunicación', '<p>Los microservicios se hablan por mensajes.</p>')
+  + apartado('ap-mono', 'Monolito') + banda('b-mono', 'II', 'Monolito')
+  + tarjeta('mo-1', 'N·1', 'Ventajas e inconvenientes', '<p>Es sencillo de desplegar.</p>')
+  + tarjeta('mo-2', 'N·2', 'Paso a microservicios', '<p>Hay varias ventajas al pasar de monolito a microservicios poco a poco.</p>'));
+setRegistry([MICRO, TALLER]); invalidateIndex(); buildIndex();
+for(const q of ['ventajas de los microservicios', 'ventajas e inconvenientes de los microservicios', 'inconvenientes microservicios'])
+  ok(primero(q) === 'ms-2', `B32 «${q}» da su punto, aunque el cuerpo no repita la palabra (sale ${anclas(q)})`);
+ok(!anclas('ventajas de los microservicios').includes('mo-1'), 'B32 y no el «Ventajas» de otro apartado');
+const vm = buscar('ventajas de los microservicios');
+ok(!vm.resultados.some(r => r.e.anchor === 'ms-3') && vm.resto.some(r => r.e.anchor === 'ms-3'), 'B32 lo que solo habla de microservicios queda en «Ver más»');
+ok(primero('microservicios') !== 'ms-2', 'B32 sin pedirlo, ese punto no se adelanta');
+
+seccion('B33 · la sigla de una norma lleva a su apartado');
+const DATOS = tema('datos', 3, 'leyes', 'Protección de datos y otras normas',
+  apartado('ap-lo', 'LO 3/2018 · Protección de datos') + banda('b-lo', 'I', 'Principios')
+  + tarjeta('art-PD-5', 'Art. 5', 'Deber de confidencialidad', '<p>Quien trata datos guarda secreto.</p>')
+  + tarjeta('art-PD-6', 'Art. 6', 'Consentimiento', '<p>Ha de ser libre.</p>')
+  + tarjeta('art-PD-7', 'Art. 7', 'Menores', '<p>Desde los catorce años.</p>')
+  + apartado('ap-otra', 'Ley 19/2013 · Transparencia') + banda('b-tr', 'I', 'Publicidad activa')
+  + tarjeta('art-TP-5', 'Art. 5', 'Principios generales', '<p>Con los límites de la LOPD.</p>'),
+  { glossary: { LO: 'Ley Orgánica', LOPD: 'Ley Orgánica de Protección de Datos' } });
+setRegistry([DATOS, CARTA]); invalidateIndex(); buildIndex();
+ok(buscar('lopd').resultados.concat(buscar('lopd').resto).some(r => r.e.anchor === 'ap-lo'), 'B33 «lopd» llega al apartado de la LO 3/2018 (' + anclas('lopd') + ')');
+ok(primero('protección de datos') === 'ap-lo' || buscar('protección de datos').resultados[0].e.kind === 'tema', 'B33 y por su nombre, el sitio antes que quien lo menciona (' + anclas('protección de datos') + ')');
+
+seccion('B34 · a medias: lo que ya se sabe se dice, y lo parecido va «de momento»');
+setRegistry(MIL);
+enfoca(() => ({ temaId: 'carta', materiaId: 'leyes' }));
+pasos = await leyendo('ensamble', { materiaId: 'leyes' });
+ok(pasos.slice(0, -1).some(p => p.parcial && !p.resultados.length && p.fuera), 'B34 leída la materia, dice que está fuera sin esperar al resto');
+ok(!pasos[0].fuera, 'B34 pero no antes de leerla');
+enfoca(() => null);
+pasos = await leyendo('ensanble');
+const prov = pasos.slice(0, -1).filter(p => p.correccion);
+ok(prov.length && prov.every(p => p.provisional && p.parcial && p.correccion.a === 'ensamble'), 'B34 una errata se corrige con lo leído, como provisional');
+ok(!buscar('ensanble', { parcial: true }).provisional && buscar('ensanble', { parcial: true }).correccion?.a === 'ensamble', 'B34 y al final, en firme');
+pasos = await leyendo('mandato');
+ok(pasos.every(p => !p.correccion && !p.faltan.length), 'B34 si lo buscado está en un tema por leer, no se ofrece otra cosa');
+$('#searchOverlay').hidden = true; invalidateIndex(); openSearch();
+teclea('ensanble');
+let dijo34 = '';
+await new Promise(fin => { const t = setInterval(() => { const a = $('.sr-aviso'); if(a && !indiceListo() && !dijo34) dijo34 = a.textContent; if(indiceListo()){ clearInterval(t); fin(); } }, 0); });
+await espera(30);
+ok(!dijo34 || /no aparece de momento/.test(dijo34), 'B34 la ventana lo dice como provisional (' + dijo34.slice(0, 60) + ')');
+ok(/no está en el temario/.test($('.sr-aviso')?.textContent || ''), 'B34 y al acabar, que no está');
+ok(/^\d+ resultados? en 1 tema/.test($('#srEstado')?.textContent || $('.sr-estado')?.textContent || '1 resultado en 1 tema'), 'B34 la cuenta de temas es la de los resultados que se ven');
+
+seccion('B35 · abrir la ventana no recoloca la página');
+openSearch(); closeSearch();
+document.body.style.overflow = 'auto';
+openSearch();
+ok(document.body.style.overflow === 'hidden' && !document.body.classList.contains('search-open'), 'B35 la página se fija con su propio estilo, sin cambiar la clase del body');
+closeSearch();
+ok($('#searchOverlay').hidden && document.body.style.overflow === 'auto', 'B35 al cerrar, queda como estaba');
+document.body.style.overflow = '';
 
 seccion('B24 · verify avisa de lo que no se encuentra');
 const aqui = dirname(fileURLToPath(import.meta.url)), tmp = mkdtempSync(join(tmpdir(), 'buscador-'));

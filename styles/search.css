@@ -1,6 +1,5 @@
 /* Buscador global (overlay tipo paleta de comandos). Genérico del SDK; usa solo
    tokens base (paper/ink/line/shadow) para valer en cualquier app. */
-body.search-open{ overflow:hidden; }
 
 .search-overlay{
   position:fixed; inset:0; z-index:1200;

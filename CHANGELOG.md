@@ -34,6 +34,12 @@ Cómo consume una app una versión (en su `package.json`):
     se titula como lo buscado se ve entre los tres primeros de su tema.
   - **«Tipos de…», «ventajas de…», «ejemplo de…»** ayudan a ordenar, pero no se exigen si queda otra
     palabra con contenido («tipos de join»). Si son lo único que se busca, cuentan.
+  - **«Ventajas de X» da el punto que se titula «Ventajas» dentro de X**, aunque su texto no
+    repita la palabra: basta con que esté en el título de su apartado. Lo demás que solo habla de
+    X queda tras «Ver más».
+  - **Siglas dobladas** («CCAA», «RRHH») solo por dos palabras que el temario escribe juntas y en
+    plural: «control de acceso» ya no es «CCAA». La sigla de una norma («LOPD») lleva también al
+    apartado que la desarrolla con otro nombre («LO 3/2018 · Protección de datos»).
   - **«Ver más» llega a todo**: pocos resultados de entrada, y detrás todos los puntos que tienen
     todas las palabras.
   - **Al llegar**: si lo buscado está en un desplegable cerrado, se abre y se va a la frase. En
@@ -44,13 +50,20 @@ Cómo consume una app una versión (en su `package.json`):
     temas…». Se leen antes el tema abierto, los que traen lo buscado y los de su materia. Al
     completarse la lista no se mueven ni la fila marcada ni el desplazamiento. Como ahora lee todo
     el texto, en un equipo muy lento tarda más que antes en terminar.
+  - **Lo que ya se sabe se dice sin esperar al final.** Leída la materia, si no lo tiene y fuera sí,
+    se avisa ya. Una errata o una palabra que falta se resuelven con lo leído y se dice que es «de
+    momento», salvo que quede por leer un tema que trae lo buscado.
+  - **Abrir la ventana dentro de un tema largo ya no tarda segundos**: la página se fija con el
+    estilo del propio `body` (sin la clase `search-open`, que obligaba a repasar todo el tema) y se
+    guarda el hueco de la barra de desplazamiento.
+  - Al llegar a un punto largo, si la frase buscada queda fuera de la pantalla, se baja hasta ella.
   - Lo que se teclea justo después de abrir la ventana ya no se pierde en un equipo lento.
   - El atajo se lee «Ctrl K» en Windows y Linux y «⌘ K» en un Mac, sin que se monten los signos.
 - **`verify` avisa de lo que no se encuentra**: `buscador-titulo`, `buscador-sin-destino` y
   `buscador-sin-indexar`. Son avisos, no errores. Suma unos segundos a la comprobación.
 - API: nueva `buscar()`; `buildIndex`, `warmIndex`, `invalidateIndex` y `searchContent` siguen igual.
   `buscar` devuelve también `resto` (lo que hay tras «Ver más») y con `parcial: true` busca en lo ya
-  leído. `warmIndex` admite una función a la que avisar al acabar y otra a la que avisar tras cada tema. Las entradas ya no tienen `_sub` ni
+  leído (`provisional: true` si lo que da es lo más parecido de momento). `warmIndex` admite una función a la que avisar al acabar y otra a la que avisar tras cada tema. Las entradas ya no tienen `_sub` ni
   `_vis` (eran internos).
 - Enlaces a un ancla con espacios o signos: el router los descodifica. `revealAnchor` abre el
   desplegable (`<details>`) que tape el destino, y lo que es más alto que la ventana se enseña desde

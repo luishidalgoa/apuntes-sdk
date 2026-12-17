@@ -266,7 +266,8 @@ export function setDesarrollo(card, abierto){
 
 /* ---------- salto a un ancla (modo Saltar, deep-links, preview) ---------- */
 /* Quien navega a un ancla puede decir qué párrafo busca: si está dentro de un desplegable
-   cerrado, al llegar se abre y se lleva a él. Vale para el siguiente salto a ese ancla. */
+   cerrado, al llegar se abre y se lleva a él; y si está a la vista pero tan abajo en una tarjeta
+   larga que no cabe en la pantalla, se baja hasta él. Vale para el siguiente salto a ese ancla. */
 let alLlegar = null;
 export function buscaAlLlegar(id, parrafo){ alLlegar = id && parrafo ? { id, parrafo } : null; }
 
@@ -285,6 +286,14 @@ function enDesplegable(el, parrafo){
   let fuera = d;
   for(let x = d.parentElement; x && x !== raiz; x = x.parentElement) if(x.matches('details:not([open])')) fuera = x;
   return sinHuecos(raiz.textContent).replace(sinHuecos(fuera.textContent), ' ').includes(p) ? null : baja(d);     // o también está a la vista
+}
+/* El elemento más pequeño de la tarjeta que guarda ese párrafo, si se ve; o null. */
+function dondeEsta(el, parrafo){
+  const p = sinHuecos(parrafo);
+  let x = el.closest('.card') || el;
+  if(p.length < 12 || !sinHuecos(x.textContent).includes(p)) return null;
+  for(let h; (h = [...x.children].find(c => sinHuecos(c.textContent).includes(p))); ) x = h;
+  return x.closest('[hidden], details:not([open])') ? null : x;
 }
 /* Las láminas de un desplegable recién abierto llegan después y empujan el párrafo: se vuelve
    a él mientras cargan, salvo que ya se haya tocado la página. */
@@ -311,7 +320,8 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
   const esc = (window.CSS && CSS.escape) ? CSS.escape(id) : String(id).replace(/["\\]/g, '\\$&');
   const el = document.getElementById(id) || document.querySelector('[data-mark-id="' + esc + '"]');
   if(!el) return false;
-  const busca = alLlegar && alLlegar.id === id ? enDesplegable(el, alLlegar.parrafo) : null;
+  const parrafo = alLlegar && alLlegar.id === id ? alLlegar.parrafo : '';
+  const busca = parrafo ? enDesplegable(el, parrafo) : null;
   alLlegar = null;
   /* Un destino dentro de un desplegable cerrado no se vería. */
   const dentro = busca || el;
@@ -340,6 +350,12 @@ export function revealAnchor(id, { flash = true, saveReturn = false } = {}){
     if(alto){
       const falta = tapaArriba() + 8 - destino.getBoundingClientRect().top;
       if(falta > 0) window.scrollBy({ top: -falta, behavior: 'instant' });
+    }
+    /* La frase buscada, si ha quedado fuera de la pantalla (o bajo la barra de abajo). */
+    const frase = !busca && parrafo && destino.getBoundingClientRect ? dondeEsta(el, parrafo) : null;
+    if(frase && frase !== destino){
+      const r = frase.getBoundingClientRect();
+      if((r.width || r.height) && (r.bottom > window.innerHeight - 72 || r.top < tapaArriba())) frase.scrollIntoView({ behavior: 'instant', block: r.height > window.innerHeight * .7 ? 'start' : 'center' });
     }
   };
   const doScroll = () => {

@@ -530,6 +530,7 @@ function* indexaTema(B, tema, ti){
     while(ap && !ap.esApartado) ap = ap.padre;
     if(!heredados.has(ap)) heredados.set(ap, heredado(ap));
     (x.claves || []).slice(0, 1).forEach(k => ctx[0].push(k.replace(/[\d._-]+/g, ' ')));
+    x.d.norma = copia(clean(ctx[0].join(' ')));          // de qué norma es: la de su clave («LOPDGDD»)
     for(let p = x.padre; p && p !== elTema; p = p.padre)
       ctx[1].push(...p.trozos.filter(t => t.campo === C.TITULO || t.campo === C.DESTACADO).map(t => t.texto));
     if(x !== elTema) ctx[2].push(heredados.get(ap));
@@ -624,7 +625,12 @@ function entero(){
 function loQueHay(){
   if(INDEX) return INDEX;
   const o = obra();
-  if(o.deFoto !== o.leidos){ o.foto = o.B.acaba(); o.deFoto = o.leidos; }
+  if(o.deFoto !== o.leidos){
+    o.foto = o.B.acaba(); o.deFoto = o.leidos;
+    /* materias de las que ya no queda ningún tema por leer */
+    const temas = allTemas(), id = (t) => { const m = materiaOf(t); return m ? m.id : null; }, faltan = new Set(o.quedan.map(ti => id(temas[ti])));
+    o.foto.materiasEnteras = new Set(temas.map(id).filter(m => m && !faltan.has(m)));
+  }
   return o.foto;
 }
 const indiceDe = (opciones) => opciones && opciones.parcial ? loQueHay() : entero();
@@ -696,8 +702,21 @@ export function invalidateIndex(){
 /* Con `parcial`, busca en los temas ya leídos sin esperar a los demás, y lo que se busca decide
    cuáles se leen antes; si aún faltan, el resultado trae `parcial: true`. */
 export function buscar(consulta, opciones){
-  if(opciones && opciones.parcial && !INDEX) interesa(String(consulta || ''), opciones.materiaId || null);
+  if(opciones && opciones.parcial && !INDEX){
+    interesa(String(consulta || ''), opciones.materiaId || null);
+    /* Lo más parecido de momento (una errata, puntos a los que falta una palabra) solo cuando
+       ningún tema por leer trae lo buscado: si alguno lo trae, es el siguiente en leerse. */
+    return buscarEn(loQueHay(), consulta, { ...opciones, deMomento: !quedaQuienLoTrae() });
+  }
   return buscarEn(indiceDe(opciones), consulta, opciones);
+}
+function quedaQuienLoTrae(){
+  const o = obra(), q = interes, temas = allTemas();
+  if(!q || !q.res.length) return false;
+  return o.quedan.some(ti => {
+    if(!q.dentro.has(ti)) q.dentro.set(ti, trae(temas[ti], q.res));
+    return q.dentro.get(ti);
+  });
 }
 const LETRAS = { a: '[aáàâä]', e: '[eéèêë]', i: '[iíìîï]', o: '[oóòôö]', u: '[uúùûü]', n: '[nñ]', c: '[cçz]' };
 function interesa(q, materiaId){
